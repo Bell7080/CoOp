@@ -60,6 +60,7 @@ namespace CoOpHorror.Editor
             // real textured walls, floors and ceilings (ElecMoleSurfaces); wallpaper on the walls inside the homes
             var homes = new[] { "Room_" + RoomKind.Dorm, "Room_" + RoomKind.OfficeB, "Room_" + RoomKind.Breakroom };
             ElecMoleSurfaces.ApplyTo(map, homes);
+            ElecMoleSurfaces.SaveRuntimeLibrary(); // the same materials for maps built at runtime (SurfaceLibrary)
             var ceilingRoot = GameObject.Find(Prefix + "Ceilings");
             if (ceilingRoot != null) ElecMoleSurfaces.ApplyTo(ceilingRoot.transform);
             BakeNavMesh(map);

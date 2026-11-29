@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.14.1] - 2026-11-29
+
+ElecMole: 런타임 맵에서도 쓰는 벽·바닥·천장 재질 라이브러리
+
+### 변경
+
+- SurfaceLibrary(런타임, Scripts/Gameplay): Resources/SurfaceLibrary.asset의 PBR 재질로 옛 블록아웃 재질(WallPlaster·WallConcrete·Ceiling·Floor*·가구 재질)을 바꾸고 상자에 미터 단위 UV를 줌. StageMap/MapBuilder가 빌드 뒤 SurfaceLibrary.ApplyTo(root)로 호출
+- 에디터: CoOp/Setup/Save runtime surface library 메뉴, 씬 빌드 때 자동 저장
+
+### 검증
+
+- Unity 6000.3.29f1 배치 모드 씬 재빌드: 컴파일 에러 0, SurfaceLibrary.asset 26개 항목 저장
+
+### 남은 항목
+
+- 런타임 랜덤 맵에서의 호출과 화면 확인은 랜덤 맵 스레드 쪽에서 아직 안 함
+
+[개발 로그](Docs/Devlog/2026-11-29-v0.14.1.md)
+
 ## [0.14.0] - 2026-11-29
 
 ElecMole: 고화질 벽·바닥·천장 재질, 건축 디테일, 벽·바닥 데칼, 가구 퀄리티

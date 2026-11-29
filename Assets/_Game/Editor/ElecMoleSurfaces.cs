@@ -201,6 +201,29 @@ namespace CoOpHorror.Editor
             return texture;
         }
 
+        // Saves every surface material into Resources/SurfaceLibrary.asset, so maps built while the game runs
+        // (StageMap / MapBuilder) can swap their blockout materials with CoOpHorror.Gameplay.SurfaceLibrary.ApplyTo.
+        [MenuItem("CoOp/Setup/Save runtime surface library")]
+        public static CoOpHorror.Gameplay.SurfaceLibrary SaveRuntimeLibrary()
+        {
+            const string path = "Assets/_Game/Resources/SurfaceLibrary.asset";
+            var library = AssetDatabase.LoadAssetAtPath<CoOpHorror.Gameplay.SurfaceLibrary>(path);
+            if (library == null)
+            {
+                library = ScriptableObject.CreateInstance<CoOpHorror.Gameplay.SurfaceLibrary>();
+                AssetDatabase.CreateAsset(library, path);
+            }
+            var entries = new List<CoOpHorror.Gameplay.SurfaceLibrary.Entry>();
+            foreach (var pair in ByOldMaterial)
+                entries.Add(new CoOpHorror.Gameplay.SurfaceLibrary.Entry { OldMaterial = pair.Key, Box = GetMaterial(pair.Value, false), PerObject = GetMaterial(pair.Value, true) });
+            library.Entries = entries.ToArray();
+            library.Wallpaper = GetMaterial(SurfaceKind.WallWallpaper, false);
+            library.PlasterName = "WallPlaster";
+            EditorUtility.SetDirty(library);
+            AssetDatabase.SaveAssets();
+            return library;
+        }
+
         // Swaps the blockout materials under root for the textured ones and gives each of those boxes world-size
         // UVs. Boxes inside the rooms named in homeRooms (by their "Room_<kind>" parent) get wallpaper on their
         // plaster walls. Returns how many renderers changed.
