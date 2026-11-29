@@ -13,7 +13,10 @@ def get(u): return urllib.request.urlopen(urllib.request.Request(u, headers=UA),
 names = sorted(set([d for d in os.listdir(surfaces) if os.path.isdir(os.path.join(surfaces, d))] + extra))
 S = 1024
 for n in names:
-    files = json.loads(get(f"https://api.polyhaven.com/files/{n}"))
+    try:
+        files = json.loads(get(f"https://api.polyhaven.com/files/{n}"))
+    except Exception:
+        print("skip", n, "(not a Poly Haven texture: generated locally)", flush=True); continue
     src = os.path.join(cache, n); os.makedirs(src, exist_ok=True)
     out = os.path.join(surfaces, n); os.makedirs(out, exist_ok=True)
     def fetch(key, fmt):

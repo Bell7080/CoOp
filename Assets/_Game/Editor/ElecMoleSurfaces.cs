@@ -43,6 +43,10 @@ namespace CoOpHorror.Editor
             TrimWood,          // dark stained wood: skirting, door casings, dado rail, cornice in homes
             TrimPaint,         // painted (off-white) trim: skirting and casings in offices and corridors
             CeilingTiles,      // suspended mineral-fibre tiles in a T-bar grid: offices, corridors
+            // country looks of the random stage maps (ElecMoleMapKit material names)
+            FloorTatami, WallShoji, WallLacquer, WallStripe, FloorWoodDark, FloorWoodJp, FloorWoodUs, FloorRedTile,
+            FloorTerrazzo, FloorBeigeCarpet, FloorLinoleumBrown, FloorSmallTile, WallPlasterCream, WallPlasterGreen,
+            WallPlasterWhite, WallTile, CeilingWood,
         }
 
         private readonly struct SurfaceDef
@@ -80,6 +84,23 @@ namespace CoOpHorror.Editor
             [SurfaceKind.TrimWood] = new SurfaceDef("dark_wooden_planks", 1.2f, new Color(0.6f, 0.48f, 0.4f), 0.4f),
             [SurfaceKind.TrimPaint] = new SurfaceDef("plastered_wall_03", 1f, new Color(0.95f, 0.94f, 0.9f), 0.35f),
             [SurfaceKind.CeilingTiles] = new SurfaceDef("ceiling_tiles", 1.2f, new Color(0.92f, 0.92f, 0.9f), 0.4f),
+            [SurfaceKind.FloorTatami] = new SurfaceDef("tatami_mat", 1.8f, new Color(0.92f, 0.9f, 0.78f), 0.15f),
+            [SurfaceKind.WallShoji] = new SurfaceDef("shoji", 0.9f, new Color(0.95f, 0.93f, 0.88f), 0.12f),
+            [SurfaceKind.WallLacquer] = new SurfaceDef("plastered_wall_04", 2.5f, new Color(0.88f, 0.8f, 0.7f), 0.3f),
+            [SurfaceKind.WallStripe] = new SurfaceDef("stripe_wallpaper", 1.6f, new Color(0.95f, 0.92f, 0.88f), 0.12f),
+            [SurfaceKind.FloorWoodDark] = new SurfaceDef("old_wooden_floor_02", 2f, new Color(0.8f, 0.75f, 0.7f), 0.25f),
+            [SurfaceKind.FloorWoodJp] = new SurfaceDef("laminate_floor_02", 2f, new Color(0.95f, 0.92f, 0.86f), 0.3f),
+            [SurfaceKind.FloorWoodUs] = new SurfaceDef("herringbone_parquet", 1.6f, new Color(0.9f, 0.85f, 0.8f), 0.3f),
+            [SurfaceKind.FloorRedTile] = new SurfaceDef("terracotta_floor_tiles", 1.6f, new Color(0.9f, 0.82f, 0.78f), 0.25f),
+            [SurfaceKind.FloorTerrazzo] = new SurfaceDef("terrazzo_tiles", 2f, new Color(0.88f, 0.88f, 0.85f), 0.35f),
+            [SurfaceKind.FloorBeigeCarpet] = new SurfaceDef("dirty_carpet", 2f, new Color(0.95f, 0.85f, 0.68f), 0.02f),
+            [SurfaceKind.FloorLinoleumBrown] = new SurfaceDef("linoleum_brown", 2f, new Color(0.9f, 0.85f, 0.8f), 0.3f),
+            [SurfaceKind.FloorSmallTile] = new SurfaceDef("square_tiles_02", 1.2f, new Color(0.92f, 0.9f, 0.86f), 0.35f),
+            [SurfaceKind.WallPlasterCream] = new SurfaceDef("plastered_wall_03", 3f, new Color(0.95f, 0.88f, 0.74f)),
+            [SurfaceKind.WallPlasterGreen] = new SurfaceDef("plastered_wall_03", 3f, new Color(0.7f, 0.82f, 0.72f)),
+            [SurfaceKind.WallPlasterWhite] = new SurfaceDef("plastered_wall_03", 3f, new Color(0.95f, 0.95f, 0.93f)),
+            [SurfaceKind.WallTile] = new SurfaceDef("long_white_tiles", 1.5f, new Color(0.9f, 0.92f, 0.9f), 0.45f),
+            [SurfaceKind.CeilingWood] = new SurfaceDef("japanese_cedar_planks", 2f, new Color(0.85f, 0.78f, 0.7f), 0.15f),
         };
 
         // The old blockout materials (ElecMolePrototypeSetup.Mat names) and what replaces them.
@@ -111,6 +132,26 @@ namespace CoOpHorror.Editor
             ["PipeMetal"] = SurfaceKind.MetalRusty,
             ["ServerBody"] = SurfaceKind.MetalDark,
             ["Vending"] = SurfaceKind.MetalShutter,
+            // random stage map looks (ElecMoleMapKit)
+            ["FloorTatami"] = SurfaceKind.FloorTatami,
+            ["WallShoji"] = SurfaceKind.WallShoji,
+            ["WallLacquer"] = SurfaceKind.WallLacquer,
+            ["WallStripe"] = SurfaceKind.WallStripe,
+            ["WallWoodPanel"] = SurfaceKind.WallPanel,
+            ["FloorWoodDark"] = SurfaceKind.FloorWoodDark,
+            ["FloorWoodJp"] = SurfaceKind.FloorWoodJp,
+            ["FloorWoodUs"] = SurfaceKind.FloorWoodUs,
+            ["FloorRedTile"] = SurfaceKind.FloorRedTile,
+            ["FloorTerrazzo"] = SurfaceKind.FloorTerrazzo,
+            ["FloorBeigeCarpet"] = SurfaceKind.FloorBeigeCarpet,
+            ["FloorChecker"] = SurfaceKind.FloorTile,
+            ["FloorLinoleum"] = SurfaceKind.FloorLinoleumBrown,
+            ["FloorSmallTile"] = SurfaceKind.FloorSmallTile,
+            ["WallPlasterCream"] = SurfaceKind.WallPlasterCream,
+            ["WallPlasterGreen"] = SurfaceKind.WallPlasterGreen,
+            ["WallPlasterWhite"] = SurfaceKind.WallPlasterWhite,
+            ["WallTile"] = SurfaceKind.WallTile,
+            ["CeilingWood"] = SurfaceKind.CeilingWood,
         };
 
         private const string TextureRoot = "Assets/_Game/Art/Surfaces";

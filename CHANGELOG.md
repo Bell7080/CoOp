@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.14.2] - 2026-11-29
+
+ElecMole: 랜덤 맵 나라별 재질 고화질 버전
+
+### 변경
+
+- 런타임 재질 라이브러리에 랜덤 맵 재질 19종 추가(같은 이름 그대로): FloorTatami, WallShoji, WallLacquer, WallStripe, WallWoodPanel, FloorWoodDark/Jp/Us, FloorRedTile, FloorTerrazzo, FloorBeigeCarpet, FloorChecker, FloorLinoleum, FloorSmallTile, WallPlasterCream/Green/White, WallTile, CeilingWood
+- Poly Haven CC0 텍스처 11종 추가(1024px 컬러·노멀·거칠기·AO), 쇼지와 줄무늬 벽지는 tools/textures/make_wall_patterns.py로 생성
+
+### 검증
+
+- Unity 6000.3.29f1 배치 모드 컴파일 에러 0, SurfaceLibrary.asset 45개 항목 저장
+
+### 남은 항목
+
+- 랜덤 맵 화면 확인은 랜덤 맵 스레드 쪽에서 할 일
+
+[개발 로그](Docs/Devlog/2026-11-29-v0.14.2.md)
+
 ## [0.14.1] - 2026-11-29
 
 ElecMole: 런타임 맵에서도 쓰는 벽·바닥·천장 재질 라이브러리
