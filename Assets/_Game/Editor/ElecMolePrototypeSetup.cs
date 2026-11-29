@@ -57,8 +57,26 @@ namespace CoOpHorror.Editor
 
             var sun = ConfigureLightingAndCamera();
             var map = BuildMap(out var emergencyLights);
+            // real textured walls, floors and ceilings (ElecMoleSurfaces); wallpaper on the walls inside the homes
+            var homes = new[] { "Room_" + RoomKind.Dorm, "Room_" + RoomKind.OfficeB, "Room_" + RoomKind.Breakroom };
+            ElecMoleSurfaces.ApplyTo(map, homes);
+            var ceilingRoot = GameObject.Find(Prefix + "Ceilings");
+            if (ceilingRoot != null) ElecMoleSurfaces.ApplyTo(ceilingRoot.transform);
             BakeNavMesh(map);
             BuildGameplay(sun, emergencyLights);
+            // furniture built with the gameplay objects (stands, wardrobes, cupboards) gets its textures too
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.name.StartsWith(Prefix, StringComparison.Ordinal)) ElecMoleSurfaces.ApplyTo(root.transform);
+            // skirting, cornices, door casings and the dorm's wainscot (ElecMoleTrim), tile ceilings in offices
+            var trim = new GameObject(Prefix + "Trim").transform;
+            ElecMoleTrim.Apply(trim, new[] { map }, TrimStyleAt, WallHeight);
+            ApplyCeilingStyles();
+            // wear and tear (ElecMoleDecals): torn wallpaper, cracks, leaks, stains, mould and paper litter,
+            // everywhere but the crashed ship's cell
+            var decals = new GameObject(Prefix + "Decals").transform;
+            ElecMoleDecals.Scatter(decals, new Bounds(new Vector3(0f, 2f, 0f), new Vector3(72f, 4f, 56f)), LayoutSeed,
+                exclude: new[] { new Bounds(new Vector3(-27f, 2f, -19f), new Vector3(18f, 6f, 18f)) });
+            CheckDoorways(); // nothing solid in or right in front of a doorway, a NavMesh path through each
             Ensure<PrototypeHud>("PrototypeHud");
             Ensure<ChargeGaugeHud>("ChargeGaugeHud");
             Ensure<CrashIntro>("CrashIntro");

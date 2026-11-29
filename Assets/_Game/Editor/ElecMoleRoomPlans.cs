@@ -76,21 +76,32 @@ namespace CoOpHorror.Editor
             return mask;
         }
 
-        // The planned walls (merged per row, full cell depth) and a lintel over every doorway.
+        // Thickness of the planned walls. The plan reserves a 1 m strip (the walk mask), the wall itself is a
+        // normal 0.3 m interior wall in the middle of it, so doorways have proper reveals instead of 1 m tunnels.
+        private const float PlanWallThickness = 0.3f;
+
+        // The planned walls, one box per run between doors, and a lintel over every doorway.
         private static void BuildPlanWalls(Transform parent, RoomDef room, RoomPlan plan, Material material)
         {
             float x0 = XCols[room.Col], z0 = ZRows[room.Row];
-            int width = CellWidth(room), depth = CellDepth(room);
-            for (var iz = 0; iz < depth; iz++)
+            foreach (var w in plan.Walls)
             {
+                var horizontal = w.X1 - w.X0 >= w.Z1 - w.Z0; // runs along X
+                var from = horizontal ? w.X0 : w.Z0;
+                var to = horizontal ? w.X1 : w.Z1;
                 var start = -1;
-                for (var ix = 0; ix <= width; ix++)
+                for (var i = from; i <= to + 1; i++)
                 {
-                    var solid = ix < width && PlanSolid(plan, ix, iz);
-                    if (solid && start < 0) start = ix;
+                    var solid = i <= to && (horizontal ? PlanSolid(plan, i, w.Z0) : PlanSolid(plan, w.X0, i));
+                    if (solid && start < 0) start = i;
                     if (!solid && start >= 0)
                     {
-                        Box(parent, "Partition", new Vector3(x0 + (start + ix) / 2f, WallHeight / 2f, z0 + iz + 0.5f), new Vector3(ix - start, WallHeight, 1f), material);
+                        var length = i - start;
+                        var center = horizontal
+                            ? new Vector3(x0 + (start + i) / 2f, WallHeight / 2f, z0 + w.Z0 + 0.5f)
+                            : new Vector3(x0 + w.X0 + 0.5f, WallHeight / 2f, z0 + (start + i) / 2f);
+                        var size = horizontal ? new Vector3(length, WallHeight, PlanWallThickness) : new Vector3(PlanWallThickness, WallHeight, length);
+                        Box(parent, "Partition", center, size, material);
                         start = -1;
                     }
                 }
@@ -98,9 +109,48 @@ namespace CoOpHorror.Editor
             const float lintelBottom = 2.6f;
             foreach (var d in plan.Doors)
             {
-                var size = new Vector3(d.X1 - d.X0 + 1, WallHeight - lintelBottom, d.Z1 - d.Z0 + 1);
+                var horizontal = PlanSolid(plan, d.X0 - 1, d.Z0) || PlanSolid(plan, d.X1 + 1, d.Z0);
+                var size = horizontal
+                    ? new Vector3(d.X1 - d.X0 + 1, WallHeight - lintelBottom, PlanWallThickness)
+                    : new Vector3(PlanWallThickness, WallHeight - lintelBottom, d.Z1 - d.Z0 + 1);
                 var center = new Vector3(x0 + (d.X0 + d.X1 + 1) / 2f, lintelBottom + size.y / 2f, z0 + (d.Z0 + d.Z1 + 1) / 2f);
                 Shape(parent, "Lintel", PrimitiveType.Cube, center, Vector3.zero, size, material);
+            }
+        }
+
+        // Is this local cell of a planned room one of its (thin) walls? Things placed against it move up to the wall.
+        private static bool IsPlanWallCell(RoomDef room, int ix, int iz) =>
+            RoomPlans.TryGetValue(room.Kind, out var plan) && PlanSolid(plan, ix, iz);
+
+        // Trim style of the room a point is in (ElecMoleTrim): wainscot and dark wood in the dorm, painted trim in
+        // offices, the break room and the office-like corridors, nothing extra in plant rooms and bare corridors.
+        private static ElecMoleTrim.Style TrimStyleAt(Vector3 p)
+        {
+            foreach (var room in Rooms)
+            {
+                if (!InCell(room, p)) continue;
+                if (!Walkable(p)) return ElecMoleTrim.Style.None; // inside a wall, a block or a corridor's dead space
+                switch (room.Kind)
+                {
+                    case RoomKind.Ship: return ElecMoleTrim.Style.None;
+                    case RoomKind.Dorm: return ElecMoleTrim.Style.Home;
+                    case RoomKind.OfficeB: case RoomKind.Breakroom: case RoomKind.OfficeA: case RoomKind.CorridorN: return ElecMoleTrim.Style.Office;
+                    default: return ElecMoleTrim.Style.Industrial;
+                }
+            }
+            return ElecMoleTrim.Style.None;
+        }
+
+        // Suspended tile ceilings where there would be one (offices, the pantry, office corridors, the server room).
+        private static void ApplyCeilingStyles()
+        {
+            var ceilings = GameObject.Find(Prefix + "Ceilings");
+            if (ceilings == null) return;
+            var tiled = new[] { RoomKind.OfficeA, RoomKind.OfficeB, RoomKind.Breakroom, RoomKind.CorridorN, RoomKind.Server };
+            foreach (var kind in tiled)
+            {
+                var c = ceilings.transform.Find("Ceiling_" + kind);
+                if (c != null) c.GetComponent<MeshRenderer>().sharedMaterial = ElecMoleSurfaces.GetMaterial(ElecMoleSurfaces.SurfaceKind.CeilingTiles);
             }
         }
 

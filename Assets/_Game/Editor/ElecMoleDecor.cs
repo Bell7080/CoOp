@@ -128,6 +128,7 @@ namespace CoOpHorror.Editor
                 var p = new Vector3(x0 + ix + 0.5f, 0f, z0 + iz + 0.5f);
                 var near = false;
                 foreach (var (mid, _) in Doorways(room)) if ((new Vector3(mid.x, 0f, mid.z) - p).magnitude < 3.6f) near = true;
+                foreach (var door in PlanDoorCenters(room)) if ((door - p).magnitude < 2.6f) near = true; // doors in the room plans too
                 foreach (var res in Reserved()) if ((new Vector3(res.x, 0f, res.z) - p).magnitude < 2.2f) near = true;
                 if (near) continue;
                 foreach (var (dx, dz) in dirs)
@@ -135,7 +136,9 @@ namespace CoOpHorror.Editor
                     int nx = ix + dx, nz = iz + dz;
                     var wall = nx < 0 || nz < 0 || nx >= CellSize || nz >= CellSize || !mask[nx, nz];
                     if (!wall) continue;
-                    list.Add((p, new Vector3(dx, 0f, dz)));
+                    // a planned wall is thin in the middle of its blocked cell: move the spot up to its face
+                    var thin = nx >= 0 && nz >= 0 && nx < CellSize && nz < CellSize && IsPlanWallCell(room, nx, nz);
+                    list.Add((thin ? p + new Vector3(dx, 0f, dz) * (0.7f - PlanWallThickness / 2f) : p, new Vector3(dx, 0f, dz)));
                     break;
                 }
             }
