@@ -8,6 +8,9 @@ loads every ProtoSound from):
   TransmitterFull.wav quest-complete chime: rising soft bell arpeggio over a warm pad, small room reverb
   Charge.wav          light charging tick for the nose drinking/pumping: a soft, short rising sine "pwip"
                       with a faint shimmer, quiet and clean (replaces the old low gulp and buzz while draining)
+  DoorThud.wav        a heavy wooden door hitting its stop or frame: a dull, muffled low thump (body resonances
+                      at 70-200 Hz, a soft felted knock, a little room), no bright click
+  DoorLatch.wav       the latch catching as a door settles shut: a small, soft, low wooden "tock"
 
     python tools/audio/synth_sfx.py Charge.wav   # write only the named file(s)
 """
@@ -141,7 +144,36 @@ def charge():
     return normalize(x * fade, -6.0, -24.0)
 
 
+def door_thud():
+    n = int(0.55 * RATE)
+    t = np.arange(n) / RATE
+    # the panel and frame ringing low and dying fast (wood is very damped)
+    body = (np.sin(2 * np.pi * 78 * t) * np.exp(-t / 0.09)
+            + 0.7 * np.sin(2 * np.pi * 123 * t + 0.6) * np.exp(-t / 0.06)
+            + 0.45 * np.sin(2 * np.pi * 196 * t + 1.1) * np.exp(-t / 0.04))
+    # the impact itself: a short noise burst, heavily low-passed so it reads as felt and wood, not a click
+    knock = lowpass(rng.standard_normal(n), 650, order=4) * env(n, 0.002, 0.018)
+    x = body * env(n, 0.004, 0.2) + 1.4 * knock
+    x = lowpass(x, 1400)
+    x = reverb(x, 0.12)
+    fade = np.clip((n / RATE - t) / 0.12, 0, 1)
+    return normalize(x * fade, -4.0, -21.0)
+
+
+def door_latch():
+    n = int(0.22 * RATE)
+    t = np.arange(n) / RATE
+    tock = np.sin(2 * np.pi * 240 * t) * np.exp(-t / 0.025) + 0.4 * np.sin(2 * np.pi * 410 * t) * np.exp(-t / 0.012)
+    tick = bandpass(rng.standard_normal(n), 700, 2200) * env(n, 0.001, 0.006)
+    x = lowpass(tock * env(n, 0.002, 0.05) + 0.35 * tick, 2600)
+    x = reverb(x, 0.08)
+    fade = np.clip((n / RATE - t) / 0.06, 0, 1)
+    return normalize(x * fade, -8.0, -27.0)
+
+
 SOUNDS = {
+    'DoorThud.wav': door_thud,
+    'DoorLatch.wav': door_latch,
     'Jump.wav': slime_jump,
     'TransmitterFull.wav': transmitter_full,
     'Charge.wav': charge,

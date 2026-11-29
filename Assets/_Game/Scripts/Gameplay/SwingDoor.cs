@@ -57,6 +57,71 @@ namespace CoOpHorror.Gameplay
             base.OnDestroy();
         }
 
+        // ---------- per-country door models ----------
+
+        // Door leaf models, one per style (the map's country: Korea, Japan, China, USA by MapCountry order).
+        // Each is fitted over a leaf's box panel, which stays as the (hidden) collider. Empty: the box door.
+        public GameObject[] StyleModels = System.Array.Empty<GameObject>();
+        // Which side of each model its handle is on (sign of local X as imported); the leaf's free edge gets it.
+        public float[] StyleHandleX = System.Array.Empty<float>();
+
+        // Which style the current stage uses (the map sets this; -1 or unset keeps the box door).
+        public static System.Func<int> CurrentStyle;
+
+        private int appliedStyle = -1;
+
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            var style = CurrentStyle != null ? CurrentStyle() : -1;
+            if (style >= 0 && style < StyleModels.Length && StyleModels[style] != null && style != appliedStyle)
+            {
+                var handle = style < StyleHandleX.Length ? StyleHandleX[style] : 0f;
+                ApplyModel(LeafA, StyleModels[style], Mirror(handle, SideA));
+                if (LeafB != null) ApplyModel(LeafB, StyleModels[style], Mirror(handle, SideB)); // handles meet in the middle
+                appliedStyle = style;
+            }
+        }
+
+        // A leaf hinged on `side` has its free edge towards -side * X: mirror the model if its handle is elsewhere.
+        private static bool Mirror(float handleX, float side) => handleX != 0f && Mathf.Sign(handleX) != -Mathf.Sign(side);
+
+        // Every peer: fit the model over the leaf's "Panel" box and hide the box look (the colliders stay).
+        private static void ApplyModel(Transform leaf, GameObject model, bool mirror)
+        {
+            if (leaf == null) return;
+            var old = leaf.Find("StyleModel");
+            if (old != null) Destroy(old.gameObject);
+            var panel = leaf.Find("Panel");
+            if (panel == null) return;
+            var holder = new GameObject("StyleModel").transform;
+            holder.SetParent(leaf, false);
+            holder.localPosition = panel.localPosition;
+            holder.localRotation = panel.localRotation;
+            var instance = Instantiate(model, holder, false);
+            foreach (var c in instance.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            // model bounds in holder space -> scale to the panel box (x width, y height, z thickness)
+            var bounds = new Bounds();
+            var first = true;
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                var b = r.bounds;
+                for (var k = 0; k < 8; k++)
+                {
+                    var corner = holder.InverseTransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
+                    if (first) { bounds = new Bounds(corner, Vector3.zero); first = false; } else bounds.Encapsulate(corner);
+                }
+            }
+            if (first || bounds.size.x < 0.001f || bounds.size.y < 0.001f) { Destroy(holder.gameObject); return; }
+            var target = panel.localScale; // the panel is a unit cube scaled to the leaf
+            var scale = new Vector3(target.x / bounds.size.x, target.y / bounds.size.y, Mathf.Max(target.z, 0.04f) / Mathf.Max(bounds.size.z, 0.001f));
+            if (mirror) scale.x = -scale.x;
+            instance.transform.localScale = Vector3.Scale(instance.transform.localScale, scale);
+            instance.transform.localPosition -= Vector3.Scale(bounds.center, scale);
+            foreach (var r in leaf.GetComponentsInChildren<Renderer>(true))
+                if (!r.transform.IsChildOf(holder)) r.enabled = false; // the box panel, inset and handles
+        }
+
         // Host: someone standing inside a wardrobe with its door shut (muffles the clock spider's alarm).
         public static bool InClosedWardrobe(Vector3 position)
         {

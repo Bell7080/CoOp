@@ -1,4 +1,5 @@
 using CoOpHorror.Gameplay;
+using UnityEditor;
 using UnityEngine;
 
 namespace CoOpHorror.Editor
@@ -71,6 +72,25 @@ namespace CoOpHorror.Editor
             door.SideA = 1f;
             door.LeafWidth = w - 0.06f;
             door.OneWay = true; // opens outwards
+            door.StyleModels = DoorStyleModels();
+            door.StyleHandleX = (float[])DoorHandleX.Clone();
+        }
+
+        // Tripo door leaves per country (MapCountry order: Korea, Japan, China, USA); missing ones stay null and
+        // that country keeps the box door.
+        private const string DoorModelDir = "Assets/_Game/Art/Props/Doors";
+        private static readonly string[] DoorStyles = { "KR", "JP", "CN", "US" };
+        // Handle side per model in Unity local X (Blender front-view left = Unity +X after the FBX import's X flip).
+        // KR and CN have the handle on the left in Blender, JP and US on the right. Check in the Editor if a door
+        // opens from its handle side.
+        private static readonly float[] DoorHandleX = { 1f, -1f, 1f, -1f };
+
+        private static GameObject[] DoorStyleModels()
+        {
+            var models = new GameObject[DoorStyles.Length];
+            for (var i = 0; i < DoorStyles.Length; i++)
+                models[i] = AssetDatabase.LoadAssetAtPath<GameObject>($"{DoorModelDir}/Door_{DoorStyles[i]}.fbx");
+            return models;
         }
 
         private static void BuildSwingDoor(int index, SwingDef def)
@@ -100,6 +120,8 @@ namespace CoOpHorror.Editor
 
             var door = root.AddComponent<SwingDoor>();
             door.OneWay = def.OneWay;
+            door.StyleModels = DoorStyleModels();
+            door.StyleHandleX = (float[])DoorHandleX.Clone();
             if (def.Double)
             {
                 door.LeafWidth = half;
