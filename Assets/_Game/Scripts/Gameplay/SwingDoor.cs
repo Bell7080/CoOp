@@ -98,7 +98,11 @@ namespace CoOpHorror.Gameplay
             holder.SetParent(leaf, false);
             holder.localPosition = panel.localPosition;
             holder.localRotation = panel.localRotation;
-            var instance = Instantiate(model, holder, false);
+            // scale an unrotated "Fit" parent, never the model itself: imported FBX roots are often rotated (Tripo:
+            // -90 about X), and a non-uniform scale on a rotated node mixes the axes and lays the door down
+            var fit = new GameObject("Fit").transform;
+            fit.SetParent(holder, false);
+            var instance = Instantiate(model, fit, false);
             foreach (var c in instance.GetComponentsInChildren<Collider>(true)) Destroy(c);
             // model bounds in holder space -> scale to the panel box (x width, y height, z thickness)
             var bounds = new Bounds();
@@ -116,8 +120,8 @@ namespace CoOpHorror.Gameplay
             var target = panel.localScale; // the panel is a unit cube scaled to the leaf
             var scale = new Vector3(target.x / bounds.size.x, target.y / bounds.size.y, Mathf.Max(target.z, 0.04f) / Mathf.Max(bounds.size.z, 0.001f));
             if (mirror) scale.x = -scale.x;
-            instance.transform.localScale = Vector3.Scale(instance.transform.localScale, scale);
-            instance.transform.localPosition -= Vector3.Scale(bounds.center, scale);
+            fit.localScale = scale;
+            fit.localPosition = -Vector3.Scale(bounds.center, scale);
             foreach (var r in leaf.GetComponentsInChildren<Renderer>(true))
                 if (!r.transform.IsChildOf(holder)) r.enabled = false; // the box panel, inset and handles
         }
