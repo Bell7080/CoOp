@@ -16,17 +16,31 @@ namespace CoOpHorror.Gameplay
         public const float DoorMax = 110f;
         public const float DrawerOut = 0.7f;   // share of the drawer's depth it slides out
 
-        public static bool IsDoorNode(Transform t) => t.name.ToLowerInvariant().Contains("door") && t.GetComponent<MeshFilter>() != null;
-        public static bool IsDrawerNode(Transform t) => t.name.ToLowerInvariant().Contains("drawer") && t.GetComponent<MeshFilter>() != null;
+        // Node names that start with door/drawer (doorLeft, door_2, drawerRight; not "outdoor"), on a mesh.
+        public static bool IsDoorNode(Transform t) => StartsWith(t, "door") && t.GetComponent<MeshFilter>() != null;
+        public static bool IsDrawerNode(Transform t) => StartsWith(t, "drawer") && t.GetComponent<MeshFilter>() != null;
 
-        public static bool CanRig(GameObject root)
+        private static bool StartsWith(Transform t, string word)
         {
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t != root.transform && (IsDoorNode(t) || IsDrawerNode(t))) return true;
-            return false;
+            var n = t.name.ToLowerInvariant();
+            if (n.StartsWith("model_")) return false; // the model wrapper carries the file name, not a part name
+            return n.StartsWith(word) && !n.StartsWith("drawer_cabinet") && !n.StartsWith("doorway");
         }
 
-        // front: the model's front in root space (+Z or -Z; Kenney models face -Z). Returns null when the model
+        // Only models with a separate body as well: a single-mesh model named "door..." (a roller shutter) or a
+        // whole chest of drawers in one mesh has nothing to swing.
+        public static bool CanRig(GameObject root)
+        {
+            int panels = 0, others = 0;
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (IsDoorNode(mf.transform) || IsDrawerNode(mf.transform)) panels++;
+                else others++;
+            }
+            return panels > 0 && others > 0;
+        }
+
+        // front: the model's front in root space (+Z or -Z; raw Kenney models face -Z, the map kit turns them to +Z). Returns null when the model
         // has no separate door or drawer nodes.
         public static DragOpenable Rig(GameObject root, string nameKey, Vector3? front = null, GameObject host = null)
         {
@@ -34,7 +48,7 @@ namespace CoOpHorror.Gameplay
             var panels = new List<Transform>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (t != space && (IsDoorNode(t) || IsDrawerNode(t))) panels.Add(t);
-            if (panels.Count == 0) return null;
+            if (panels.Count == 0 || !CanRig(root)) return null;
 #if UNITY_EDITOR
             // panels inside a nested model prefab cannot be re-parented: unpack those model instances first
             foreach (var p in panels)
@@ -97,7 +111,8 @@ namespace CoOpHorror.Gameplay
                     {
                         Pivot = pivot, Kind = DragPartKind.Hinge,
                         Min = open > 0f ? 0f : -DoorMax, Max = open > 0f ? DoorMax : 0f,
-                        Mass = tall ? 0.9f : 0.45f, Friction = tall ? 1.8f : 2.4f, Gravity = tall ? 0f : 20f,
+                        // furniture doors stay where you leave them (no drift) and click shut when nearly closed
+                        Mass = tall ? 0.9f : 0.45f, Friction = tall ? 3f : 4f, Gravity = 0f, LatchBelow = 15f,
                     });
                 }
                 panel.SetParent(pivot, true);
