@@ -58,6 +58,10 @@ for mat in me.materials:
     node = link.from_node if link else None
     while node is not None and node.type != "TEX_IMAGE" and node.inputs and node.inputs[0].links:
         node = node.inputs[0].links[0].from_node
+    if node is None or node.type != "TEX_IMAGE" or node.image is None:
+        # some models route the colour through other nodes: fall back to the diffuse map and wire it straight in
+        node = next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is not None and "diff" in n.image.name.lower()), None)
+        if node is not None: mat.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
     if node is None or node.type != "TEX_IMAGE" or node.image is None: continue
     img = node.image
     w, h = img.size

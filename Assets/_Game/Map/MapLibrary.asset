@@ -1,0 +1,2869 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2c3f3ef6b506b84888ea8351ff2eb02, type: 3}
+  m_Name: MapLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::CoOpHorror.Map.MapLibrary
+  Themes:
+  - Country: 0
+    NameKey: map.country.Korea
+    Wall: {fileID: 2100000, guid: 9c2e1ae3fdf6db34c8aed1ca1bfc3835, type: 2}
+    WallOuter: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    Ceiling: {fileID: 2100000, guid: 399cf1635bafcf14597bcbabeedc8649, type: 2}
+    HallFloor: {fileID: 2100000, guid: 66245d10ea3927d459ab35e34697526e, type: 2}
+    Solid: {fileID: 2100000, guid: aa6faf6ae36a4c04fa32428969e5bd27, type: 2}
+    Looks:
+    - Areas: 3
+      Floor: {fileID: 2100000, guid: 3f28721a70722404fa49ba5b948a2827, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 32
+      Floor: {fileID: 2100000, guid: a1449b6446b44dd4fae928f353376e7c, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 28
+      Floor: {fileID: 2100000, guid: f57dd2f44c32ade448e26bf6602875eb, type: 2}
+      Wall: {fileID: 2100000, guid: a48211efb7a977c40a0acc44e28127da, type: 2}
+    - Areas: 64
+      Floor: {fileID: 2100000, guid: 054572612cfbb254b871b2dcbefd66de, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 896
+      Floor: {fileID: 2100000, guid: 620567e3d9238e14b8facec1f5791546, type: 2}
+      Wall: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    WarmLamp: {r: 1, g: 0.78, b: 0.5, a: 1}
+    ColdLamp: {r: 0.86, g: 0.93, b: 1, a: 1}
+    HarshLamp: {r: 0.78, g: 1, b: 0.8, a: 1}
+    Rooms:
+    - Area: 1
+      NameKey: map.room.Korea.Living
+      Weight: 1.2
+      MinLevel: 1
+      Big: 0
+      Must:
+      - tv_cabinet
+      - sofa
+      - low_table_set
+      Optional:
+      - bookcase_low
+      - side_table
+      - lamp_floor
+      - plant
+      - houseplant
+      - wood_shelves
+      - vintage_drawer
+      - lounge_chair_kn
+      - bookshelf_qh
+      - drawer3
+      Zones:
+      - Dining:kn_round_set,wood_shelves
+      - Living:lounge_chair_kn,bookshelf_qh,lamp_floor
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 2
+      NameKey: map.room.Korea.Bedroom
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - bed_single
+      - nightstand
+      - jangnong
+      Optional:
+      - vintage_drawer
+      - wood_shelves
+      - bookcase_low
+      - lamp_floor
+      - houseplant
+      - laptop_desk
+      - drawer3
+      - coat_stand
+      Zones:
+      - Bedroom:bed_single,nightstand
+      - Office:laptop_desk,bookcase_low
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 4
+      NameKey: map.room.Korea.Kitchen
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - counter_upper
+      - counter_sink
+      - counter_upper
+      - stove
+      - fridge
+      - table
+      Optional:
+      - counter
+      - fridge_small
+      - wood_shelves
+      - pantry_shelf
+      - trash
+      - wheelie_bin
+      - stool_folding
+      Zones:
+      - Dining:kn_round_set,fridge_small
+      - Kitchen:counter,counter_upper,pantry_shelf
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 8
+      NameKey: map.room.Korea.Dining
+      Weight: 0.7
+      MinLevel: 1
+      Big: 1
+      Must:
+      - round_table_set
+      - round_table_set
+      Optional:
+      - round_table_set
+      - picnic_set
+      - counter
+      - register_counter
+      - fridge_small
+      - stool_folding
+      - chalkboard
+      Zones:
+      - Dining:round_table_set,round_table_set
+      - Dining:picnic_set,picnic_set,register_counter
+      - Dining:counter,fridge_small,chalkboard
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 16
+      NameKey: map.room.Korea.Bath
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - toilet
+      - bath_sink
+      Optional:
+      - bathtub
+      - shower
+      - bath_cabinet
+      - washer
+      - dryer
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 32
+      NameKey: map.room.Korea.Office
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - desk
+      - desk
+      Optional:
+      - office_desk
+      - desk_corner
+      - chair_desk
+      - filing
+      - bookcase
+      - bookcase_doors
+      - bookshelf_qh
+      - plant
+      - plant_big
+      - trash
+      - projector_screen
+      - chalkboard
+      - green_chair
+      Zones:
+      - Office:office_desk,office_desk
+      - Dining:long_table,projector_screen
+      - Dining:cross_table,chalkboard
+      - Storage:filing,filing,bookcase_doors
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 64
+      NameKey: map.room.Korea.Shop
+      Weight: 0.6
+      MinLevel: 1
+      Big: 1
+      Must:
+      - register_counter
+      - konbini_shelf
+      - konbini_shelf
+      Optional:
+      - konbini_shelf
+      - fridge
+      - steel_shelf
+      - pantry_shelf
+      - shelf_large
+      - coffee_cart
+      Zones:
+      - Shop:konbini_shelf,konbini_shelf
+      - Shop:steel_shelf,fridge,fridge
+      - Shop:pantry_shelf,shelf_large,coffee_cart
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 128
+      NameKey: map.room.Korea.Storage
+      Weight: 0.9
+      MinLevel: 1
+      Big: 1
+      Must:
+      - steel_shelf
+      - steel_shelf
+      Optional:
+      - steel_shelf_narrow
+      - steel_shelf_wide
+      - shelf_large
+      - worn_rack
+      - storage_cart
+      - pantry_shelf
+      - plastic_container
+      - cardboard_boxes
+      - crate_plastic
+      - hand_truck
+      - step_ladder
+      - barrel_lid
+      - trashbag
+      Zones:
+      - Storage:steel_shelf_wide,steel_shelf_wide
+      - Storage:shelf_large,worn_rack,plastic_container
+      - Storage:pantry_shelf,pantry_shelf,cardboard_boxes
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 256
+      NameKey: map.room.Korea.Utility
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - washer
+      Optional:
+      - washer_stack
+      - dryer
+      - steel_shelf_narrow
+      - bath_sink
+      - plastic_container
+      - step_ladder
+      - wheelie_bin
+      - propane_tank
+      Zones:
+      - Utility:washer_stack,dryer
+      - Storage:steel_shelf_narrow,plastic_container
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 512
+      NameKey: map.room.Korea.Workshop
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - office_desk
+      - tool_cart
+      Optional:
+      - repair_bench
+      - vice_bench
+      - tool_chest
+      - steel_shelf_wide
+      - storage_cart
+      - worn_rack
+      - plastic_container
+      - step_ladder
+      Zones:
+      - Workshop:repair_bench,repair_bench,tool_chest
+      - Storage:steel_shelf_wide,storage_cart
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 1024
+      NameKey: map.room.Korea.Hall
+      Weight: 0
+      MinLevel: 1
+      Big: 0
+      Must: []
+      Optional:
+      - bench
+      - plant
+      - plant_big
+      - trash
+      - coat_stand
+      - lantern
+      - wheelie_bin
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+  - Country: 1
+    NameKey: map.country.Japan
+    Wall: {fileID: 2100000, guid: 00da6b28164ccca45b8cc53f4bd9e23b, type: 2}
+    WallOuter: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    Ceiling: {fileID: 2100000, guid: da2b85a61388679449d1739512da4688, type: 2}
+    HallFloor: {fileID: 2100000, guid: 7cfc15619a36d914fbdec7fc7667f9b7, type: 2}
+    Solid: {fileID: 2100000, guid: aa6faf6ae36a4c04fa32428969e5bd27, type: 2}
+    Looks:
+    - Areas: 3
+      Floor: {fileID: 2100000, guid: 1bf655fb9639f8a4a8bd37aed931a96e, type: 2}
+      Wall: {fileID: 2100000, guid: cb6a90833f4c5604abeeeb43d409c24a, type: 2}
+    - Areas: 556
+      Floor: {fileID: 2100000, guid: 7cfc15619a36d914fbdec7fc7667f9b7, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 16
+      Floor: {fileID: 2100000, guid: f57dd2f44c32ade448e26bf6602875eb, type: 2}
+      Wall: {fileID: 2100000, guid: a48211efb7a977c40a0acc44e28127da, type: 2}
+    - Areas: 64
+      Floor: {fileID: 2100000, guid: 054572612cfbb254b871b2dcbefd66de, type: 2}
+      Wall: {fileID: 2100000, guid: 48d4fa39e56c4fd48a1856d736f3a902, type: 2}
+    - Areas: 384
+      Floor: {fileID: 2100000, guid: 620567e3d9238e14b8facec1f5791546, type: 2}
+      Wall: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    WarmLamp: {r: 1, g: 0.85, b: 0.62, a: 1}
+    ColdLamp: {r: 0.88, g: 0.95, b: 1, a: 1}
+    HarshLamp: {r: 0.8, g: 1, b: 0.86, a: 1}
+    Rooms:
+    - Area: 1
+      NameKey: map.room.Japan.Living
+      Weight: 1.2
+      MinLevel: 1
+      Big: 0
+      Must:
+      - tv_cabinet
+      - low_table_set
+      Optional:
+      - wood_shelves
+      - display_shelves
+      - vintage_drawer
+      - painted_cabinet
+      - bookshelf_worn
+      - lantern
+      - lamp_square
+      - side_table_tall
+      - lounge_chair_kn
+      - houseplant
+      Zones:
+      - Living:jp_tea_table,display_shelves
+      - Dining:kn_round_set,wood_shelves
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 2
+      NameKey: map.room.Japan.Bedroom
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - futon_bed
+      - nightstand_wood
+      Optional:
+      - wood_shelves
+      - vintage_drawer
+      - lamp_square
+      - side_table_tall
+      - bookshelf_qh
+      - laptop_desk
+      - coat_stand
+      Zones:
+      - Bedroom:futon_bed,nightstand_wood
+      - Office:laptop_desk,bookshelf_qh
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 4
+      NameKey: map.room.Japan.Kitchen
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - counter_upper
+      - counter_sink
+      - electric_stove
+      - fridge
+      - kn_round_set
+      Optional:
+      - counter
+      - counter_upper
+      - fridge_small
+      - wood_shelves
+      - pantry_shelf
+      - prep_table
+      - stool_wood
+      Zones:
+      - Dining:kn_round_set,stool_wood
+      - Kitchen:counter,prep_table,pantry_shelf
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 8
+      NameKey: map.room.Japan.Dining
+      Weight: 0.6
+      MinLevel: 1
+      Big: 1
+      Must:
+      - cafe_table
+      - cafe_table
+      - coffee_cart
+      Optional:
+      - cafe_table
+      - counter
+      - register_counter
+      - chalkboard
+      - stool_wood
+      - plant_big
+      Zones:
+      - Dining:cafe_table,cafe_table,cafe_table
+      - Dining:counter,register_counter,chalkboard
+      - Dining:kn_round_set,kn_round_set
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 16
+      NameKey: map.room.Japan.Bath
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - toilet
+      - bath_sink
+      Optional:
+      - bathtub
+      - shower
+      - bath_cabinet
+      - washer
+      - dryer
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 32
+      NameKey: map.room.Japan.Office
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - desk
+      - desk
+      Optional:
+      - office_desk
+      - desk_corner
+      - chair_desk
+      - filing
+      - bookcase
+      - bookcase_doors
+      - bookshelf_qh
+      - plant
+      - plant_big
+      - trash
+      - projector_screen
+      - chalkboard
+      - green_chair
+      Zones:
+      - Office:office_desk,office_desk
+      - Dining:long_table,projector_screen
+      - Dining:cross_table,chalkboard
+      - Storage:filing,filing,bookcase_doors
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 64
+      NameKey: map.room.Japan.Shop
+      Weight: 1.1
+      MinLevel: 1
+      Big: 1
+      Must:
+      - register_counter
+      - konbini_shelf
+      - konbini_shelf
+      - fridge
+      Optional:
+      - konbini_shelf
+      - fridge
+      - fridge_small
+      - steel_shelf
+      - pantry_shelf
+      - coffee_cart
+      - chalkboard
+      Zones:
+      - Shop:konbini_shelf,konbini_shelf
+      - Shop:fridge,fridge,fridge_small
+      - Shop:pantry_shelf,steel_shelf,coffee_cart
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 128
+      NameKey: map.room.Japan.Storage
+      Weight: 0.9
+      MinLevel: 1
+      Big: 1
+      Must:
+      - steel_shelf
+      - steel_shelf
+      Optional:
+      - steel_shelf_narrow
+      - steel_shelf_wide
+      - shelf_large
+      - worn_rack
+      - storage_cart
+      - pantry_shelf
+      - plastic_container
+      - cardboard_boxes
+      - crate_plastic
+      - hand_truck
+      - step_ladder
+      - barrel_lid
+      - trashbag
+      Zones:
+      - Storage:steel_shelf_wide,steel_shelf_wide
+      - Storage:shelf_large,worn_rack,plastic_container
+      - Storage:pantry_shelf,pantry_shelf,cardboard_boxes
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 256
+      NameKey: map.room.Japan.Utility
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - washer
+      - washer
+      Optional:
+      - washer_stack
+      - dryer
+      - steel_shelf_narrow
+      - bath_sink
+      - plastic_container
+      - step_ladder
+      Zones:
+      - Utility:washer,washer,dryer
+      - Utility:washer_stack,washer_stack
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 512
+      NameKey: map.room.Japan.Workshop
+      Weight: 0.4
+      MinLevel: 1
+      Big: 0
+      Must:
+      - work_table
+      - tool_cart
+      Optional:
+      - work_table
+      - steel_shelf_wide
+      - storage_cart
+      - tool_chest
+      - plastic_container
+      - step_ladder
+      Zones:
+      - Workshop:work_table,work_table,tool_chest
+      - Storage:steel_shelf_wide,storage_cart
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 1024
+      NameKey: map.room.Japan.Hall
+      Weight: 0
+      MinLevel: 1
+      Big: 0
+      Must: []
+      Optional:
+      - bench
+      - plant
+      - plant_big
+      - trash
+      - coat_stand
+      - lantern
+      - wheelie_bin
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+  - Country: 2
+    NameKey: map.country.China
+    Wall: {fileID: 2100000, guid: 8565157ca81db934390cfed7227a979e, type: 2}
+    WallOuter: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    Ceiling: {fileID: 2100000, guid: 399cf1635bafcf14597bcbabeedc8649, type: 2}
+    HallFloor: {fileID: 2100000, guid: 66245d10ea3927d459ab35e34697526e, type: 2}
+    Solid: {fileID: 2100000, guid: aa6faf6ae36a4c04fa32428969e5bd27, type: 2}
+    Looks:
+    - Areas: 3
+      Floor: {fileID: 2100000, guid: 4d1ca72b6079a774eb4e80f0ca18a5da, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 76
+      Floor: {fileID: 2100000, guid: 9801f5ba67c68c84e9143db3d66f74be, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 16
+      Floor: {fileID: 2100000, guid: f57dd2f44c32ade448e26bf6602875eb, type: 2}
+      Wall: {fileID: 2100000, guid: a48211efb7a977c40a0acc44e28127da, type: 2}
+    - Areas: 544
+      Floor: {fileID: 2100000, guid: e5303b2e0ef9035499994e8faa07a244, type: 2}
+      Wall: {fileID: 2100000, guid: 76acef1890003ad478b1744951c746d9, type: 2}
+    - Areas: 384
+      Floor: {fileID: 2100000, guid: 620567e3d9238e14b8facec1f5791546, type: 2}
+      Wall: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    WarmLamp: {r: 1, g: 0.62, b: 0.42, a: 1}
+    ColdLamp: {r: 0.86, g: 0.94, b: 1, a: 1}
+    HarshLamp: {r: 0.72, g: 1, b: 0.76, a: 1}
+    Rooms:
+    - Area: 1
+      NameKey: map.room.China.Living
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - cn_altar
+      - cn_sofa
+      - cn_tea_set
+      Optional:
+      - cn_cabinet
+      - cn_commode
+      - cn_armchair
+      - display_shelves
+      - lamp_square
+      - side_table_tall
+      - plant
+      Zones:
+      - Dining:round_table_set,cn_cabinet
+      - Living:cn_armchair,cn_armchair,altar_candles
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 2
+      NameKey: map.room.China.Bedroom
+      Weight: 0.8
+      MinLevel: 1
+      Big: 0
+      Must:
+      - bed_single
+      - nightstand
+      Optional:
+      - cn_cabinet
+      - dresser5
+      - side_table
+      - lamp_square
+      - side_table_tall
+      Zones:
+      - Bedroom:bed_single,nightstand
+      - Living:cn_cabinet,dresser5
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 4
+      NameKey: map.room.China.Kitchen
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - counter_upper
+      - electric_stove
+      - electric_stove
+      - counter_sink
+      - long_table
+      Optional:
+      - counter
+      - prep_table
+      - fridge
+      - steel_shelf
+      - pantry_shelf
+      - stool_wood
+      Zones:
+      - Kitchen:counter,electric_stove,prep_table
+      - Storage:steel_shelf,pantry_shelf,fridge
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 8
+      NameKey: map.room.China.Dining
+      Weight: 1.3
+      MinLevel: 1
+      Big: 1
+      Must:
+      - round_table_set
+      - round_table_set
+      - cn_commode
+      Optional:
+      - round_table_set
+      - register_counter
+      - cn_cabinet
+      - fridge_small
+      - stool_folding
+      - plant_big
+      Zones:
+      - Dining:round_table_set,round_table_set
+      - Dining:register_counter,cn_cabinet,fridge_small
+      - Dining:round_table_set,cn_commode
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 16
+      NameKey: map.room.China.Bath
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - toilet
+      - bath_sink
+      Optional:
+      - bathtub
+      - shower
+      - bath_cabinet
+      - washer
+      - dryer
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 32
+      NameKey: map.room.China.Office
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - desk
+      - desk
+      Optional:
+      - office_desk
+      - desk_corner
+      - chair_desk
+      - filing
+      - bookcase
+      - bookcase_doors
+      - bookshelf_qh
+      - plant
+      - plant_big
+      - trash
+      - projector_screen
+      - chalkboard
+      - green_chair
+      Zones:
+      - Office:office_desk,office_desk
+      - Dining:long_table,projector_screen
+      - Dining:cross_table,chalkboard
+      - Storage:filing,filing,bookcase_doors
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 64
+      NameKey: map.room.China.Shop
+      Weight: 0.6
+      MinLevel: 1
+      Big: 1
+      Must:
+      - register_counter
+      - steel_shelf_wide
+      Optional:
+      - steel_shelf
+      - display_shelves
+      - pantry_shelf
+      - shelf_large
+      - fridge_small
+      Zones:
+      - Shop:steel_shelf_wide,steel_shelf_wide
+      - Shop:display_shelves,display_shelves,fridge_small
+      - Shop:steel_shelf,pantry_shelf,shelf_large
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 128
+      NameKey: map.room.China.Storage
+      Weight: 0.9
+      MinLevel: 1
+      Big: 1
+      Must:
+      - steel_shelf
+      - steel_shelf
+      Optional:
+      - steel_shelf_narrow
+      - steel_shelf_wide
+      - shelf_large
+      - worn_rack
+      - storage_cart
+      - pantry_shelf
+      - plastic_container
+      - cardboard_boxes
+      - crate_plastic
+      - hand_truck
+      - step_ladder
+      - barrel_lid
+      - trashbag
+      Zones:
+      - Storage:steel_shelf_wide,steel_shelf_wide
+      - Storage:shelf_large,worn_rack,plastic_container
+      - Storage:pantry_shelf,pantry_shelf,cardboard_boxes
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 256
+      NameKey: map.room.China.Utility
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - tool_chest
+      Optional:
+      - barrel
+      - barrel_lid
+      - worn_rack
+      - steel_shelf_narrow
+      - propane_tank
+      - tyre
+      - plastic_container
+      Zones:
+      - Utility:worn_rack,barrel,barrel_lid
+      - Storage:steel_shelf_narrow,plastic_container
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 512
+      NameKey: map.room.China.Workshop
+      Weight: 1.3
+      MinLevel: 1
+      Big: 1
+      Must:
+      - repair_bench
+      - office_desk
+      - tool_cart
+      Optional:
+      - repair_bench
+      - vice_bench
+      - office_desk
+      - storage_cart
+      - steel_shelf_wide
+      - tool_chest
+      - plastic_container
+      - stool_wood
+      Zones:
+      - Workshop:repair_bench,repair_bench,repair_bench
+      - Workshop:office_desk,office_desk,vice_bench
+      - Storage:steel_shelf_wide,storage_cart,tool_chest
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 1024
+      NameKey: map.room.China.Hall
+      Weight: 0
+      MinLevel: 1
+      Big: 0
+      Must: []
+      Optional:
+      - bench
+      - plant
+      - plant_big
+      - trash
+      - coat_stand
+      - lantern
+      - wheelie_bin
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+  - Country: 3
+    NameKey: map.country.Usa
+    Wall: {fileID: 2100000, guid: 3e4633d064a4bb6428644a2dadc3bd26, type: 2}
+    WallOuter: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    Ceiling: {fileID: 2100000, guid: 399cf1635bafcf14597bcbabeedc8649, type: 2}
+    HallFloor: {fileID: 2100000, guid: 5ec3753afea2e114eb1dfb645359893f, type: 2}
+    Solid: {fileID: 2100000, guid: aa6faf6ae36a4c04fa32428969e5bd27, type: 2}
+    Looks:
+    - Areas: 33
+      Floor: {fileID: 2100000, guid: 766b6c681ff85ce4dbf6fc32c50f05a1, type: 2}
+      Wall: {fileID: 2100000, guid: 1fb47eb8154af7c42b5c7b8ec06f6e67, type: 2}
+    - Areas: 2
+      Floor: {fileID: 2100000, guid: 766b6c681ff85ce4dbf6fc32c50f05a1, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 12
+      Floor: {fileID: 2100000, guid: 7e2b13b1207a01d429e80c7f68c72305, type: 2}
+      Wall: {fileID: 2100000, guid: a48211efb7a977c40a0acc44e28127da, type: 2}
+    - Areas: 16
+      Floor: {fileID: 2100000, guid: f57dd2f44c32ade448e26bf6602875eb, type: 2}
+      Wall: {fileID: 2100000, guid: a48211efb7a977c40a0acc44e28127da, type: 2}
+    - Areas: 64
+      Floor: {fileID: 2100000, guid: 054572612cfbb254b871b2dcbefd66de, type: 2}
+      Wall: {fileID: 0}
+    - Areas: 896
+      Floor: {fileID: 2100000, guid: 620567e3d9238e14b8facec1f5791546, type: 2}
+      Wall: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+    WarmLamp: {r: 1, g: 0.82, b: 0.58, a: 1}
+    ColdLamp: {r: 0.88, g: 0.94, b: 1, a: 1}
+    HarshLamp: {r: 0.84, g: 1, b: 0.8, a: 1}
+    Rooms:
+    - Area: 1
+      NameKey: map.room.Usa.Living
+      Weight: 1.2
+      MinLevel: 1
+      Big: 0
+      Must:
+      - tv_sideboard
+      - us_sofa
+      - coffee_table_round
+      Optional:
+      - fireplace
+      - armchair
+      - green_chair
+      - lounge_chair
+      - rocking
+      - bookcase_low
+      - lamp_floor
+      - side_table
+      - bookshelf_qh
+      - side_table_tall
+      - plant_big
+      Zones:
+      - Dining:dining_set,bookcase_low
+      - Living:fireplace,armchair,armchair,lamp_floor
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 2
+      NameKey: map.room.Usa.Bedroom
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - bed_double
+      - classic_nightstand
+      Optional:
+      - drawer3
+      - dresser5
+      - rocking
+      - lamp_floor
+      - laptop_desk
+      - bookcase_wide
+      - houseplant
+      - coat_stand
+      Zones:
+      - Bedroom:bed_single,nightstand
+      - Office:laptop_desk,bookcase_wide,rocking
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 4
+      NameKey: map.room.Usa.Kitchen
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - counter_upper
+      - counter_sink
+      - stove
+      - counter_upper
+      - fridge
+      - dining_set
+      Optional:
+      - counter
+      - pantry_shelf
+      - fridge_small
+      - trash
+      - wheelie_bin
+      Zones:
+      - Dining:dining_set,pantry_shelf
+      - Kitchen:counter,counter_upper,counter
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 8
+      NameKey: map.room.Usa.Dining
+      Weight: 1.2
+      MinLevel: 1
+      Big: 1
+      Must:
+      - diner_counter
+      - diner_counter
+      - cafe_table
+      Optional:
+      - cafe_table
+      - dining_set
+      - fridge
+      - register_counter
+      - coffee_cart
+      - chalkboard
+      - plant_big
+      Zones:
+      - Dining:cafe_table,cafe_table,cafe_table
+      - Dining:diner_counter,diner_counter,register_counter
+      - Dining:dining_set,coffee_cart
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 16
+      NameKey: map.room.Usa.Bath
+      Weight: 0.6
+      MinLevel: 1
+      Big: 0
+      Must:
+      - toilet
+      - bath_sink
+      Optional:
+      - bathtub
+      - shower
+      - bath_cabinet
+      - washer
+      - dryer
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 32
+      NameKey: map.room.Usa.Office
+      Weight: 1
+      MinLevel: 1
+      Big: 0
+      Must:
+      - desk
+      - desk
+      Optional:
+      - office_desk
+      - desk_corner
+      - chair_desk
+      - filing
+      - bookcase
+      - bookcase_doors
+      - bookshelf_qh
+      - plant
+      - plant_big
+      - trash
+      - projector_screen
+      - chalkboard
+      - green_chair
+      Zones:
+      - Office:office_desk,office_desk
+      - Dining:long_table,projector_screen
+      - Dining:cross_table,chalkboard
+      - Storage:filing,filing,bookcase_doors
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 64
+      NameKey: map.room.Usa.Shop
+      Weight: 0.6
+      MinLevel: 1
+      Big: 1
+      Must:
+      - register_counter
+      - konbini_shelf
+      - konbini_shelf
+      Optional:
+      - konbini_shelf
+      - steel_shelf
+      - fridge
+      - pantry_shelf
+      - shelf_large
+      - coffee_cart
+      Zones:
+      - Shop:konbini_shelf,konbini_shelf
+      - Shop:fridge,fridge,steel_shelf
+      - Shop:pantry_shelf,shelf_large,coffee_cart
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 128
+      NameKey: map.room.Usa.Storage
+      Weight: 0.9
+      MinLevel: 1
+      Big: 1
+      Must:
+      - steel_shelf
+      - steel_shelf
+      Optional:
+      - steel_shelf_narrow
+      - steel_shelf_wide
+      - shelf_large
+      - worn_rack
+      - storage_cart
+      - pantry_shelf
+      - plastic_container
+      - cardboard_boxes
+      - crate_plastic
+      - hand_truck
+      - step_ladder
+      - barrel_lid
+      - trashbag
+      Zones:
+      - Storage:steel_shelf_wide,steel_shelf_wide
+      - Storage:shelf_large,worn_rack,plastic_container
+      - Storage:pantry_shelf,pantry_shelf,cardboard_boxes
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 256
+      NameKey: map.room.Usa.Utility
+      Weight: 1.1
+      MinLevel: 1
+      Big: 1
+      Must:
+      - shutter
+      - car
+      - tool_cart
+      - steel_shelf_wide
+      Optional:
+      - drill_press
+      - tool_chest
+      - vice_bench
+      - worn_rack
+      - barrel
+      - barrel_lid
+      - tyre
+      - propane_tank
+      - wheelie_bin
+      - step_ladder
+      Zones:
+      - Utility:car,tool_chest
+      - Workshop:vice_bench,drill_press,worn_rack
+      - Storage:steel_shelf_wide,worn_rack,tyre
+      OptionalMax: 3
+      ItemsMin: 1
+      ItemsMax: 2
+    - Area: 512
+      NameKey: map.room.Usa.Workshop
+      Weight: 0.5
+      MinLevel: 1
+      Big: 0
+      Must:
+      - tool_cart
+      - drill_press
+      Optional:
+      - vice_bench
+      - office_desk
+      - steel_shelf_wide
+      - storage_cart
+      - tool_chest
+      - worn_rack
+      - tyre
+      - step_ladder
+      Zones:
+      - Workshop:vice_bench,vice_bench,tool_chest
+      - Storage:steel_shelf_wide,storage_cart
+      OptionalMax: 3
+      ItemsMin: 0
+      ItemsMax: 1
+    - Area: 1024
+      NameKey: map.room.Usa.Hall
+      Weight: 0
+      MinLevel: 1
+      Big: 0
+      Must: []
+      Optional:
+      - bench
+      - plant
+      - plant_big
+      - trash
+      - coat_stand
+      - lantern
+      - wheelie_bin
+      Zones: []
+      OptionalMax: 2
+      ItemsMin: 0
+      ItemsMax: 1
+  Furniture:
+  - Prefab: {fileID: 4200076559210872392, guid: 492c056cf3e62ec4090e2973f66d30b3, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 5312675330861833828, guid: c3fe90f4ef78d844ba15022921569e43, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 1184986632842386709, guid: ff338f96be2fb354c83f6c2571267ea5, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 186981845317324132, guid: c66e0b4080a8e604aaf8dcc4c44e9142, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5555103561817791038, guid: 7c2a578d76c23dc42a608f4a8cdc12bc, type: 3}
+    Countries: 6
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 4272154490435728193, guid: eb9e5c7caf18d814ba3082369faa996b, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3658014594134327436, guid: df38d54acdc5ae34e9fb516f08bbe454, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3053710124552911439, guid: b777fecb3578a0241831cadd38a8766d, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 5429041283049781657, guid: 077fbfe14b14b2642aa0bc2ff501996b, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 3028367959562683189, guid: f4f60690c6e4758419424c3becde4448, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 31754648902210847, guid: b6782555b0e4afc4aa392b8bfa3b92b6, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 2043454712281282386, guid: 9e6f9e7ab71b88743b28534ee835cde6, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7226577045391711881, guid: b9f6c619d6b5b334bbbf044b3d4566de, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4794622377077439435, guid: c3573aad1f8c73142a7f13f24921a994, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 6321119979438283730, guid: 5008d91686e6d594f8da23633e71bb24, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3683961032077393961, guid: 342552f57cbff114fa9e5d21d77e823c, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 1237599491262098830, guid: a5f16567baed3bd4f878be5e8e0881d1, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7374889255634436104, guid: 135775f4726c0af45a7747524e0d779f, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5472590816402219436, guid: ea6801c4acb947a4d9dcc690dd00fbea, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 8258414800925414132, guid: 2f8cb07edb2425248acf559b7ddf2a3e, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 2034246321589365236, guid: dca6e094c77e34c4692d3d35f1f30c61, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 229966578450763921, guid: 10e0a3113b63d1e48a182365c7c5c633, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 7804617870913575196, guid: b432457f9cae1e14f92403f8201fe4b4, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1239996507152973598, guid: b627ec92cfed1d44999c3da798f52d36, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 7707064796419994327, guid: ac291a16b5a113340a056b92dafb3c69, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 8608868062100579302, guid: 46c6325acbe8ec6489802cac21d11873, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 519177413971390611, guid: 14f6b86c5058844428d9abdb7e3e380f, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 367784332524262470, guid: ef144572f9db9054c8d604d0a6cdfc00, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 8600535915402346139, guid: de6f11f00f84d834b990deb7d33bb6bd, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 6117346061669996727, guid: d4baecb1c0cc3c34ca9f9c3e69a7103c, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 3753882511306255170, guid: ebe84d0d059c9134196d225d9a968e22, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4891132445400310426, guid: af40cf948993a9f40be723af7a77fe26, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 7075651696757758797, guid: 2108df89312c0b14d93b1ae3cba00092, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7509880644220650315, guid: ddd8bf1986da19c44b3c5bc85d47c4a5, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 3847329530287108840, guid: 73d61d77fbc13dd4698f9c3368ea7a76, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 6735410164029946685, guid: cbb28cb7b7695434ea205331f7106699, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 877182753493626855, guid: 8b3a70b4e531985459eca6955f71fab5, type: 3}
+    Countries: 12
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 3420285209568708114, guid: 20dcf6093fadbc843808296583cc7843, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5644441602023915524, guid: f65902dacfca1a548941378a85195b87, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4752610152233567446, guid: ebdc6bdb958f1774f8ad78147eac6f59, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 549768452658196150, guid: edf918666956c7f499a68179041e8ee2, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 5168024760006610745, guid: 20abe9f49eb8ff8419ebc49567afd770, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5784032041709134470, guid: 852f356726bcdb94b957308250fbc68f, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 6026664927783042892, guid: 30b91a74ae278944d85bbb762c7ce526, type: 3}
+    Countries: 1
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 6129314709832352516, guid: 789f31a8b2aedff45b19f75d68932beb, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1093473561410705866, guid: cd78234254e9fab4f879440d27a1993a, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5078499058976481466, guid: 5791f1e4887615141a1f6fe12aee424c, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4371454133867610455, guid: d189bd8d7fb26374693127ca590b058e, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 8630122344883636284, guid: 6a055a8b6384e6f4aae6f6686f7a53c3, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 6
+    Hideable: 0
+  - Prefab: {fileID: 6042027417560865538, guid: bb4879aaca55b244e8f854c23febd491, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7013069011489783969, guid: 52bc3e1c0c2fc89459f106743f25448d, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 2284598911033830460, guid: 179066e7b6d814a4aa45e292ee31985b, type: 3}
+    Countries: 6
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 5317195677783055394, guid: 2f7f8f0c71250894d83a528feec26bf4, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 6746594606653210243, guid: f84645b1a6586e746bbe939787bee347, type: 3}
+    Countries: 2
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5647559367534842826, guid: 3e57c8a688aab6c46a097f5b1ca1a160, type: 3}
+    Countries: 2
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 8104688426455904294, guid: a3ed6d641b9de794cbe1a37c55be136b, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 13658914737273047, guid: 43c1f6515c012db47972236096cfbbb5, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 6320387457752436851, guid: b894aa60514067440b5b59f149863a80, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5152789418173535565, guid: 48f716a3ad482a54c97c7b101e54d22e, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1629575507731913688, guid: 65eb740e981468d4b80e8e0bf615c035, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 521356086110443811, guid: 237d69d173f283d4788dc8ed7d763a26, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7230979611027734570, guid: c0eb2df26bd946841bce2b8bf8b567b7, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 5134973655746369167, guid: 9acd08aca7abaef4b80ad6d1843a3a5f, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 6567117749101934335, guid: 01bb882a0c25f5c40b4cdfe027677e4a, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 2748307841811223967, guid: 49e2aebf47507ff4e9afa5dc0022934a, type: 3}
+    Countries: 5
+    Weight: 1
+    MaxPerRoom: 4
+    Hideable: 0
+  - Prefab: {fileID: 7842031141225775154, guid: 9e7e88e72a7be074f8cd8da3ffc4fb6f, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 2459588982183160827, guid: 5d42eae9ffdfbc246ba42a43e4f450e6, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1749818656673105057, guid: 757eb565158a7684a87271a70fab0d43, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 994134380423191996, guid: bd3225ba24eb73a4398c2d8bfcb71887, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1992865252655147831, guid: 32f85d0425966524f9ed824bca42b58e, type: 3}
+    Countries: 10
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1090158932446811969, guid: 0452e8436d592af49a56177fbf8f3c53, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5187427289679914205, guid: e233138cf66456f43b4e0acc16c2015f, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 475324020525751259, guid: 53d5c800ec481c64cb2e92a581c0278e, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7583551748226676733, guid: c9478a2a82c16da49854054e1d5f621a, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 739345027712780012, guid: 5eaee9e96b6af854da780229a9c401f9, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 667729428650836338, guid: fc9fcea1658530a4bbe99d1eab2276b3, type: 3}
+    Countries: 12
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1333687749753847608, guid: 07304995d5c482e4b9b1fa01087672e8, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 2080866944698492422, guid: 6923742e44fcc39488586c9cbd9a18e9, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3328709330773140130, guid: b8b464d87cbe34c4491b1327fbabaa33, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 2596279223564286949, guid: 91007f2ce24a4754a9651717757268b0, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 6251250694319253472, guid: 031d7259d8f609e4488d5528a2734b2a, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5565814441165442522, guid: 3c671d48c1aad1643b9f346974bb5615, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 1135298297401735738, guid: 5eabaec03e45e1942a6307a2d75b760d, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 628444981904967234, guid: f129df612d0e43e4885007c5249d907c, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 4201124104520429845, guid: 8f1c192db4f57914fa188d5ef3d481ad, type: 3}
+    Countries: 5
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 5056842182479256856, guid: 85c799dbb8e999a4d9dc9de2f5995e6a, type: 3}
+    Countries: 14
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 7835056853224319100, guid: 6472f24568aca4b4db41093dce0fb98f, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 2054223619557482087, guid: 4a7abe529fe2542429a1586e65bd4adc, type: 3}
+    Countries: 4
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 9117692196393128488, guid: 03a30fb28d068c742ab8f635d6118f91, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3170106719401604578, guid: b9f5ce04f2e8e1047b9041d86c9e06f2, type: 3}
+    Countries: 6
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5485701091291044917, guid: 7bb7c10eaa140fb4fa30c694a3ab4f48, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7124746219130580048, guid: 79206494fde48ca468cad3ab089290e3, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 3546896521974795658, guid: 5e014e0ac06fb8b4a9bb3b3058f61ab0, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 2719234993447130129, guid: 95f0ece157c50074891452a139aaea29, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 667631513642771333, guid: e2a22116505f5cb4da3601adaf09fef8, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 3712404140256522530, guid: 6ca3ea1d03ed3f847ae285d2d013b3fc, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 274611147477651314, guid: 74c7c9ab522dd1941b34f8bd455befe3, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 3
+    Hideable: 0
+  - Prefab: {fileID: 3527709650259075906, guid: 84e0a2c4b2ddf1849add9e035da1061c, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 6773852655597012149, guid: 75b9ee067ef7d7342b1c7862e157ee35, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 1167775686881468746, guid: 9fedd56861a8dac42b40c5f86fb3d48c, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 8043663160486633377, guid: 0ee9032a93cd0684e9bef1f56cb11985, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 2405095145900620192, guid: 1f51c07a9aead394797f2eaf3f777a1c, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4330482529252077430, guid: 4abb18ff9d26f96419468c28ccddf753, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 8944842403785090884, guid: a3b207391db5a164c82f79b09a034821, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4509103924444010742, guid: c2698781e8b071b43b901b4aa2179d68, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 5070398246714404900, guid: 1c30f7a0b8885d245840876c0bec740e, type: 3}
+    Countries: 5
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 1957859531724987513, guid: e32fc62414c48574bb15a99d0eb2f283, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1141685988583860267, guid: d1a52b6e5d25a394d8e4680a1413690c, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 5090575929842235463, guid: f0919bcd0050ce643a70464325f92d2c, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4855395918880497050, guid: d638e36c27aee7841862e80ffc063331, type: 3}
+    Countries: 13
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 2386705083911304039, guid: c4252c17355de1c41affcd80b0db9dd6, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 6239619045578794015, guid: 87c15294eba37d848b8394acdecff03b, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3582231120953375113, guid: 434ff6387ff2eca4388072dc3966c5e6, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 2715920060274462710, guid: 855278cab20d0784b964747b51864ab2, type: 3}
+    Countries: 7
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 104136521357169906, guid: 24c7faf9fcf821147b957cb6c9c36bf0, type: 3}
+    Countries: 3
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 7141203811517893276, guid: 53bb0cd32a3fb7244938310ee73a6a0d, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 8191390828631051553, guid: 5f1038e5e0094ba44beba90d7d2c6f2a, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 4899969419292126295, guid: e3b98e1e0d7b45f4d92a40ba2d308089, type: 3}
+    Countries: 6
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 734160828626093884, guid: 3bbab769691d10c46a293d1d120ef8cc, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1270090616770541269, guid: 774d8cf61eb7e63498c97d30a362a37b, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 516023185157068334, guid: 51924a750dae96e4fb1c6cdbdf307a56, type: 3}
+    Countries: 11
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 1059787629171894075, guid: 0877efab7595e3143a2726ab656d85c1, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 2
+    Hideable: 0
+  - Prefab: {fileID: 5955812235011134137, guid: 74430d1e879d60848885043cc4b3859b, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 3464210631290809613, guid: 249076e895802244980a4f12c6ada5f4, type: 3}
+    Countries: 12
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 2415674197298728865, guid: 41470157877fe664880a0d8fbe0ecaed, type: 3}
+    Countries: 8
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 967249098025837769, guid: 5895e15d304374d439cf6ac34effb1d6, type: 3}
+    Countries: 9
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  - Prefab: {fileID: 6760062521742570644, guid: c8481dbf447d0aa48b0d471d3713b014, type: 3}
+    Countries: 15
+    Weight: 1
+    MaxPerRoom: 1
+    Hideable: 0
+  Items:
+  - Id: tv
+    Prefab: {fileID: 3146403169930058937, guid: c00006fdad1b7a741901dcac07ae7608, type: 3}
+    Areas: 75
+    Zones: 00
+    Footprint: {x: 1.125, y: 0.67499995}
+    Height: 0.82500005
+    Watts: 120
+    Weight: 1.6
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: microwave
+    Prefab: {fileID: 2191270934961025828, guid: 2008caa2ecbe3f442afd82de5396ef87, type: 3}
+    Areas: 108
+    Zones: 0001
+    Footprint: {x: 0.82500005, y: 0.6}
+    Height: 0.51
+    Watts: 1000
+    Weight: 1
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: radio
+    Prefab: {fileID: 9189087436936786194, guid: 5a457d00cd99d094aab2357ed2b59cc2, type: 3}
+    Areas: 995
+    Zones: 0001
+    Footprint: {x: 0.94499993, y: 0.315}
+    Height: 0.54599994
+    Watts: 30
+    Weight: 1.3
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: fan
+    Prefab: {fileID: 8229201152179539079, guid: 0d091977fdfdc054b99a6fd28e7a5e4e, type: 3}
+    Areas: 611
+    Zones: 00
+    Footprint: {x: 0.41250002, y: 0.33}
+    Height: 0.86625004
+    Watts: 50
+    Weight: 1.1
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: toaster
+    Prefab: {fileID: 7717385648936899098, guid: ee085b0db7a395047a8e9d23dc973104, type: 3}
+    Areas: 12
+    Zones: 0001
+    Footprint: {x: 0.7650001, y: 0.45900005}
+    Height: 0.56100005
+    Watts: 800
+    Weight: 1
+    MinLevel: 1
+    Countries: 9
+    MaxPerMap: 99
+  - Id: toaster
+    Prefab: {fileID: 7717385648936899098, guid: ee085b0db7a395047a8e9d23dc973104, type: 3}
+    Areas: 12
+    Zones: 0001
+    Footprint: {x: 0.7650001, y: 0.45900005}
+    Height: 0.56100005
+    Watts: 800
+    Weight: 0.3
+    MinLevel: 1
+    Countries: 6
+    MaxPerMap: 99
+  - Id: kettle
+    Prefab: {fileID: 5826403696657964093, guid: 0b0b0e81e2a66084482c2827daeb6657, type: 3}
+    Areas: 556
+    Zones: 0001
+    Footprint: {x: 0.528, y: 0.528}
+    Height: 0.67200005
+    Watts: 1500
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: ricecooker
+    Prefab: {fileID: 7071735582375955239, guid: 82de336fa2ee88d4e90b2ecc71e3539b, type: 3}
+    Areas: 12
+    Zones: 0001
+    Footprint: {x: 0.62700003, y: 0.62700003}
+    Height: 0.56100005
+    Watts: 650
+    Weight: 1.4
+    MinLevel: 1
+    Countries: 7
+    MaxPerMap: 99
+  - Id: ricecooker
+    Prefab: {fileID: 7071735582375955239, guid: 82de336fa2ee88d4e90b2ecc71e3539b, type: 3}
+    Areas: 12
+    Zones: 0001
+    Footprint: {x: 0.62700003, y: 0.62700003}
+    Height: 0.56100005
+    Watts: 650
+    Weight: 0.3
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 99
+  - Id: microwave
+    Prefab: {fileID: 2191270934961025828, guid: 2008caa2ecbe3f442afd82de5396ef87, type: 3}
+    Areas: 128
+    Zones: 01
+    Footprint: {x: 0.82500005, y: 0.6}
+    Height: 0.51
+    Watts: 1000
+    Weight: 0.25
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: tv
+    Prefab: {fileID: 3146403169930058937, guid: c00006fdad1b7a741901dcac07ae7608, type: 3}
+    Areas: 128
+    Zones: 0100
+    Footprint: {x: 1.125, y: 0.67499995}
+    Height: 0.82500005
+    Watts: 120
+    Weight: 0.25
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: toothbrush
+    Prefab: {fileID: 5721851598322861944, guid: 4ddb3c10429b78c4f860a2a62d29fff6, type: 3}
+    Areas: 16
+    Zones: 0100
+    Footprint: {x: 0.072, y: 0.072}
+    Height: 0.396
+    Watts: 2
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: shaver
+    Prefab: {fileID: 2397526881106016523, guid: 48d4c44416a2bb043ad432cca4917498, type: 3}
+    Areas: 18
+    Zones: 010200
+    Footprint: {x: 0.107999995, y: 0.081}
+    Height: 0.27
+    Watts: 8
+    Weight: 0.7
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: hairdryer
+    Prefab: {fileID: 3161520072594221734, guid: 3b08f677cd01a184a9f128e3cba47ccd, type: 3}
+    Areas: 18
+    Zones: 000201
+    Footprint: {x: 0.162, y: 0.396}
+    Height: 0.43199998
+    Watts: 1500
+    Weight: 0.6
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 2
+  - Id: curlingiron
+    Prefab: {fileID: 4967846104413890541, guid: 6fd8ef777f77c414698ec9dcc59bf641, type: 3}
+    Areas: 18
+    Zones: 0002
+    Footprint: {x: 0.576, y: 0.072}
+    Height: 0.072
+    Watts: 60
+    Weight: 0.7
+    MinLevel: 1
+    Countries: 3
+    MaxPerMap: 99
+  - Id: powerbank
+    Prefab: {fileID: 4261415598884111383, guid: fad1e80d9c040984b87a940481c2ad85, type: 3}
+    Areas: 99
+    Zones: 0002
+    Footprint: {x: 0.126, y: 0.252}
+    Height: 0.0396
+    Watts: 20
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: cordlessphone
+    Prefab: {fileID: 2084784966474707159, guid: 03cedf0b7d5f7bb4a976f56b97eebee8, type: 3}
+    Areas: 1057
+    Zones: 0002
+    Footprint: {x: 0.21599999, y: 0.324}
+    Height: 0.162
+    Watts: 5
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: alarmradio
+    Prefab: {fileID: 4061827177486372725, guid: 2fdcc20b91502b846860294b4f927672, type: 3}
+    Areas: 2
+    Zones: 00
+    Footprint: {x: 0.35999998, y: 0.17999999}
+    Height: 0.162
+    Watts: 5
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 99
+  - Id: edictionary
+    Prefab: {fileID: 8113434846199653715, guid: abebb219bcb9f8045876edbc38103867, type: 3}
+    Areas: 34
+    Zones: 0200
+    Footprint: {x: 0.288, y: 0.17999999}
+    Height: 0.044999998
+    Watts: 2
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 3
+    MaxPerMap: 99
+  - Id: handheldgame
+    Prefab: {fileID: 5638085933269221950, guid: 46cead787aa7e3242892f9dcc79ccaa5, type: 3}
+    Areas: 3
+    Zones: 0200
+    Footprint: {x: 0.27, y: 0.144}
+    Height: 0.053999998
+    Watts: 5
+    Weight: 1
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: walkman
+    Prefab: {fileID: 6728817329319176122, guid: 61276f1df4d9b3048b70601ccd7ddaaf, type: 3}
+    Areas: 2
+    Zones: 020001
+    Footprint: {x: 0.306, y: 0.072}
+    Height: 0.23399998
+    Watts: 3
+    Weight: 1
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: bugzapper
+    Prefab: {fileID: 3200519398150265227, guid: 3835c0b26b628bd4abb5dae0d77f3f36, type: 3}
+    Areas: 67
+    Zones: 00
+    Footprint: {x: 0.35999998, y: 0.86399996}
+    Height: 0.044999998
+    Watts: 3
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 5
+    MaxPerMap: 99
+  - Id: mosquitomat
+    Prefab: {fileID: 6956024426174448437, guid: 932c4204b98b3544fbb68cf3e90fcb8c, type: 3}
+    Areas: 2
+    Zones: 0002
+    Footprint: {x: 0.144, y: 0.107999995}
+    Height: 0.063
+    Watts: 5
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 3
+    MaxPerMap: 99
+  - Id: handblender
+    Prefab: {fileID: 6238587120388409507, guid: a3fd9d90cda38a1448eae325f3c82c14, type: 3}
+    Areas: 4
+    Zones: 0201
+    Footprint: {x: 0.107999995, y: 0.107999995}
+    Height: 0.68399996
+    Watts: 300
+    Weight: 0.7
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: coffeegrinder
+    Prefab: {fileID: 3547771190905986850, guid: be144f8f0078f3b44b835185d8476a80, type: 3}
+    Areas: 12
+    Zones: 00
+    Footprint: {x: 0.17999999, y: 0.17999999}
+    Height: 0.324
+    Watts: 150
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 99
+  - Id: eggsteamer
+    Prefab: {fileID: 6281813365172629589, guid: 19f411fe3ef13354ea7dc9cdd8c254a6, type: 3}
+    Areas: 4
+    Zones: 010002
+    Footprint: {x: 0.324, y: 0.324}
+    Height: 0.252
+    Watts: 350
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 99
+  - Id: handmixer
+    Prefab: {fileID: 2749954076050940978, guid: e07962ae0e66cb94e95de6b27d06cac2, type: 3}
+    Areas: 4
+    Zones: 020100
+    Footprint: {x: 0.144, y: 0.324}
+    Height: 0.23399998
+    Watts: 200
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: kitchenscale
+    Prefab: {fileID: 3289946741727289176, guid: b550b4d8c856cda4eb411e8e5acc0819, type: 3}
+    Areas: 4
+    Zones: 020100
+    Footprint: {x: 0.35999998, y: 0.35999998}
+    Height: 0.053999998
+    Watts: 5
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: pencilsharpener
+    Prefab: {fileID: 3588410443761479805, guid: 4806b4bea84695145941faf3f9719869, type: 3}
+    Areas: 32
+    Zones: 00
+    Footprint: {x: 0.17999999, y: 0.23399998}
+    Height: 0.21599999
+    Watts: 20
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: desklamp
+    Prefab: {fileID: 3422017670362607162, guid: 8064602a7c2c0aa4cbf927c0520ee060, type: 3}
+    Areas: 34
+    Zones: 00
+    Footprint: {x: 0.324, y: 0.46799996}
+    Height: 0.648
+    Watts: 40
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: solderingiron
+    Prefab: {fileID: 574187780096974750, guid: 5695ca44e32a98a4790fd22a144c5d6e, type: 3}
+    Areas: 512
+    Zones: 0002
+    Footprint: {x: 0.45, y: 0.053999998}
+    Height: 0.053999998
+    Watts: 40
+    Weight: 1
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 99
+  - Id: cordlessdrill
+    Prefab: {fileID: 6508465335932044573, guid: 30c8273571f0ed34083453add012c361, type: 3}
+    Areas: 896
+    Zones: 010200
+    Footprint: {x: 0.107999995, y: 0.35999998}
+    Height: 0.43199998
+    Watts: 500
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 2
+  - Id: lantern
+    Prefab: {fileID: 1799557502176779440, guid: cb0cbd8e08a8d134b98df84a3355b806, type: 3}
+    Areas: 384
+    Zones: 01
+    Footprint: {x: 0.21599999, y: 0.21599999}
+    Height: 0.396
+    Watts: 10
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: camcorder
+    Prefab: {fileID: 6711760689403813463, guid: 409930db57ff72b499bfaa06096ea6ec, type: 3}
+    Areas: 1
+    Zones: 0102
+    Footprint: {x: 0.144, y: 0.35999998}
+    Height: 0.17999999
+    Watts: 10
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: iron
+    Prefab: {fileID: 7953891733295367606, guid: 4c26ca354a1c3b2488a98cf2d275634a, type: 3}
+    Areas: 258
+    Zones: 0102
+    Footprint: {x: 0.21599999, y: 0.46799996}
+    Height: 0.23399998
+    Watts: 1200
+    Weight: 0.6
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 2
+  - Id: handwarmer
+    Prefab: {fileID: 8775528486001974450, guid: 38ac0d6b0b92abb49afc522a351891a8, type: 3}
+    Areas: 66
+    Zones: 0200
+    Footprint: {x: 0.126, y: 0.17999999}
+    Height: 0.036
+    Watts: 10
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: walkietalkie
+    Prefab: {fileID: 4505229546214109055, guid: d7ca422aadb77f34c843103ad5185c63, type: 3}
+    Areas: 672
+    Zones: 0100
+    Footprint: {x: 0.107999995, y: 0.072}
+    Height: 0.324
+    Watts: 5
+    Weight: 0.7
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: barcodescanner
+    Prefab: {fileID: 8922631783936612585, guid: 8c1dbe490f9aa8e4f8ef1306f1a36a44, type: 3}
+    Areas: 64
+    Zones: 00
+    Footprint: {x: 0.126, y: 0.288}
+    Height: 0.288
+    Watts: 5
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: coffeemaker
+    Prefab: {fileID: 6196986872918732632, guid: 13e2df5f89a0a2943819af9fc2e50e75, type: 3}
+    Areas: 44
+    Zones: 00
+    Footprint: {x: 0.32999998, y: 0.39}
+    Height: 0.51
+    Watts: 900
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 99
+  - Id: blender
+    Prefab: {fileID: 7909412081946800696, guid: 3dfe8a73d58e0b048a11573f5a85f1c9, type: 3}
+    Areas: 12
+    Zones: 00
+    Footprint: {x: 0.27, y: 0.27}
+    Height: 0.6
+    Watts: 600
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: wafflemaker
+    Prefab: {fileID: 8918970287640865736, guid: f3bc53afd7d008c4bb6df0aedd707ef2, type: 3}
+    Areas: 12
+    Zones: 00
+    Footprint: {x: 0.42000002, y: 0.48}
+    Height: 0.17999999
+    Watts: 1000
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 99
+  - Id: hotplate
+    Prefab: {fileID: 3409279755957735234, guid: 4e912718dacb1f34d994735564f82d93, type: 3}
+    Areas: 12
+    Zones: 00
+    Footprint: {x: 0.45000002, y: 0.51}
+    Height: 0.12
+    Watts: 1800
+    Weight: 1
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 2
+  - Id: steamer
+    Prefab: {fileID: 4156049056159543688, guid: 67c6646c6e34df0449c363c259e28373, type: 3}
+    Areas: 4
+    Zones: 00
+    Footprint: {x: 0.45000002, y: 0.45000002}
+    Height: 0.48
+    Watts: 1000
+    Weight: 1
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 99
+  - Id: soymilkmaker
+    Prefab: {fileID: 4945699912823098352, guid: ee2b7181b38762c4e88ddad735bcef14, type: 3}
+    Areas: 4
+    Zones: 00
+    Footprint: {x: 0.24, y: 0.3}
+    Height: 0.48
+    Watts: 800
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 99
+  - Id: hotpot
+    Prefab: {fileID: 8199946194242027025, guid: 387e7233f00a23c47817d23bc46b7633, type: 3}
+    Areas: 8
+    Zones: 00
+    Footprint: {x: 0.48, y: 0.48}
+    Height: 0.24
+    Watts: 1300
+    Weight: 1.1
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 3
+  - Id: grillplate
+    Prefab: {fileID: 5069466533821375131, guid: d943def868393a54396fde89cc932f46, type: 3}
+    Areas: 12
+    Zones: 00
+    Footprint: {x: 0.6, y: 0.45000002}
+    Height: 0.105000004
+    Watts: 1200
+    Weight: 1.1
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 3
+  - Id: takoyakimaker
+    Prefab: {fileID: 7322083345418827769, guid: 23db17e271cb53a4d9e217060f36047a, type: 3}
+    Areas: 68
+    Zones: 00
+    Footprint: {x: 0.54, y: 0.35999998}
+    Height: 0.12
+    Watts: 650
+    Weight: 1
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: thermopot
+    Prefab: {fileID: 5149242537106677956, guid: c52830dfb0817c7449efeb2e06dc54be, type: 3}
+    Areas: 36
+    Zones: 00
+    Footprint: {x: 0.32999998, y: 0.39}
+    Height: 0.48
+    Watts: 700
+    Weight: 1
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: odenwarmer
+    Prefab: {fileID: 2011645706433628066, guid: 1929feeda85a2a447b90bd9ea436a6b2, type: 3}
+    Areas: 64
+    Zones: 00
+    Footprint: {x: 0.75, y: 0.525}
+    Height: 0.27
+    Watts: 1000
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 2
+  - Id: desktoppc
+    Prefab: {fileID: 7840230543479911283, guid: 043f1ec140df2cf4297c7bc930d9b3ec, type: 3}
+    Areas: 32
+    Zones: 00
+    Footprint: {x: 0.27, y: 0.63}
+    Height: 0.63
+    Watts: 300
+    Weight: 1
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: crtmonitor
+    Prefab: {fileID: 337715631563981476, guid: d7644006e9ae08043bb0177a05502fc1, type: 3}
+    Areas: 32
+    Zones: 00
+    Footprint: {x: 0.6, y: 0.6}
+    Height: 0.57
+    Watts: 80
+    Weight: 1
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: printer
+    Prefab: {fileID: 7367746324731898821, guid: 96742f594ed9b914eb835064be272152, type: 3}
+    Areas: 32
+    Zones: 00
+    Footprint: {x: 0.6, y: 0.57}
+    Height: 0.375
+    Watts: 500
+    Weight: 0.8
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: faxmachine
+    Prefab: {fileID: 8693545314401168805, guid: f002674535ce4e74686f45b79f1ca18d, type: 3}
+    Areas: 32
+    Zones: 00
+    Footprint: {x: 0.48, y: 0.39}
+    Height: 0.17999999
+    Watts: 50
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 3
+    MaxPerMap: 99
+  - Id: vcr
+    Prefab: {fileID: 6486508394026833231, guid: 8b7694afab61fc24fbac9069e17905d7, type: 3}
+    Areas: 1
+    Zones: 000102
+    Footprint: {x: 0.645, y: 0.45000002}
+    Height: 0.15
+    Watts: 30
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 99
+  - Id: gameconsole
+    Prefab: {fileID: 3005469185476386613, guid: 80d87f13efd40044cb62a042088b48b5, type: 3}
+    Areas: 1
+    Zones: 010002
+    Footprint: {x: 0.375, y: 0.3}
+    Height: 0.105000004
+    Watts: 20
+    Weight: 1
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: boombox
+    Prefab: {fileID: 8178096133194756608, guid: 9aa7e41649922954d9ec3aeedb059a2d, type: 3}
+    Areas: 259
+    Zones: 0001
+    Footprint: {x: 0.75, y: 0.24}
+    Height: 0.45000002
+    Watts: 40
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 99
+  - Id: cashregister
+    Prefab: {fileID: 768288579778750427, guid: a4679a44a0cb0cd4882e637c0f716047, type: 3}
+    Areas: 72
+    Zones: 00
+    Footprint: {x: 0.57, y: 0.57}
+    Height: 0.375
+    Watts: 50
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 2
+  - Id: sewingmachine
+    Prefab: {fileID: 8617051186042968407, guid: d4c360bbc2fea5c42a2d2d015c2d8ef0, type: 3}
+    Areas: 514
+    Zones: 00
+    Footprint: {x: 0.6, y: 0.27}
+    Height: 0.45000002
+    Watts: 100
+    Weight: 1
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 99
+  - Id: oscilloscope
+    Prefab: {fileID: 3076454972517672707, guid: 8067cfa8ba0801546a37039ba53f868d, type: 3}
+    Areas: 512
+    Zones: 0001
+    Footprint: {x: 0.48, y: 0.54}
+    Height: 0.3
+    Watts: 100
+    Weight: 1.1
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 99
+  - Id: humidifier
+    Prefab: {fileID: 578590489394479286, guid: 3276b7749eaa8c64aafe8391fa11985e, type: 3}
+    Areas: 3
+    Zones: 0003
+    Footprint: {x: 0.3, y: 0.3}
+    Height: 0.45000002
+    Watts: 30
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 99
+  - Id: dehumidifier
+    Prefab: {fileID: 4933633421475023369, guid: d2c4ab3c539e3db4ba12ffedc23df149, type: 3}
+    Areas: 384
+    Zones: 03
+    Footprint: {x: 0.51, y: 0.35999998}
+    Height: 0.82500005
+    Watts: 300
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 99
+  - Id: airpurifier
+    Prefab: {fileID: 24368109605900289, guid: 5dc55478409e4e9478f6a44c170b3f4c, type: 3}
+    Areas: 33
+    Zones: 03
+    Footprint: {x: 0.45000002, y: 0.32999998}
+    Height: 0.90000004
+    Watts: 50
+    Weight: 0.9
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 99
+  - Id: heater
+    Prefab: {fileID: 1816970327076163208, guid: e0d74d071771afb4784c7fb9bb41acbe, type: 3}
+    Areas: 35
+    Zones: 03
+    Footprint: {x: 0.6, y: 0.3}
+    Height: 0.67499995
+    Watts: 1500
+    Weight: 0.7
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 2
+  - Id: vacuum
+    Prefab: {fileID: 2024519557210291634, guid: 40cdbc3169c4ec248a0647835f449915, type: 3}
+    Areas: 385
+    Zones: 0302
+    Footprint: {x: 0.42000002, y: 0.6}
+    Height: 0.375
+    Watts: 1200
+    Weight: 0.7
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 2
+  - Id: karaoke
+    Prefab: {fileID: 5102621124105771835, guid: 916c869cd0e8d8f4aaea46da7601222e, type: 3}
+    Areas: 1
+    Zones: 0002
+    Footprint: {x: 0.645, y: 0.525}
+    Height: 0.22500001
+    Watts: 300
+    Weight: 1
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 2
+  - Id: electricmat
+    Prefab: {fileID: 1016724634905209400, guid: b04ed50f14084b840b0656ef02f3b584, type: 3}
+    Areas: 2
+    Zones: 0201
+    Footprint: {x: 0.67499995, y: 0.525}
+    Height: 0.22500001
+    Watts: 200
+    Weight: 1
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 99
+  - Id: fridge2door
+    Prefab: {fileID: 2928804854371906509, guid: 04abbfe47649e6e4383998e5a119a933, type: 3}
+    Areas: 4
+    Zones: 03
+    Footprint: {x: 0.8, y: 0.7}
+    Height: 1.8
+    Watts: 300
+    Weight: 1
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 1
+  - Id: kimchifridge
+    Prefab: {fileID: 8898366077527467086, guid: 4e48f5573fe4016499829933e885c7be, type: 3}
+    Areas: 260
+    Zones: 03
+    Footprint: {x: 0.9, y: 0.65}
+    Height: 0.9
+    Watts: 200
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 1
+  - Id: washer
+    Prefab: {fileID: 5516700337385851170, guid: 8df9618ef4b012d468fbac860e50cbad, type: 3}
+    Areas: 272
+    Zones: 03
+    Footprint: {x: 0.6, y: 0.6}
+    Height: 0.85
+    Watts: 2000
+    Weight: 1
+    MinLevel: 1
+    Countries: 15
+    MaxPerMap: 2
+  - Id: dryer
+    Prefab: {fileID: 3738684199867305315, guid: 4b07d8f4d10a8bd4788c14f167dea1e8, type: 3}
+    Areas: 256
+    Zones: 03
+    Footprint: {x: 0.6, y: 0.6}
+    Height: 0.85
+    Watts: 3000
+    Weight: 1
+    MinLevel: 2
+    Countries: 8
+    MaxPerMap: 1
+  - Id: dishwasher
+    Prefab: {fileID: 6031697459101936942, guid: cf5db442355bd954ab4fac9868a8e741, type: 3}
+    Areas: 4
+    Zones: 03
+    Footprint: {x: 0.6, y: 0.6}
+    Height: 0.85
+    Watts: 1800
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 1
+  - Id: ovenrange
+    Prefab: {fileID: 4265435835181761094, guid: 7cd4fb3ecad153b43a64acefa236b745, type: 3}
+    Areas: 4
+    Zones: 03
+    Footprint: {x: 0.76, y: 0.65}
+    Height: 0.92
+    Watts: 3000
+    Weight: 1
+    MinLevel: 2
+    Countries: 8
+    MaxPerMap: 1
+  - Id: deepfryer
+    Prefab: {fileID: 7028983162629581567, guid: dd781bd9ea9817e4fabb4fcc5aeeb3d1, type: 3}
+    Areas: 8
+    Zones: 03
+    Footprint: {x: 0.4, y: 0.6}
+    Height: 0.9
+    Watts: 3000
+    Weight: 1
+    MinLevel: 2
+    Countries: 8
+    MaxPerMap: 1
+  - Id: bigtv
+    Prefab: {fileID: 423134688047829224, guid: 2ab10a3a7b1e0294c9cb57ae58e588c8, type: 3}
+    Areas: 1
+    Zones: 03
+    Footprint: {x: 0.9, y: 0.6}
+    Height: 1
+    Watts: 250
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 1
+  - Id: standaircon
+    Prefab: {fileID: 3958970108725429965, guid: 039e27bd0de4dcb40b360e4ff79d9918, type: 3}
+    Areas: 33
+    Zones: 03
+    Footprint: {x: 0.4, y: 0.3}
+    Height: 1.75
+    Watts: 2000
+    Weight: 1
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 1
+  - Id: windowaircon
+    Prefab: {fileID: 3120388425325319144, guid: 7cb8369244e20ab499d0865e73ee1d89, type: 3}
+    Areas: 34
+    Zones: 03
+    Footprint: {x: 0.6, y: 0.55}
+    Height: 0.4
+    Watts: 1200
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 1
+  - Id: vendingmachine
+    Prefab: {fileID: 4528917088129309060, guid: 8f070c2000449d448b7c7a61e5e6fb2e, type: 3}
+    Areas: 1088
+    Zones: 03
+    Footprint: {x: 0.9, y: 0.75}
+    Height: 1.8
+    Watts: 400
+    Weight: 1.3
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 2
+  - Id: showcasefridge
+    Prefab: {fileID: 6675002031732893394, guid: 13718c6ad501c3d4fa38122ee3390f5d, type: 3}
+    Areas: 64
+    Zones: 03
+    Footprint: {x: 0.65, y: 0.6}
+    Height: 1.9
+    Watts: 500
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 3
+    MaxPerMap: 2
+  - Id: icecreamfreezer
+    Prefab: {fileID: 7577456602617844420, guid: 871bb0c90cda5ee43897606321b74328, type: 3}
+    Areas: 192
+    Zones: 03
+    Footprint: {x: 1.2, y: 0.65}
+    Height: 0.85
+    Watts: 300
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 1
+  - Id: arcade
+    Prefab: {fileID: 742540847206022027, guid: 5787960878039254aabd98c62e514c5a, type: 3}
+    Areas: 1088
+    Zones: 03
+    Footprint: {x: 0.65, y: 0.8}
+    Height: 1.7
+    Watts: 200
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 2
+  - Id: jukebox
+    Prefab: {fileID: 4981434777664092272, guid: b60ebd71e07c7c74c9b3e821377d35e4, type: 3}
+    Areas: 8
+    Zones: 03
+    Footprint: {x: 0.8, y: 0.6}
+    Height: 1.5
+    Watts: 300
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 1
+  - Id: waterdispenser
+    Prefab: {fileID: 5186000376911912726, guid: 26deeb80613e8474886a5598a5d019f6, type: 3}
+    Areas: 1056
+    Zones: 03
+    Footprint: {x: 0.32, y: 0.35}
+    Height: 1.2
+    Watts: 500
+    Weight: 1.1
+    MinLevel: 1
+    Countries: 1
+    MaxPerMap: 1
+  - Id: massagechair
+    Prefab: {fileID: 5077616218280262993, guid: 98a09cb73b3fc274584e91831efb59d1, type: 3}
+    Areas: 1
+    Zones: 03
+    Footprint: {x: 0.8, y: 1.3}
+    Height: 1.15
+    Watts: 150
+    Weight: 1
+    MinLevel: 1
+    Countries: 3
+    MaxPerMap: 1
+  - Id: mahjongtable
+    Prefab: {fileID: 4637068816209993313, guid: bd611dcf5fab9aa46a7e6702135ab8df, type: 3}
+    Areas: 1
+    Zones: 03
+    Footprint: {x: 0.95, y: 0.95}
+    Height: 0.78
+    Watts: 300
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 4
+    MaxPerMap: 1
+  - Id: kotatsu
+    Prefab: {fileID: 2055644553585495161, guid: 1236716e9eb56814789c72b39ee3d9db, type: 3}
+    Areas: 1
+    Zones: 03
+    Footprint: {x: 0.8, y: 0.8}
+    Height: 0.4
+    Watts: 600
+    Weight: 1.2
+    MinLevel: 1
+    Countries: 2
+    MaxPerMap: 1
+  - Id: aircompressor
+    Prefab: {fileID: 8313242927203168656, guid: d8a04bcd0dd4342499cc27ad6d3177c5, type: 3}
+    Areas: 768
+    Zones: 03
+    Footprint: {x: 0.7, y: 0.35}
+    Height: 0.6
+    Watts: 1500
+    Weight: 1
+    MinLevel: 1
+    Countries: 8
+    MaxPerMap: 1
+  Creatures:
+  - Id: tvwalker
+    Prefab: {fileID: 8585052143644741839, guid: f99e3ceeef6329f4ea506480bc2759cf, type: 3}
+    MinLevel: 1
+    Weight: 1
+    Disguised: 0
+    Areas: -1
+    Footprint: {x: 0.5, y: 0.4}
+    Height: 0.8
+  - Id: clockspider
+    Prefab: {fileID: 3457588692560853474, guid: 4920a3a141e0ec146986b37d6b7682e8, type: 3}
+    MinLevel: 2
+    Weight: 1
+    Disguised: 0
+    Areas: -1
+    Footprint: {x: 0.5, y: 0.4}
+    Height: 0.8
+  - Id: fancrawler
+    Prefab: {fileID: 7348442347270739248, guid: 8ab090bf73c1a384b969a4c15bbf157b, type: 3}
+    MinLevel: 3
+    Weight: 1
+    Disguised: 1
+    Areas: 547
+    Footprint: {x: 0.41250002, y: 0.33}
+    Height: 0.86625004
+  Levels:
+  - Columns: 6
+    Rows: 4
+    ExtraLoops: 2
+    CorridorShare: 0.2
+    BigRooms: 2
+    PitRooms: 0
+    CorridorGaps: 0
+    Structures: 0
+    Creatures: 1
+    DisguisedCreatures: 0
+    Cameras: 6
+    LampsPerCell: 1.6
+    DoorChance: 0.3
+    Wardrobes: 2
+    RequiredShare: 0.45
+    MinRequired: 2000
+  - Columns: 7
+    Rows: 4
+    ExtraLoops: 3
+    CorridorShare: 0.22
+    BigRooms: 2
+    PitRooms: 2
+    CorridorGaps: 0
+    Structures: 0
+    Creatures: 2
+    DisguisedCreatures: 0
+    Cameras: 7
+    LampsPerCell: 1.4
+    DoorChance: 0.35
+    Wardrobes: 3
+    RequiredShare: 0.4
+    MinRequired: 2500
+  - Columns: 8
+    Rows: 5
+    ExtraLoops: 3
+    CorridorShare: 0.22
+    BigRooms: 3
+    PitRooms: 3
+    CorridorGaps: 1
+    Structures: 1
+    Creatures: 2
+    DisguisedCreatures: 1
+    Cameras: 8
+    LampsPerCell: 1.2
+    DoorChance: 0.4
+    Wardrobes: 3
+    RequiredShare: 0.36
+    MinRequired: 3000
+  - Columns: 8
+    Rows: 6
+    ExtraLoops: 4
+    CorridorShare: 0.22
+    BigRooms: 3
+    PitRooms: 4
+    CorridorGaps: 2
+    Structures: 2
+    Creatures: 3
+    DisguisedCreatures: 1
+    Cameras: 8
+    LampsPerCell: 1.05
+    DoorChance: 0.45
+    Wardrobes: 4
+    RequiredShare: 0.34
+    MinRequired: 3500
+  - Columns: 10
+    Rows: 6
+    ExtraLoops: 5
+    CorridorShare: 0.2
+    BigRooms: 4
+    PitRooms: 5
+    CorridorGaps: 3
+    Structures: 2
+    Creatures: 4
+    DisguisedCreatures: 2
+    Cameras: 8
+    LampsPerCell: 0.9
+    DoorChance: 0.5
+    Wardrobes: 4
+    RequiredShare: 0.32
+    MinRequired: 4000
+  LampPrefab: {fileID: 8462860676879408999, guid: 2f8093016382ef64787ecaf6656eef41, type: 3}
+  CctvPrefab: {fileID: 5554315690066563294, guid: 8860423039f88984ab7fecf35224b186, type: 3}
+  SwingDoorDouble: {fileID: 520210637602033379, guid: 8c733081652a4704bb064d1f0f0f8cbc, type: 3}
+  SwingDoorSingle: {fileID: 7705720469094714727, guid: 66f060c8ce683cc4e92d1d47dfcf18a4, type: 3}
+  WardrobePrefab: {fileID: 3911680541978986792, guid: fd37b959f915f7547bd075c406ae7fae, type: 3}
+  SupplyStationPrefab: {fileID: 8504929628818732016, guid: 1ff5479bcf31fab4ea0198b267e64590, type: 3}
+  CrankPrefab: {fileID: 5144605217346650627, guid: 01c7f80544fe292458e139bc1b2f6905, type: 3}
+  BatteryPrefab: {fileID: 8952879086028652332, guid: b77bd692641d2d6469d1839a7de9247e, type: 3}
+  Hazard: {fileID: 2100000, guid: e90ba32b5ea90094d9bba060535c3fdf, type: 2}
+  Metal: {fileID: 2100000, guid: 6e5b1f1ec8271da47956607e4ff7f611, type: 2}
+  Grating: {fileID: 2100000, guid: d8c37f6cfb55ec346a8b57485a2f9c22, type: 2}
+  Rust: {fileID: 2100000, guid: 6768beb02a1f99940a5eed982a585065, type: 2}
+  Railing: {fileID: 2100000, guid: d729aef90bd0e664a9c26b8ddf9e670b, type: 2}
+  PitWall: {fileID: 2100000, guid: 817d0969e15da6d4fae1408e432d4648, type: 2}
+  Concrete: {fileID: 2100000, guid: d742b1e43fdca75498d2c4170fbda749, type: 2}
+  Rubble: {fileID: 2100000, guid: 8a03592cfd2be014f94a715443ef2625, type: 2}

@@ -88,7 +88,7 @@ namespace CoOpHorror.Gameplay
             IntroStart.Value = NetworkManager.ServerTime.Time + 0.5d;
             LaunchAt.Value = 0d;
             Earned.Value = 0;
-            Level.Value = 1;
+            Level.Value = Mathf.Max(1, CoOpHorror.Map.StageMap.NextLevel); // the dev tools' "next level" survives the restart
             Money.Value = 0;
             Aboard.Clear();
         }
@@ -97,6 +97,15 @@ namespace CoOpHorror.Gameplay
         {
             appliedDark = null;
             ApplyLighting(false);
+        }
+
+        // The stage map's red emergency lights (one per room), handed over each time a new map is built.
+        public void SetEmergencyLights(Light[] lights)
+        {
+            if (EmergencyLights != null)
+                foreach (var light in EmergencyLights) if (light != null) light.enabled = false;
+            EmergencyLights = lights;
+            appliedDark = null; // re-apply the current phase to the new lights
         }
 
         public bool InShip(Vector3 position) =>

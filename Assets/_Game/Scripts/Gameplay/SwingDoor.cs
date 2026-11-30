@@ -1,4 +1,4 @@
-using CoOpHorror.Player;
+﻿using CoOpHorror.Player;
 using UnityEngine;
 
 namespace CoOpHorror.Gameplay
@@ -98,8 +98,8 @@ namespace CoOpHorror.Gameplay
             holder.SetParent(leaf, false);
             holder.localPosition = panel.localPosition;
             holder.localRotation = panel.localRotation;
-            // scale an unrotated "Fit" parent, never the model itself: imported FBX roots are often rotated (Tripo:
-            // -90 about X), and a non-uniform scale on a rotated node mixes the axes and lays the door down
+            // the fit node carries the scale with no rotation of its own: the FBX root is rotated (Z-up import),
+            // so scaling the instance itself would stretch the wrong axes
             var fit = new GameObject("Fit").transform;
             fit.SetParent(holder, false);
             var instance = Instantiate(model, fit, false);

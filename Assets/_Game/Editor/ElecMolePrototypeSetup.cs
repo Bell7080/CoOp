@@ -56,28 +56,11 @@ namespace CoOpHorror.Editor
                 if (root.name == "DevelopmentFloor" || root.name.StartsWith(Prefix, StringComparison.Ordinal)) Object.DestroyImmediate(root);
 
             var sun = ConfigureLightingAndCamera();
-            var map = BuildMap(out var emergencyLights);
-            // real textured walls, floors and ceilings (ElecMoleSurfaces); wallpaper on the walls inside the homes
-            var homes = new[] { "Room_" + RoomKind.Dorm, "Room_" + RoomKind.OfficeB, "Room_" + RoomKind.Breakroom };
-            ElecMoleSurfaces.ApplyTo(map, homes);
-            ElecMoleSurfaces.SaveRuntimeLibrary(); // the same materials for maps built at runtime (SurfaceLibrary)
-            var ceilingRoot = GameObject.Find(Prefix + "Ceilings");
-            if (ceilingRoot != null) ElecMoleSurfaces.ApplyTo(ceilingRoot.transform);
+            // only the crashed ship is fixed: the rest of the map is drawn per stage at runtime (StageMap)
+            var map = BuildShipMap();
             BakeNavMesh(map);
-            BuildGameplay(sun, emergencyLights);
-            // furniture built with the gameplay objects (stands, wardrobes, cupboards) gets its textures too
-            foreach (var root in scene.GetRootGameObjects())
-                if (root.name.StartsWith(Prefix, StringComparison.Ordinal)) ElecMoleSurfaces.ApplyTo(root.transform);
-            // skirting, cornices, door casings and the dorm's wainscot (ElecMoleTrim), tile ceilings in offices
-            var trim = new GameObject(Prefix + "Trim").transform;
-            ElecMoleTrim.Apply(trim, new[] { map }, TrimStyleAt, WallHeight);
-            ApplyCeilingStyles();
-            // wear and tear (ElecMoleDecals): torn wallpaper, cracks, leaks, stains, mould and paper litter,
-            // everywhere but the crashed ship's cell
-            var decals = new GameObject(Prefix + "Decals").transform;
-            ElecMoleDecals.Scatter(decals, new Bounds(new Vector3(0f, 2f, 0f), new Vector3(72f, 4f, 56f)), LayoutSeed,
-                exclude: new[] { new Bounds(new Vector3(-27f, 2f, -19f), new Vector3(18f, 6f, 18f)) });
-            CheckDoorways(); // nothing solid in or right in front of a doorway, a NavMesh path through each
+            BuildGameplay(sun, Array.Empty<Light>());
+            BuildMapKit(prefabs, map);
             Ensure<PrototypeHud>("PrototypeHud");
             Ensure<ChargeGaugeHud>("ChargeGaugeHud");
             Ensure<CrashIntro>("CrashIntro");
@@ -277,44 +260,15 @@ namespace CoOpHorror.Editor
 
         private static void BuildGameplay(Light sun, Light[] emergencyLights)
         {
-            // (no shared power grid and no generator any more: its crank handle lies somewhere out in the map)
-            BuildCrankItem(OnStand("Crank", CrankPosition, 30f, "KenneyFurniture/sideTableDrawers", new Vector3(0.55f, 0.62f, 0.45f)), 30f);
             var door = BuildPoweredDoor("ShipDoor", Ship.Door, 0f);
             BuildLaunchButton(Ship.Launch, 135f);
-            BuildSupply();
+            BuildSupplyKiosk(SupplyKioskPosition, SupplyKioskYaw); // the station itself stands out in the map
             BuildCctvPanel(Ship.Panel, 0f);
             BuildShipMic(Ship.Panel + new Vector3(-0.35f, 0.86f, 0.32f)); // on the desk top, front right of the monitor
             BuildTransmitter(Ship.Transmitter, 180f);
 
-            // name, text key, watts it holds (every nose drinks at the same flat rate).
-            // Every appliance sits where it is really used (Docs/MapReference/README.md): the TV on a low TV cabinet
-            // against the dorm wall with the sofa facing it, the radio on top of a low bookcase against the office
-            // wall, the desk fan on an office desk next to the monitor, and the kitchen things (microwave, toaster,
-            // kettle, rice cooker) side by side on the break room counter. Nothing stands alone in a corridor.
-            // Stands: Kenney models face local -Z, so the stand turns half round from the appliance (front +Z).
-            BuildAppliance("TV", "appliance.tv", 120, OnStand("TV", DormTvStand, 180f, "KenneyFurniture/cabinetTelevision", new Vector3(1.6f, 0.5f, 0.5f)), 0f, Mat("ApplianceDark", new Color(0.12f, 0.12f, 0.13f)),
-                new Vector3(0f, 0.3f, 0f), new Vector3(0.75f, 0.55f, 0.45f), new Vector3(0f, 0.31f, 0.231f), new Vector3(0.6f, 0.42f, 0.02f));
-            BuildAppliance("Microwave", "appliance.microwave", 1000, new Vector3(14.2f, 0.95f, 9.15f), 180f, Mat("ApplianceLight", new Color(0.7f, 0.7f, 0.68f)),
-                new Vector3(0f, 0.17f, 0f), new Vector3(0.55f, 0.34f, 0.4f), new Vector3(-0.06f, 0.17f, 0.205f), new Vector3(0.32f, 0.22f, 0.02f));
-            BuildAppliance("Radio", "appliance.radio", 30, OnStand("Radio", OfficeRadioShelf, 0f, "KenneyFurniture/bookcaseOpenLow", new Vector3(0.95f, 0.95f, 0.55f)), 180f, Mat("ApplianceWood", new Color(0.42f, 0.27f, 0.15f)),
-                new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.15f), new Vector3(0f, 0.2f, 0.08f), new Vector3(0.35f, 0.06f, 0.02f));
-            BuildFan(OfficeDeskFan, 180f, DeskFanScale); // a desk fan on the office desk, beside the monitor, blowing at the chair
-            BuildAppliance("Toaster", "appliance.toaster", 800, new Vector3(12.2f, 0.95f, 9.15f), 180f, Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f)),
-                new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.22f, 0.18f), new Vector3(0f, 0.11f, 0.095f), new Vector3(0.18f, 0.08f, 0.01f));
-            BuildAppliance("Kettle", "appliance.kettle", 1500, new Vector3(16.2f, 0.95f, 9.15f), 180f, Mat("ApplianceRed", new Color(0.55f, 0.12f, 0.1f)),
-                new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.28f, 0.22f), new Vector3(0f, 0.2f, 0.115f), new Vector3(0.08f, 0.05f, 0.01f));
-            BuildAppliance("RiceCooker", "appliance.ricecooker", 650, BreakroomRiceCooker, 180f, Mat("ApplianceLight", new Color(0.7f, 0.7f, 0.68f)),
-                new Vector3(0f, 0.17f, 0f), new Vector3(0.38f, 0.34f, 0.38f), new Vector3(0f, 0.2f, 0.195f), new Vector3(0.16f, 0.06f, 0.01f));
-
-            // CCTV cameras on room walls (root on the wall face, facing into the room) and ceiling lamps.
-            foreach (var cam in Cameras) BuildCctvCamera(cam.Number, cam.Position, cam.Yaw, IntoRoom(cam.Position, cam.Yaw, cam.DefaultYaw));
-            var lampIndex = 0;
-            foreach (var room in Rooms)
-                if (room.Kind != RoomKind.Ship)
-                    foreach (var spot in LampSpots(room)) BuildLamp(++lampIndex, spot + Vector3.up * LampHeight, LampColor(room.Kind));
-
-            BuildCreatures();
-            BuildSwingDoors();
+            // appliances, CCTV cameras, lamps, creatures, swing doors, wardrobes, the supply station and the
+            // crank are spawned by the stage map (ElecMoleMapKit makes their prefabs)
 
             var spawn = new GameObject(Prefix + "SpawnArea");
             spawn.transform.SetPositionAndRotation(Ship.Spawn, Quaternion.Euler(0f, 90f, 0f));

@@ -1,9 +1,11 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using CoOpHorror.Gameplay;
 using CoOpHorror.Localization;
+using CoOpHorror.Map;
 using CoOpHorror.Networking;
 using CoOpHorror.Player;
 using Unity.Netcode;
@@ -25,9 +27,18 @@ namespace CoOpHorror.Testing
         // Set by the Editor bridge (CoOp.Editor.DevToolsEditorBridge); null in builds.
         public static Action RequestPlayer2;
 
+        private static readonly Color ButtonColor = new Color(0.1f, 0.25f, 0.24f, 1f);
+        private static readonly Color PickedColor = new Color(0.15f, 0.55f, 0.45f, 1f);
+
         private Canvas canvas;
         private Text status;
         private bool open;
+
+        // Map picker: -1 = random country, else the MapCountry index (0..3); level 1..5.
+        private static int pickCountry = -1;
+        private static int pickLevel = 1;
+        private static readonly List<(Image image, int value)> countryButtons = new List<(Image image, int value)>();
+        private static readonly List<(Image image, int value)> levelButtons = new List<(Image image, int value)>();
 
         private static string AutoJoinPath => Path.Combine(Application.persistentDataPath, AutoJoinFile);
 
@@ -112,7 +123,10 @@ namespace CoOpHorror.Testing
             var nm = NetworkManager.Singleton;
             var room = RoomController.Instance;
             var role = nm == null || !nm.IsListening ? GameText.Get("dev.offline") : nm.IsHost ? GameText.Get("dev.host") : GameText.Get("dev.client");
-            return GameText.Format("dev.status", role, room != null ? room.PlayerCount : 0, TempMonster.Frozen ? GameText.Get("dev.on") : GameText.Get("dev.off"));
+            var line = GameText.Format("dev.status", role, room != null ? room.PlayerCount : 0, TempMonster.Frozen ? GameText.Get("dev.on") : GameText.Get("dev.off"));
+            var map = StageMap.Instance;
+            if (map != null && map.IsSpawned) line += "\n" + GameText.Format("dev.map", map.DisplayName, map.Seed.Value);
+            return line;
         }
 
         private static bool IsHost => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
@@ -136,6 +150,7 @@ namespace CoOpHorror.Testing
         {
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsServer) return;
+            // (the stage map is a scene object too: it draws a new random map from StageMap.NextLevel/NextCountry)
             foreach (var body in new System.Collections.Generic.List<Corpse>(Corpse.Bodies))
                 if (body != null && body.IsSpawned) body.NetworkObject.Despawn(true);
             var sceneObjects = new System.Collections.Generic.List<NetworkObject>();
@@ -157,11 +172,61 @@ namespace CoOpHorror.Testing
                 if (nose.IsSpawned) nose.ServerAdd(PlayerNose.GaugeWatts);
         }
 
-        // Later stages drain faster: raise the stage number to try it.
+        // Later stages drain faster and have harder maps (level 1..5): the next stage's map, from the ship.
         private static void StageUp()
         {
             var stage = StageDirector.Instance;
-            if (IsHost && stage != null && stage.IsSpawned) stage.Level.Value++;
+            if (!IsHost || stage == null || !stage.IsSpawned) return;
+            StageMap.NextLevel = stage.Level.Value + 1;
+            QuickRestart();
+        }
+
+        // The same stage in the next country's map.
+        private static void NextCountry()
+        {
+            var stage = StageDirector.Instance;
+            var map = StageMap.Instance;
+            if (!IsHost || stage == null || !stage.IsSpawned) return;
+            StageMap.NextLevel = stage.Level.Value;
+            StageMap.NextCountry = map != null && map.IsSpawned ? (MapCountry)(((int)map.Country.Value + 1) % 4) : MapCountry.Korea;
+            QuickRestart();
+        }
+
+        // Quick restart button: same stage number, a new random map in a random country.
+        private static void RestartSameStage()
+        {
+            var stage = StageDirector.Instance;
+            if (stage != null && stage.IsSpawned) StageMap.NextLevel = stage.Level.Value;
+            StageMap.NextCountry = null;
+            QuickRestart();
+        }
+
+        // Same stage, same country, a new random layout.
+        private static void Reroll()
+        {
+            var stage = StageDirector.Instance;
+            var map = StageMap.Instance;
+            if (!IsHost || stage == null || !stage.IsSpawned) return;
+            StageMap.NextLevel = stage.Level.Value;
+            if (map != null && map.IsSpawned) StageMap.NextCountry = map.Country.Value;
+            QuickRestart();
+        }
+
+        // The picked country (or random) and level, straight away.
+        private static void GoToPickedMap()
+        {
+            if (!IsHost) return;
+            StageMap.NextLevel = Mathf.Clamp(pickLevel, 1, 5);
+            StageMap.NextCountry = pickCountry < 0 ? (MapCountry?)null : (MapCountry)pickCountry;
+            QuickRestart();
+        }
+
+        private static void RefreshPicker()
+        {
+            foreach (var (image, value) in countryButtons)
+                if (image != null) image.color = value == pickCountry ? PickedColor : ButtonColor;
+            foreach (var (image, value) in levelButtons)
+                if (image != null) image.color = value == pickLevel ? PickedColor : ButtonColor;
         }
 
         private static void GoTo(Vector3 position)
@@ -201,7 +266,7 @@ namespace CoOpHorror.Testing
             rect.SetParent(canvas.transform, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(-20f, -20f);
-            rect.sizeDelta = new Vector2(330f, 420f);
+            rect.sizeDelta = new Vector2(360f, 720f);
             panel.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.05f, 0.92f);
             var layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(12, 12, 12, 12);
@@ -214,9 +279,33 @@ namespace CoOpHorror.Testing
             status = Label(rect, string.Empty, 14, new Color(0.8f, 0.9f, 0.88f));
             Button(rect, GameText.Get("dev.player2"), Player2);
             Button(rect, GameText.Get("dev.freeze"), FreezeMonsters);
-            Button(rect, GameText.Get("dev.restart"), QuickRestart);
+            Button(rect, GameText.Get("dev.restart"), RestartSameStage);
             Button(rect, GameText.Get("dev.charge"), ChargeEverything);
             Button(rect, GameText.Get("dev.stageUp"), StageUp);
+            Button(rect, GameText.Get("dev.nextCountry"), NextCountry);
+            Button(rect, GameText.Get("dev.reroll"), Reroll);
+
+            Label(rect, GameText.Get("dev.pickMap"), 14, new Color(0.4f, 1f, 0.8f));
+            countryButtons.Clear();
+            levelButtons.Clear();
+            var countryRow = Row(rect);
+            countryButtons.Add((Button(countryRow, GameText.Get("dev.random"), () => { pickCountry = -1; RefreshPicker(); }), -1));
+            for (var c = 0; c < 4; c++)
+            {
+                var value = c;
+                countryButtons.Add((Button(countryRow, GameText.Get("map.country." + (MapCountry)c), () => { pickCountry = value; RefreshPicker(); }), value));
+            }
+            var levelRow = Row(rect);
+            for (var lv = 1; lv <= 5; lv++)
+            {
+                var value = lv;
+                levelButtons.Add((Button(levelRow, "Lv" + lv, () => { pickLevel = value; RefreshPicker(); }), value));
+            }
+            var stageNow = StageDirector.Instance;
+            if (stageNow != null && stageNow.IsSpawned) pickLevel = Mathf.Clamp(stageNow.Level.Value, 1, 5);
+            RefreshPicker();
+            Button(rect, GameText.Get("dev.goPicked"), GoToPickedMap);
+
             Button(rect, GameText.Get("dev.toTransmitter"), GoToTransmitter);
             Button(rect, GameText.Get("dev.toShip"), GoToShip);
             Button(rect, GameText.Get("dev.close"), () => SetOpen(false));
@@ -237,21 +326,37 @@ namespace CoOpHorror.Testing
             return text;
         }
 
-        private static void Button(RectTransform parent, string label, Action action)
+        private static RectTransform Row(RectTransform parent)
+        {
+            var go = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            var row = go.GetComponent<HorizontalLayoutGroup>();
+            row.spacing = 4f;
+            row.childControlWidth = true;
+            row.childControlHeight = true;
+            row.childForceExpandWidth = true;
+            go.GetComponent<LayoutElement>().minHeight = 32f;
+            return go.GetComponent<RectTransform>();
+        }
+
+        private static Image Button(RectTransform parent, string label, Action action)
         {
             var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
             go.GetComponent<LayoutElement>().minHeight = 36f;
-            go.GetComponent<Image>().color = new Color(0.1f, 0.25f, 0.24f, 1f);
+            var image = go.GetComponent<Image>();
+            image.color = ButtonColor;
             go.GetComponent<Button>().onClick.AddListener(() => action());
-            var text = Label(go.GetComponent<RectTransform>(), label, 16, Color.white);
+            var inRow = parent.GetComponent<HorizontalLayoutGroup>() != null;
+            var text = Label(go.GetComponent<RectTransform>(), label, inRow ? 14 : 16, Color.white);
             var t = text.rectTransform;
             t.anchorMin = Vector2.zero;
             t.anchorMax = Vector2.one;
-            t.offsetMin = new Vector2(10f, 0f);
+            t.offsetMin = inRow ? Vector2.zero : new Vector2(10f, 0f);
             t.offsetMax = Vector2.zero;
-            text.alignment = TextAnchor.MiddleLeft;
+            text.alignment = inRow ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
             Destroy(text.GetComponent<LayoutElement>());
+            return image;
         }
     }
 }

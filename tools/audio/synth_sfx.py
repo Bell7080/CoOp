@@ -1,4 +1,4 @@
-"""Procedural sound effects for ElecMole (original, generated here; no third-party samples).
+﻿"""Procedural sound effects for ElecMole (original, generated here; no third-party samples).
 
     python tools/audio/synth_sfx.py
 

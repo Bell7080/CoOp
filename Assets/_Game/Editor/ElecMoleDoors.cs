@@ -1,4 +1,4 @@
-using CoOpHorror.Gameplay;
+﻿using CoOpHorror.Gameplay;
 using UnityEditor;
 using UnityEngine;
 
@@ -100,7 +100,7 @@ namespace CoOpHorror.Editor
             var wood = Mat("DoorWood", new Color(0.55f, 0.4f, 0.27f), tex: Texture("Wood"), tiling: 1f);
             var frame = Mat("DoorFrame", new Color(0.82f, 0.78f, 0.7f), tex: Texture("Wood"), tiling: 1f);
             var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
-            const float height = 3.15f;
+            const float height = CoOpHorror.Map.MapPlan.DoorHeight - 0.05f; // (2.35 m: doorways are 2.4 m since the 3 m homes)
             var half = DoorWidth / 2f;
             // frame posts (visual)
             foreach (var x in new[] { -half, half })

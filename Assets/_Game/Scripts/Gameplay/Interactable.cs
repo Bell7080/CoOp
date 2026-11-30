@@ -75,9 +75,9 @@ namespace CoOpHorror.Gameplay
             foreach (var c in colliders)
             {
                 if (c == null || !c.enabled) continue;
-                // ClosestPoint only works on convex colliders: concave mesh colliders (furniture) use their bounds
-                var point = c is MeshCollider mesh && !mesh.convex ? c.bounds.ClosestPoint(eye) : c.ClosestPoint(eye);
-                if ((point - eye).sqrMagnitude <= limit) return true;
+                // (ClosestPoint only works on convex shapes: furniture bodies keep their real, concave mesh)
+                var p = c is MeshCollider { convex: false } ? c.bounds.ClosestPoint(eye) : c.ClosestPoint(eye);
+                if ((p - eye).sqrMagnitude <= limit) return true;
             }
             return false;
         }

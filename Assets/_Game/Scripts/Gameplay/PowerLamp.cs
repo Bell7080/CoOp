@@ -47,7 +47,17 @@ namespace CoOpHorror.Gameplay
         {
             base.Awake();
             block = new MaterialPropertyBlock();
-            if (Bulb != null) fullIntensity = Bulb.intensity * Brightness;
+            if (Bulb != null) baseIntensity = Bulb.intensity;
+            fullIntensity = baseIntensity * Brightness;
+        }
+
+        private float baseIntensity;
+
+        // Every peer, by the map: a lamp hung higher or lower over the floor than the prefab's 2 m (the 3 m homes
+        // hang it flush under the ceiling) is scaled so the floor under it is as bright as before.
+        public void SetBrightness(float scale)
+        {
+            fullIntensity = baseIntensity * Brightness * scale;
         }
 
         private void Update()

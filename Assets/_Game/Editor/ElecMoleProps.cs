@@ -30,7 +30,6 @@ namespace CoOpHorror.Editor
 
         private static GameObject PropModel(string path)
         {
-            path = UpgradedModel(path); // better-looking replacement, if there is one (ElecMoleFurniture)
             var full = path.StartsWith("Assets/") ? path + ".fbx" : $"{ThirdPartyDir}/{path}.fbx";
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(full);
             if (model == null) Debug.LogWarning($"[ElecMole] Missing prop model {path}");
@@ -58,7 +57,6 @@ namespace CoOpHorror.Editor
         // uniform = keep the model's proportions (fits inside the box, sits on its floor).
         private static Transform Dress(Transform parent, string model, Vector3 bottom, Vector3 size, float yaw = 0f, bool uniform = false)
         {
-            yaw += UpgradeYaw(model);
             var source = PropModel(model);
             if (source == null) return null;
             var holder = new GameObject("Model_" + Path.GetFileName(model)).transform;
