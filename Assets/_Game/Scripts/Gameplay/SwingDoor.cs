@@ -122,6 +122,30 @@ namespace CoOpHorror.Gameplay
             if (mirror) scale.x = -scale.x;
             fit.localScale = scale;
             fit.localPosition = -Vector3.Scale(bounds.center, scale);
+            // Tripo meshes are one-sided and some have holes or a missing back (the US door): draw both faces,
+            // and keep a solid slab inside the model so a gap never shows straight through the door
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = r.materials; // instances, so the shared model material stays untouched
+                foreach (var m in materials)
+                {
+                    if (m == null) continue;
+                    if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); // URP Lit: Render Face = Both
+                    m.doubleSidedGI = true;
+                }
+                r.materials = materials;
+            }
+            if (panel.TryGetComponent<MeshFilter>(out var panelMesh) && panel.TryGetComponent<MeshRenderer>(out var panelLook))
+            {
+                var backing = new GameObject("Backing");
+                backing.transform.SetParent(holder, false);
+                backing.transform.localScale = new Vector3(target.x * 0.97f, target.y * 0.98f, target.z * 0.55f);
+                backing.AddComponent<MeshFilter>().sharedMesh = panelMesh.sharedMesh;
+                var look = backing.AddComponent<MeshRenderer>();
+                // the model's own (now two-sided) material: the slab reads as the same wood or paint
+                var skin = instance.GetComponentInChildren<Renderer>();
+                look.sharedMaterial = skin != null && skin.sharedMaterial != null ? skin.sharedMaterial : panelLook.sharedMaterial;
+            }
             foreach (var r in leaf.GetComponentsInChildren<Renderer>(true))
                 if (!r.transform.IsChildOf(holder)) r.enabled = false; // the box panel, inset and handles
         }
