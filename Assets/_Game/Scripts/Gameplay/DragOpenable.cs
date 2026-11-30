@@ -251,7 +251,13 @@ namespace CoOpHorror.Gameplay
                 else if (!pulled)
                 {
                     var closedish = Mathf.Abs(q) < p.LatchBelow && Mathf.Abs(velocity[i]) < 25f * Unit(i);
-                    if (closedish) { velocity[i] = 0f; q = Mathf.MoveTowards(q, 0f, 20f * Unit(i) * dt); }
+                    if (closedish)
+                    {
+                        velocity[i] = 0f;
+                        var wasOpen = q != 0f;
+                        q = Mathf.MoveTowards(q, 0f, 20f * Unit(i) * dt);
+                        if (wasOpen && q == 0f) LatchFxRpc(i); // the latch catches
+                    }
                     else accel += p.Gravity * Mathf.Sign(OpenSide(i, q));
                 }
                 velocity[i] += accel / Mathf.Max(0.2f, p.Mass) * dt;
@@ -331,7 +337,15 @@ namespace CoOpHorror.Gameplay
         private void SlamFxRpc(int part, float strength)
         {
             if (part < 0 || part >= Parts.Length || Parts[part].Pivot == null) return;
-            ProtoAudio.PlayPitched(ProtoSound.Clunk, Parts[part].Pivot.position, 0.35f + strength * 0.65f, 0.85f + strength * 0.2f);
+            // a dull, heavy wooden thump: quiet for a nudge, never a sharp bang
+            ProtoAudio.PlayPitched(ProtoSound.DoorThud, Parts[part].Pivot.position, 0.14f + strength * 0.36f, 0.92f + UnityEngine.Random.Range(-0.05f, 0.05f));
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void LatchFxRpc(int part)
+        {
+            if (part < 0 || part >= Parts.Length || Parts[part].Pivot == null) return;
+            ProtoAudio.PlayPitched(ProtoSound.DoorLatch, Parts[part].Pivot.position, 0.12f, 0.95f + UnityEngine.Random.Range(-0.04f, 0.04f));
         }
 
         // ---------- every peer ----------

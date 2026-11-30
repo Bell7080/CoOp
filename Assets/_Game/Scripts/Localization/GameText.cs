@@ -111,6 +111,7 @@ namespace CoOpHorror.Localization
             ["openable.cupboard"] = "찬장 문",
             ["openable.locker"] = "사물함 문",
             ["openable.drawer"] = "서랍",
+            ["openable.fridge"] = "냉장고 문",
             ["cctv.pageMinimap"] = "미니맵 >",
             ["cctv.pageFeed"] = "< 카메라",
             ["cctv.minimapTitle"] = "미니맵 — 켜진 카메라가 있는 방만 보입니다 (초록: 아군, 빨강: 괴물)",
