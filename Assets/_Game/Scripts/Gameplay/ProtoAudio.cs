@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace CoOpHorror.Gameplay
@@ -10,7 +10,7 @@ namespace CoOpHorror.Gameplay
         Jump, Land, DoorMove, FlashSwitch, PlayerHurt, PlayerDeath,
         Revive, Radio, Delivery, StingerMetal, StingerStatic,
         StingerScrape, StingerBreath, AmbientBed, ShipHum, TelekinesisLoop, GeneratorLoop,
-        TransmitterFull, Charge
+        TransmitterFull, Charge, DoorThud, DoorLatch
     }
 
     // All clips are original ElevenLabs generations; gameplay authority never lives in this audio facade.

@@ -1,4 +1,5 @@
-using CoOpHorror.Gameplay;
+﻿using CoOpHorror.Gameplay;
+using UnityEditor;
 using UnityEngine;
 
 namespace CoOpHorror.Editor
@@ -31,11 +32,13 @@ namespace CoOpHorror.Editor
         private static void BuildSwingDoors()
         {
             for (var i = 0; i < SwingDoors.Length; i++) BuildSwingDoor(i, SwingDoors[i]);
-            // Wardrobes (jangnong): step in, click the door shut, and nothing outside can see you.
+            // Wardrobes (jangnong): step in, drag the door shut with your nose, and nothing outside can see you.
             BuildWardrobe(0, new Vector3(-24.6f, 0f, 9.06f), 180f);
             BuildWardrobe(1, new Vector3(-21.2f, 0f, 9.06f), 180f);
             BuildWardrobe(2, new Vector3(-20.2f, 0f, 27.06f), 180f);
             BuildWardrobe(3, new Vector3(18.94f, 0f, 25f), 90f); // transmitter room, west wall
+            // Lockers, cupboards and drawers the map queued while furnishing (ElecMoleOpenables).
+            BuildQueuedOpenables();
         }
 
         // A walk-in wardrobe: three walls and a roof (carved out of monster paths) and one outward door.
@@ -69,6 +72,25 @@ namespace CoOpHorror.Editor
             door.SideA = 1f;
             door.LeafWidth = w - 0.06f;
             door.OneWay = true; // opens outwards
+            door.StyleModels = DoorStyleModels();
+            door.StyleHandleX = (float[])DoorHandleX.Clone();
+        }
+
+        // Tripo door leaves per country (MapCountry order: Korea, Japan, China, USA); missing ones stay null and
+        // that country keeps the box door.
+        private const string DoorModelDir = "Assets/_Game/Art/Props/Doors";
+        private static readonly string[] DoorStyles = { "KR", "JP", "CN", "US" };
+        // Handle side per model in Unity local X (Blender front-view left = Unity +X after the FBX import's X flip).
+        // KR and CN have the handle on the left in Blender, JP and US on the right. Check in the Editor if a door
+        // opens from its handle side.
+        private static readonly float[] DoorHandleX = { 1f, -1f, 1f, -1f };
+
+        private static GameObject[] DoorStyleModels()
+        {
+            var models = new GameObject[DoorStyles.Length];
+            for (var i = 0; i < DoorStyles.Length; i++)
+                models[i] = AssetDatabase.LoadAssetAtPath<GameObject>($"{DoorModelDir}/Door_{DoorStyles[i]}.fbx");
+            return models;
         }
 
         private static void BuildSwingDoor(int index, SwingDef def)
@@ -78,7 +100,7 @@ namespace CoOpHorror.Editor
             var wood = Mat("DoorWood", new Color(0.55f, 0.4f, 0.27f), tex: Texture("Wood"), tiling: 1f);
             var frame = Mat("DoorFrame", new Color(0.82f, 0.78f, 0.7f), tex: Texture("Wood"), tiling: 1f);
             var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
-            const float height = 3.15f;
+            const float height = CoOpHorror.Map.MapPlan.DoorHeight - 0.05f; // (2.35 m: doorways are 2.4 m since the 3 m homes)
             var half = DoorWidth / 2f;
             // frame posts (visual)
             foreach (var x in new[] { -half, half })
@@ -98,6 +120,8 @@ namespace CoOpHorror.Editor
 
             var door = root.AddComponent<SwingDoor>();
             door.OneWay = def.OneWay;
+            door.StyleModels = DoorStyleModels();
+            door.StyleHandleX = (float[])DoorHandleX.Clone();
             if (def.Double)
             {
                 door.LeafWidth = half;

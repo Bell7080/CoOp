@@ -11,6 +11,7 @@ namespace CoOpHorror.UI
     // Centre: interaction prompt, skill-check ring, monster warning and stage banners.
     public sealed class PrototypeHud : MonoBehaviour
     {
+        private const float MapBannerTime = 7f;
         private const float BatteryHeight = 220f;
         private const float BarWidth = 260f;
         private const float RingSize = 150f;
@@ -234,6 +235,17 @@ namespace CoOpHorror.UI
                     break;
             }
             objectiveText.text = string.Empty; // objectives are learned by playing, not read
+            // the new map's country and level, for a few seconds after it is built
+            var map = CoOpHorror.Map.StageMap.Instance;
+            if (string.IsNullOrEmpty(banner) && phase == StagePhase.Exploring && map != null && map.IsSpawned && map.Built != null)
+            {
+                var age = Time.time - map.BuiltAt;
+                if (age < MapBannerTime)
+                {
+                    banner = map.DisplayName;
+                    bannerColor = new Color(0.85f, 0.92f, 0.88f, Mathf.Clamp01((MapBannerTime - age) / 1.5f));
+                }
+            }
             bannerText.text = banner;
             bannerText.color = bannerColor;
         }

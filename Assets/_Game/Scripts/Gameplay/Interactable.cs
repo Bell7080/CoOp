@@ -73,7 +73,12 @@ namespace CoOpHorror.Gameplay
             var eye = who.EyePosition;
             var limit = (range + ServerRangeSlack) * (range + ServerRangeSlack);
             foreach (var c in colliders)
-                if (c != null && c.enabled && (c.ClosestPoint(eye) - eye).sqrMagnitude <= limit) return true;
+            {
+                if (c == null || !c.enabled) continue;
+                // (ClosestPoint only works on convex shapes: furniture bodies keep their real, concave mesh)
+                var p = c is MeshCollider { convex: false } ? c.bounds.ClosestPoint(eye) : c.ClosestPoint(eye);
+                if ((p - eye).sqrMagnitude <= limit) return true;
+            }
             return false;
         }
     }

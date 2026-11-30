@@ -14,7 +14,7 @@ namespace CoOpHorror.Localization
         Japanese            // ja, planned
     }
 
-    public static class GameText
+    public static partial class GameText
     {
         public static GameLanguage Current { get; set; } = GameLanguage.Korean;
 
@@ -103,8 +103,15 @@ namespace CoOpHorror.Localization
             ["item.value"] = "{0}W",
             ["item.loss"] = "-{0}W",
             ["interact.doorOpen"] = "[좌클릭] 문 열기",
-            ["interact.doorSwingOpen"] = "[좌클릭] 문 열기 (밀고 지나가도 열립니다)",
-            ["interact.doorSwingClose"] = "[좌클릭] 문 닫기",
+            ["interact.dragOpen"] = "[좌클릭 꾹] 코로 {0} 잡기 · 화면을 끌어서 열기",
+            ["interact.dragClose"] = "[좌클릭 꾹] 코로 {0} 잡기 · 화면을 끌어서 닫기",
+            ["interact.dragHolding"] = "{0} 잡는 중 · 시선을 돌려 당기거나 밀기 · 떼면 관성으로 계속 움직임",
+            ["openable.door"] = "문",
+            ["openable.wardrobe"] = "장롱 문",
+            ["openable.cupboard"] = "찬장 문",
+            ["openable.locker"] = "사물함 문",
+            ["openable.drawer"] = "서랍",
+            ["openable.fridge"] = "냉장고 문",
             ["cctv.pageMinimap"] = "미니맵 >",
             ["cctv.pageFeed"] = "< 카메라",
             ["cctv.minimapTitle"] = "미니맵 — 켜진 카메라가 있는 방만 보입니다 (초록: 아군, 빨강: 괴물)",
@@ -197,7 +204,13 @@ namespace CoOpHorror.Localization
             ["dev.player2"] = "Player 2 같이 켜기 (재시작)",
             ["dev.freeze"] = "괴물 정지/재개",
             ["dev.charge"] = "내 에너지 통 가득",
-            ["dev.stageUp"] = "스테이지 +1 (흡수 속도 증가)",
+            ["dev.stageUp"] = "다음 레벨 맵 (스테이지 +1)",
+            ["dev.nextCountry"] = "다른 나라 맵 (같은 레벨)",
+            ["dev.reroll"] = "같은 나라·레벨 새 맵",
+            ["dev.pickMap"] = "맵 골라서 이동 (나라 · 레벨)",
+            ["dev.random"] = "랜덤",
+            ["dev.goPicked"] = "고른 맵으로 이동",
+            ["dev.map"] = "맵 {0} · 시드 {1}",
             ["dev.toTransmitter"] = "송신기로 이동",
             ["dev.toShip"] = "우주선으로 이동",
             ["dev.close"] = "닫기",
@@ -216,6 +229,69 @@ namespace CoOpHorror.Localization
             ["creature.generic"] = "괴물",
             ["item.battery"] = "배터리",
             ["interact.pullOff"] = "[좌클릭 꾹] {0} 떼어내기",
+
+            // Stage maps (Docs/MAP_GENERATION.md)
+            ["map.banner"] = "{0} · 레벨 {1}",
+            ["map.country.Korea"] = "한국",
+            ["map.country.Japan"] = "일본",
+            ["map.country.China"] = "중국",
+            ["map.country.Usa"] = "미국",
+            ["cctv.camNamed"] = "CAM {0:00} · {1}",
+            ["map.area.Living"] = "거실",
+            ["map.area.Bedroom"] = "안방",
+            ["map.area.Kitchen"] = "부엌",
+            ["map.area.Dining"] = "식당",
+            ["map.area.Bath"] = "화장실",
+            ["map.area.Office"] = "사무실",
+            ["map.area.Shop"] = "구멍가게",
+            ["map.area.Storage"] = "창고",
+            ["map.area.Utility"] = "보일러실",
+            ["map.area.Workshop"] = "작업실",
+            ["map.area.Hall"] = "복도",
+            ["map.room.Korea.Living"] = "거실",
+            ["map.room.Korea.Bedroom"] = "안방",
+            ["map.room.Korea.Kitchen"] = "부엌",
+            ["map.room.Korea.Dining"] = "식당",
+            ["map.room.Korea.Bath"] = "화장실",
+            ["map.room.Korea.Office"] = "사무실",
+            ["map.room.Korea.Shop"] = "구멍가게",
+            ["map.room.Korea.Storage"] = "창고",
+            ["map.room.Korea.Utility"] = "보일러실",
+            ["map.room.Korea.Workshop"] = "작업실",
+            ["map.room.Korea.Hall"] = "복도",
+            ["map.room.Japan.Living"] = "다다미방",
+            ["map.room.Japan.Bedroom"] = "침실",
+            ["map.room.Japan.Kitchen"] = "부엌",
+            ["map.room.Japan.Dining"] = "식당",
+            ["map.room.Japan.Bath"] = "욕실",
+            ["map.room.Japan.Office"] = "사무소",
+            ["map.room.Japan.Shop"] = "편의점",
+            ["map.room.Japan.Storage"] = "창고",
+            ["map.room.Japan.Utility"] = "세탁실",
+            ["map.room.Japan.Workshop"] = "공방",
+            ["map.room.Japan.Hall"] = "복도",
+            ["map.room.China.Living"] = "응접실",
+            ["map.room.China.Bedroom"] = "침실",
+            ["map.room.China.Kitchen"] = "주방",
+            ["map.room.China.Dining"] = "식당 홀",
+            ["map.room.China.Bath"] = "화장실",
+            ["map.room.China.Office"] = "사무실",
+            ["map.room.China.Shop"] = "잡화점",
+            ["map.room.China.Storage"] = "창고",
+            ["map.room.China.Utility"] = "기관실",
+            ["map.room.China.Workshop"] = "전자 공장",
+            ["map.room.China.Hall"] = "복도",
+            ["map.room.Usa.Living"] = "거실",
+            ["map.room.Usa.Bedroom"] = "침실",
+            ["map.room.Usa.Kitchen"] = "주방",
+            ["map.room.Usa.Dining"] = "다이너",
+            ["map.room.Usa.Bath"] = "욕실",
+            ["map.room.Usa.Office"] = "사무실",
+            ["map.room.Usa.Shop"] = "편의점",
+            ["map.room.Usa.Storage"] = "창고",
+            ["map.room.Usa.Utility"] = "차고",
+            ["map.room.Usa.Workshop"] = "작업장",
+            ["map.room.Usa.Hall"] = "복도",
         };
 
         // Planned languages fall back to Korean until their tables are filled in.
@@ -228,6 +304,7 @@ namespace CoOpHorror.Localization
         {
             if (Tables.TryGetValue(Current, out var table) && table.TryGetValue(key, out var value)) return value;
             if (Korean.TryGetValue(key, out var fallback)) return fallback;
+            if (ApplianceKorean.TryGetValue(key, out var appliance)) return appliance;
             Debug.LogWarning($"Missing text key: {key}");
             return key;
         }

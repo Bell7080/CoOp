@@ -35,7 +35,26 @@ namespace CoOpHorror.Gameplay
         public readonly NetworkVariable<float> Yaw = new(0f);
         public readonly NetworkVariable<float> Pitch = new(0f);
 
-        public override string DisplayName => GameText.Get(NameKey);
+        public override string DisplayName => !string.IsNullOrEmpty(DisplayOverride) ? DisplayOverride : GameText.Get(NameKey);
+
+        // Set by the stage map for a camera it spawned (CoOpHorror.Map.StageMap.Configure): "CAM 03 · 부엌".
+        [System.NonSerialized] public string DisplayOverride;
+
+        // A camera the stage map placed: its number, its label, its resting angle and the room it watches.
+        public void Configure(int order, string displayName, float defaultYaw, Vector3 roomMin, Vector3 roomMax)
+        {
+            Order = order;
+            DisplayOverride = displayName;
+            DefaultYaw = defaultYaw;
+            RoomMin = roomMin;
+            RoomMax = roomMax;
+            All.Sort((a, b) => a.Order.CompareTo(b.Order));
+            if (IsServer && IsSpawned)
+            {
+                Yaw.Value = DefaultYaw;
+                Pitch.Value = DefaultPitch;
+            }
+        }
 
         // Static on its feed: none at full power, heavy just before it dies, full when it is dead.
         // A TV walker nearby jams it (the ship's watcher can tell where it is from the static).
