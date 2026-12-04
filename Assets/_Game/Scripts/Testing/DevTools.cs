@@ -108,6 +108,7 @@ namespace CoOpHorror.Testing
         {
             var k = Keyboard.current;
             if (k != null && k.f1Key.wasPressedThisFrame) SetOpen(!open);
+            if (k != null && k.f2Key.wasPressedThisFrame) CharacterOutline.Toggle();
             if (open && status != null) status.text = Status();
         }
 
@@ -124,6 +125,7 @@ namespace CoOpHorror.Testing
             var room = RoomController.Instance;
             var role = nm == null || !nm.IsListening ? GameText.Get("dev.offline") : nm.IsHost ? GameText.Get("dev.host") : GameText.Get("dev.client");
             var line = GameText.Format("dev.status", role, room != null ? room.PlayerCount : 0, TempMonster.Frozen ? GameText.Get("dev.on") : GameText.Get("dev.off"));
+            line += "\n" + GameText.Format("dev.outlineState", CharacterOutline.On ? GameText.Get("dev.on") : GameText.Get("dev.off"));
             var map = StageMap.Instance;
             if (map != null && map.IsSpawned) line += "\n" + GameText.Format("dev.map", map.DisplayName, map.Seed.Value);
             return line;
@@ -266,7 +268,7 @@ namespace CoOpHorror.Testing
             rect.SetParent(canvas.transform, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(-20f, -20f);
-            rect.sizeDelta = new Vector2(360f, 720f);
+            rect.sizeDelta = new Vector2(360f, 760f);
             panel.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.05f, 0.92f);
             var layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(12, 12, 12, 12);
@@ -284,6 +286,7 @@ namespace CoOpHorror.Testing
             Button(rect, GameText.Get("dev.stageUp"), StageUp);
             Button(rect, GameText.Get("dev.nextCountry"), NextCountry);
             Button(rect, GameText.Get("dev.reroll"), Reroll);
+            Button(rect, GameText.Get("dev.outline"), CharacterOutline.Toggle);
 
             Label(rect, GameText.Get("dev.pickMap"), 14, new Color(0.4f, 1f, 0.8f));
             countryButtons.Clear();

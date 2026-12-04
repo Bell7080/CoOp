@@ -207,6 +207,8 @@ namespace CoOpHorror.Localization
             ["dev.stageUp"] = "다음 레벨 맵 (스테이지 +1)",
             ["dev.nextCountry"] = "다른 나라 맵 (같은 레벨)",
             ["dev.reroll"] = "같은 나라·레벨 새 맵",
+            ["dev.outline"] = "캐릭터 외곽선 켜기/끄기 (F2)",
+            ["dev.outlineState"] = "캐릭터 외곽선 {0}",
             ["dev.pickMap"] = "맵 골라서 이동 (나라 · 레벨)",
             ["dev.random"] = "랜덤",
             ["dev.goPicked"] = "고른 맵으로 이동",
