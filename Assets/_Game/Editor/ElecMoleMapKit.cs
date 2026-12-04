@@ -96,7 +96,8 @@ namespace CoOpHorror.Editor
             netPrefabs = prefabs;
             library.Furniture = BuildFurnitureKit();
             netPrefabs = null;
-            library.Themes = BuildThemes();
+            library.Themes = AddWorldRooms(BuildThemes());
+            BuildDecorKit(library);
             library.Levels = Levels();
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
@@ -171,19 +172,19 @@ namespace CoOpHorror.Editor
             var wood = Mat("ApplianceWood", new Color(0.42f, 0.27f, 0.15f));
             var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
             var red = Mat("ApplianceRed", new Color(0.55f, 0.12f, 0.1f));
-            GameObject App(string id, string name, string key, int watts, Material body, Vector3 bc, Vector3 bs, Vector3 ic, Vector3 isz) =>
+            GameObject App(string id, string name, string key, int watts, Material body, Vector3 bc, Vector3 bs) =>
                 NetPrefab(prefabs, "Appliance_" + name, () =>
                 {
-                    var go = BuildAppliance(name, key, watts, Vector3.zero, 0f, body, bc, bs, ic, isz).gameObject;
+                    var go = BuildAppliance(name, key, watts, Vector3.zero, 0f, body, bc, bs).gameObject;
                     go.transform.localScale *= Grow(id);
                     return go;
                 });
-            var tv = App("tv", "TV", "appliance.tv", 120, dark, new Vector3(0f, 0.3f, 0f), new Vector3(0.75f, 0.55f, 0.45f), new Vector3(0f, 0.31f, 0.231f), new Vector3(0.6f, 0.42f, 0.02f));
-            var microwave = App("microwave", "Microwave", "appliance.microwave", 1000, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.55f, 0.34f, 0.4f), new Vector3(-0.06f, 0.17f, 0.205f), new Vector3(0.32f, 0.22f, 0.02f));
-            var radio = App("radio", "Radio", "appliance.radio", 30, wood, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.15f), new Vector3(0f, 0.2f, 0.08f), new Vector3(0.35f, 0.06f, 0.02f));
-            var toaster = App("toaster", "Toaster", "appliance.toaster", 800, metal, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.22f, 0.18f), new Vector3(0f, 0.11f, 0.095f), new Vector3(0.18f, 0.08f, 0.01f));
-            var kettle = App("kettle", "Kettle", "appliance.kettle", 1500, red, new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.28f, 0.22f), new Vector3(0f, 0.2f, 0.115f), new Vector3(0.08f, 0.05f, 0.01f));
-            var rice = App("ricecooker", "RiceCooker", "appliance.ricecooker", 650, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.38f, 0.34f, 0.38f), new Vector3(0f, 0.2f, 0.195f), new Vector3(0.16f, 0.06f, 0.01f));
+            var tv = App("tv", "TV", "appliance.tv", 120, dark, new Vector3(0f, 0.3f, 0f), new Vector3(0.75f, 0.55f, 0.45f));
+            var microwave = App("microwave", "Microwave", "appliance.microwave", 1000, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.55f, 0.34f, 0.4f));
+            var radio = App("radio", "Radio", "appliance.radio", 30, wood, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.15f));
+            var toaster = App("toaster", "Toaster", "appliance.toaster", 800, metal, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.22f, 0.18f));
+            var kettle = App("kettle", "Kettle", "appliance.kettle", 1500, red, new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.28f, 0.22f));
+            var rice = App("ricecooker", "RiceCooker", "appliance.ricecooker", 650, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.38f, 0.34f, 0.38f));
             var fan = NetPrefab(prefabs, "Appliance_Fan", () => { BuildFan(Vector3.zero, 0f, DeskFanScale); return Find("Appliance_Fan"); });
             ItemEntry Item(string id, GameObject prefab, int watts, MapArea areas, Vector2 footprint, float height, float weight, int countries = All, params ZoneKind[] zones)
             {
@@ -596,11 +597,14 @@ namespace CoOpHorror.Editor
                 EditorUtility.SetDirty(netPrefabs);
             }
             var entries = new List<FurnitureEntry>();
-            foreach (var def in PieceDefs())
+            var defs = new List<PieceDef>(PieceDefs());
+            defs.AddRange(WorldPieceDefs());
+            defs.AddRange(PatchPieceDefs());
+            foreach (var def in defs)
             {
                 var prefab = FurniturePrefab(def);
                 if (prefab == null) continue;
-                entries.Add(new FurnitureEntry { Prefab = prefab, Countries = def.Countries, MaxPerRoom = def.Max, Weight = def.Weight });
+                entries.Add(new FurnitureEntry { Prefab = prefab, Countries = def.Countries, MaxPerRoom = def.Max, Weight = def.Weight, Single = Array.IndexOf(SinglePieces, def.Id) >= 0 || Array.IndexOf(SinglePatchPieces, def.Id) >= 0 });
             }
             return entries.ToArray();
         }
@@ -671,7 +675,13 @@ namespace CoOpHorror.Editor
                     box *= part.Scale;
                     // Dress fits the box in the holder's own (turned) space
                     var fit = Mathf.Abs(Mathf.Repeat(part.Yaw, 180f) - 90f) < 1f ? new Vector3(box.z, box.y, box.x) : box;
-                    var holder = Dress(root.transform, part.Model, part.At, fit, part.Yaw, part.Box == default);
+                    var at = part.At;
+                    if (at.y >= OnTop)
+                    {
+                        at.y = 0f; // on the furniture, not on the ornament next to it
+                        foreach (var under in zoneSources) at.y = Mathf.Max(at.y, Bounds(under.gameObject).max.y);
+                    }
+                    var holder = Dress(root.transform, part.Model, at, fit, part.Yaw, part.Box == default);
                     if (holder == null) return null;
                     if (part.Zones) zoneSources.Add(holder);
                 }

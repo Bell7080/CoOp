@@ -554,6 +554,7 @@ namespace CoOpHorror.Editor
         private static Color Pixel(string name, int x, int y, float noise)
         {
             if (KitPixel(name, x, y, noise, out var kit)) return kit;
+            if (RugPixel(name, x, y, noise, out var rug)) return rug;
             var n = noise - 0.5f;
             switch (name)
             {

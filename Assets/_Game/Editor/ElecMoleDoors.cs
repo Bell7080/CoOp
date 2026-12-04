@@ -41,39 +41,80 @@ namespace CoOpHorror.Editor
             BuildQueuedOpenables();
         }
 
-        // A walk-in wardrobe: three walls and a roof (carved out of monster paths) and one outward door.
+        private const string WardrobeModelDir = "Assets/_Game/Art/Props/Wardrobes";
+
+        // A walk-in wardrobe: three walls and a roof (carved out of monster paths) and two leaves that move as one.
+        // The colliders are the same everywhere; the look is the map's country's (tools/blender/make_wardrobes.py,
+        // same sizes), all four are in the prefab and SwingDoor shows one.
         private static void BuildWardrobe(int index, Vector3 position, float yaw)
         {
             var root = NetRoot($"Wardrobe_{index:00}", position, yaw);
-            var wood = Mat("WardrobeWood", new Color(0.42f, 0.28f, 0.18f), tex: Texture("Wood"), tiling: 1f);
-            var trim = Mat("DoorFrame", new Color(0.82f, 0.78f, 0.7f), tex: Texture("Wood"), tiling: 1f);
-            var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
-            const float w = 1.6f, d = 1.4f, h = 2.3f, t = 0.06f;
+            const float w = SwingDoor.WardrobeWidth, d = SwingDoor.WardrobeDepth, h = SwingDoor.WardrobeHeight, t = 0.04f;
+            const float board = 0.035f; // carcass boards and leaves
             // local +Z is the front (door side); the back sits against the wall
-            Box(root.transform, "Back", new Vector3(0f, h / 2f, -d / 2f), new Vector3(w, h, t), wood);
-            Box(root.transform, "SideL", new Vector3(-w / 2f, h / 2f, 0f), new Vector3(t, h, d), wood);
-            Box(root.transform, "SideR", new Vector3(w / 2f, h / 2f, 0f), new Vector3(t, h, d), wood);
-            Box(root.transform, "Top", new Vector3(0f, h, 0f), new Vector3(w + 0.1f, 0.08f, d + 0.1f), trim);
-            Shape(root.transform, "HangerRail", PrimitiveType.Cylinder, new Vector3(0f, h - 0.3f, -0.1f), new Vector3(0f, 0f, 90f), new Vector3(0.03f, w / 2f - 0.05f, 0.03f), metal);
+            Transform Wall(Transform parent, string name, Vector3 center, Vector3 size)
+            {
+                var wall = new GameObject(name).transform;
+                wall.SetParent(parent, false);
+                wall.localPosition = center;
+                wall.gameObject.AddComponent<BoxCollider>().size = size;
+                return wall;
+            }
+            Wall(root.transform, "Back", new Vector3(0f, h / 2f, -d / 2f + t / 2f), new Vector3(w, h, t));
+            Wall(root.transform, "SideL", new Vector3(-w / 2f + t / 2f, h / 2f, -board / 2f), new Vector3(t, h, d - board));
+            Wall(root.transform, "SideR", new Vector3(w / 2f - t / 2f, h / 2f, -board / 2f), new Vector3(t, h, d - board));
+            Wall(root.transform, "Top", new Vector3(0f, h - 0.055f, 0f), new Vector3(w + 0.08f, 0.11f, d + 0.04f));
             var carve = new GameObject("PathBlock").AddComponent<UnityEngine.AI.NavMeshObstacle>();
             carve.transform.SetParent(root.transform, false);
             carve.transform.localPosition = new Vector3(0f, h / 2f, 0f);
             carve.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
             carve.size = new Vector3(w, h, d);
             carve.carving = true;
-            var pivot = new GameObject("LeafA").transform;
-            pivot.SetParent(root.transform, false);
-            pivot.localPosition = new Vector3(w / 2f - 0.02f, 0f, d / 2f);
-            Box(pivot, "Panel", new Vector3(-(w - 0.06f) / 2f, h / 2f, 0f), new Vector3(w - 0.08f, h - 0.06f, 0.05f), wood);
-            Shape(pivot, "Inset", PrimitiveType.Cube, new Vector3(-(w - 0.06f) / 2f, h * 0.55f, 0.03f), Vector3.zero, new Vector3(w * 0.7f, h * 0.65f, 0.02f), trim);
-            Shape(pivot, "Handle", PrimitiveType.Cube, new Vector3(-(w - 0.2f), 1.1f, 0.06f), Vector3.zero, new Vector3(0.03f, 0.25f, 0.03f), metal);
+
+            const float hinge = w / 2f - board;
+            Transform Leaf(string name, float side)
+            {
+                var pivot = new GameObject(name).transform;
+                pivot.SetParent(root.transform, false);
+                pivot.localPosition = new Vector3(side * hinge, 0f, d / 2f - board);
+                Wall(pivot, "Panel", new Vector3(-side * hinge / 2f, 1f, board / 2f), new Vector3(hinge - 0.004f, 1.97f, 0.045f));
+                return pivot;
+            }
             var door = root.AddComponent<SwingDoor>();
-            door.LeafA = pivot;
+            door.LeafA = Leaf("LeafA", 1f);
+            door.LeafB = Leaf("LeafB", -1f);
             door.SideA = 1f;
-            door.LeafWidth = w - 0.06f;
+            door.SideB = -1f;
+            door.LeafWidth = hinge;
             door.OneWay = true; // opens outwards
-            door.StyleModels = DoorStyleModels();
-            door.StyleHandleX = (float[])DoorHandleX.Clone();
+            door.LeavesTogether = true;
+            door.Looks = new SwingDoor.Look[DoorStyles.Length];
+            for (var i = 0; i < DoorStyles.Length; i++)
+            {
+                var path = $"{WardrobeModelDir}/Wardrobe_{DoorStyles[i]}";
+                var source = PropModel(path);
+                if (source == null) continue;
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(source);
+                PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                model.transform.SetParent(root.transform, false);
+                var parts = new System.Collections.Generic.List<GameObject>();
+                foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var materials = renderer.sharedMaterials;
+                    for (var m = 0; m < materials.Length; m++) materials[m] = PropMaterial(path, materials[m]);
+                    renderer.sharedMaterials = materials;
+                    parts.Add(renderer.gameObject);
+                }
+                foreach (var part in parts)
+                {
+                    var parent = part.name == "LeafA" ? door.LeafA : part.name == "LeafB" ? door.LeafB : root.transform;
+                    part.transform.SetParent(parent, true);
+                    part.name = $"Model_{DoorStyles[i]}_{part.name}";
+                    part.SetActive(i == 0);
+                }
+                Object.DestroyImmediate(model);
+                door.Looks[i] = new SwingDoor.Look { Parts = parts.ToArray() };
+            }
         }
 
         // Tripo door leaves per country (MapCountry order: Korea, Japan, China, USA); missing ones stay null and

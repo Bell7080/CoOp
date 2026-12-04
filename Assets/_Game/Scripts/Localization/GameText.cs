@@ -131,6 +131,7 @@ namespace CoOpHorror.Localization
             ["interact.tankEmpty"] = "에너지 통이 비었습니다 — 가전의 전력을 흡수해 오세요",
             ["interact.inject"] = "[우클릭 꾹] 송신기에 전력 주입 (통 {0}W)",
             ["hover.watts"] = "{0}W 남음 / {1}W",
+            ["hover.applianceWatts"] = "{0}W",
             ["hover.drained"] = "방전됨",
             ["hud.tankLabel"] = "에너지 통 (W)",
             ["transmitter.name"] = "최종 전력 송신기",

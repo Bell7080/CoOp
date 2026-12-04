@@ -72,15 +72,10 @@ namespace CoOpHorror.Editor
             Shape(disguise, "Base", PrimitiveType.Cube, new Vector3(0f, 0.03f, 0f), Vector3.zero, new Vector3(0.35f, 0.06f, 0.3f), body);
             Shape(disguise, "Pole", PrimitiveType.Cube, new Vector3(0f, 0.27f, 0f), Vector3.zero, new Vector3(0.06f, 0.45f, 0.06f), body);
             Shape(disguise, "Head", PrimitiveType.Cylinder, new Vector3(0f, 0.52f, 0f), new Vector3(90f, 0f, 0f), new Vector3(0.4f, 0.04f, 0.4f), body);
-            var hub = Shape(disguise, "Indicator", PrimitiveType.Sphere, new Vector3(0f, 0.52f, 0.05f), Vector3.zero, Vector3.one * 0.12f, Mat("Indicator", Color.white, unlit: true));
             if (Dress(disguise, ShipProp("KrFan"), Vector3.zero, new Vector3(0.5f, 1.05f, 0.4f), 0f, true) != null)
             {
                 HideRenderers(disguise, "Base", "Pole", "Head");
-                hub.transform.localPosition = new Vector3(0f, 0.15f, 0.2f);
-                hub.transform.localScale = Vector3.one * 0.07f;
             }
-            hub.GetComponent<Renderer>().sharedMaterial = Mat("FanDisguiseLed", new Color(0.35f, 1f, 0.85f), unlit: true);
-            PointLight(disguise, "Glow", new Vector3(0f, 0.97f, 0.3f), new Color(0.35f, 1f, 0.85f), 0.8f, 2.5f);
             foreach (var c in disguise.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             fan.StartsDisguised = true;
             fan.DisguiseVisual = disguise.gameObject;

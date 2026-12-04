@@ -36,6 +36,9 @@ namespace CoOpHorror.Editor
             return model;
         }
 
+        // grime_bake.py writes one texture named after its model (the converter adds _0, _flat...).
+        private static bool Baked(string path) => path.Contains("PatchGG") && Path.GetFileNameWithoutExtension(path) == Path.GetFileName(Path.GetDirectoryName(path));
+
         // Low-res, point-filtered imports for every third-party texture.
         private static void PreparePropTextures()
         {
@@ -43,7 +46,7 @@ namespace CoOpHorror.Editor
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (AssetImporter.GetAtPath(path) is not TextureImporter importer) continue;
-                var maxSize = path.Contains("Quaternius") || path.Contains("PolyHaven") || path.Contains("/Art/Props/") ? 128 : 64;
+                var maxSize = path.Contains("/Wardrobes/") || path.Contains("/Appliances/") || path.Contains("PolyPizza") || Baked(path) ? 256 : path.Contains("Quaternius") || path.Contains("PolyHaven") || path.Contains("ItchCC0") || path.Contains("PatchGG") || path.Contains("/Art/Props/") ? 128 : 64;
                 if (importer.filterMode == FilterMode.Point && importer.maxTextureSize == maxSize && !importer.mipmapEnabled) continue;
                 importer.filterMode = FilterMode.Point;
                 importer.maxTextureSize = maxSize;
@@ -137,8 +140,9 @@ namespace CoOpHorror.Editor
             material.SetFloat("_Metallic", 0f);
             // Tripo models (Art/Props) have open faces here and there (the TV's screen): draw both sides so
             // they never look see-through.
-            material.SetFloat("_Cull", pack == "Assets" ? 0f : 2f);
-            material.doubleSidedGI = pack == "Assets";
+            // So do the patch.gg ones, cut down from hundreds of thousands of faces.
+            material.SetFloat("_Cull", pack is "Assets" or "PatchGG" or "PolyPizza" ? 0f : 2f);
+            material.doubleSidedGI = pack is "Assets" or "PatchGG" or "PolyPizza";
             EditorUtility.SetDirty(material);
             PropMaterials[key] = material;
             return material;

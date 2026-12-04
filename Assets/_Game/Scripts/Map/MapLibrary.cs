@@ -16,6 +16,11 @@ namespace CoOpHorror.Map
         public CreatureEntry[] Creatures = Array.Empty<CreatureEntry>();
         public LevelDef[] Levels = Array.Empty<LevelDef>();
 
+        [Header("Dressing (MapDecor: no colliders, not networked)")]
+        public DecorEntry[] Decor = Array.Empty<DecorEntry>();
+        public DecalEntry[] Decals = Array.Empty<DecalEntry>();
+        public LampLook[] LampLooks = Array.Empty<LampLook>();
+
         [Header("Networked fixtures (registered network prefabs)")]
         public GameObject LampPrefab;
         public GameObject CctvPrefab;
@@ -132,9 +137,11 @@ namespace CoOpHorror.Map
         public int Countries = 0b1111;    // bit per MapCountry
         public float Weight = 1f;
         public int MaxPerRoom = 2;
+        public bool Single;               // a thing you expect one of: big rooms do not take more of it
         public bool Hideable;             // big enough to crawl under (desks, tables, beds)
 
         public bool In(MapCountry country) => (Countries & (1 << (int)country)) != 0;
+        public int Cap(int cells) => Single ? MaxPerRoom : MaxPerRoom * Math.Max(1, cells); // per cell: big rooms take more
     }
 
     // Something worth finding: an appliance (drained by the nose), a map item, or a creature in disguise.

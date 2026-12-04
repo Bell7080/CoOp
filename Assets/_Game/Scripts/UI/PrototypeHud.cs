@@ -371,6 +371,9 @@ namespace CoOpHorror.UI
             if (TempMonster.LocalPinned) return "[ A ]  [ D ]"; // shake the clock spider off your back
             if (PlayerReviver.LocalLookingAtBody) keys.Add("[ HOLD E ]");
             if (me.Target is ShipMic) keys.Add("[ HOLD V ]");
+            // an appliance (or the fan crawler posing as one) shows only its watts and an outline
+            if (me.Target is Appliance || me.Target is TempMonster { Mode: { Value: CreatureMode.Disguised } })
+                return string.Join("   ", keys);
             switch (me.TargetKind)
             {
                 case InteractKind.Press:

@@ -8,8 +8,8 @@ namespace CoOpHorror.Gameplay
 {
     // A household appliance holding electricity (Watts). Hold the left button on it and your nose latches on
     // and drinks it into your energy tank (PlayerNose) at a flat, slow rate (PlayerNose.SuckRate, faster on
-    // later stages), so bigger appliances simply take longer. No minigame. Drained, it goes dark and stays
-    // where it is; nothing is carried. The host writes the remaining power; every peer shows it.
+    // later stages), so bigger appliances simply take longer. No minigame. Drained, it stays where it is; nothing
+    // is carried. It has no light of its own: looking at it shows its watts and an outline (ItemFeedback), no more. The host writes the remaining power; every peer shows it.
     // Draining it is not quiet: while a nose drinks, the appliance flares and ticks like a charger, and the host emits
     // a Noise every NoisePeriod with a radius that grows with its Watts (Noise.DrainRadius). Monsters in
     // range come over; once there they find the drinker by sight (TempMonster's usual chase).
@@ -19,8 +19,6 @@ namespace CoOpHorror.Gameplay
 
         public string NameKey = "appliance.tv";
         public int Watts = 100;                   // how much power it holds (its worth)
-        public Renderer Indicator;
-        public Light Glow;
 
         public const float NoisePeriod = 0.5f;
 
@@ -41,15 +39,10 @@ namespace CoOpHorror.Gameplay
         private Collider[] allColliders;
         private Collider mainCollider;
         private Renderer[] renderers;
-        private MaterialPropertyBlock block;
-        private float glowIntensity;
         private bool wasEmpty;
         private float lastDrainTime = -10f, nextNoise;
         private Light flare;
         private float nextTick;
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        private static readonly Color Dead = new(0.12f, 0.03f, 0.03f);
-        private static readonly Color Full = new(0.35f, 1f, 0.85f);
 
         protected override void Awake()
         {
@@ -63,8 +56,6 @@ namespace CoOpHorror.Gameplay
             var shown = new List<Renderer>();
             foreach (var r in GetComponentsInChildren<Renderer>(true)) if (r.enabled) shown.Add(r);
             renderers = shown.ToArray();
-            block = new MaterialPropertyBlock();
-            if (Glow != null) glowIntensity = Glow.intensity;
             CoOpHorror.UI.ItemFeedback.Ensure();
         }
 
@@ -86,11 +77,11 @@ namespace CoOpHorror.Gameplay
             if (body != null) body.isKinematic = true;
         }
 
-        // "커피포트\n1500W 남음" / "방전됨"
+        // "1500W" / "방전됨": only what it is worth, no name
         public override string HoverInfo(PlayerInteractor who)
         {
             if (!IsSpawned || IsGone) return string.Empty;
-            return DisplayName + "\n" + (IsEmpty ? GameText.Get("hover.drained") : GameText.Format("hover.watts", Remaining, Watts));
+            return IsEmpty ? GameText.Get("hover.drained") : GameText.Format("hover.applianceWatts", Remaining);
         }
 
         public override InteractKind Describe(PlayerInteractor who, out string prompt)
@@ -179,21 +170,6 @@ namespace CoOpHorror.Gameplay
             if (empty && !wasEmpty && !gone) ProtoAudio.Play(ProtoSound.Zap, transform.position + Vector3.up * 0.3f, 0.7f);
             wasEmpty = empty;
 
-            var fraction = GaugeFraction;
-            if (Indicator != null)
-            {
-                Color color;
-                if (empty) color = Dead;
-                else color = Color.Lerp(new Color(0.9f, 0.55f, 0.1f), Color.Lerp(Full, Color.white, Mathf.PingPong(Time.time * 1.5f, 0.35f)), fraction);
-                Indicator.GetPropertyBlock(block);
-                block.SetColor(BaseColor, color);
-                Indicator.SetPropertyBlock(block);
-            }
-            if (Glow != null)
-            {
-                Glow.enabled = !gone && !empty;
-                Glow.intensity = glowIntensity * (0.25f + 0.75f * fraction);
-            }
             UpdateDrainFx(!gone && !empty && Draining.Value);
         }
 
@@ -208,7 +184,7 @@ namespace CoOpHorror.Gameplay
                 go.transform.position = mainCollider != null ? mainCollider.bounds.center + Vector3.up * 0.3f : transform.position + Vector3.up * 0.5f;
                 flare = go.AddComponent<Light>();
                 flare.type = LightType.Point;
-                flare.color = new Color(0.55f, 0.95f, 1f);
+                flare.color = new Color(1f, 0.86f, 0.62f);
                 flare.shadows = LightShadows.None;
             }
             if (flare == null) return;

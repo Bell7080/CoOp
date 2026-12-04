@@ -692,15 +692,14 @@ namespace CoOpHorror.Editor
 
         // Appliance root pivot is at its bottom so it rests on the floor or a counter.
         private static Appliance BuildAppliance(string name, string nameKey, int watts,
-            Vector3 position, float yaw, Material body, Vector3 bodyCenter, Vector3 bodySize, Vector3 indicatorCenter, Vector3 indicatorSize)
+            Vector3 position, float yaw, Material body, Vector3 bodyCenter, Vector3 bodySize)
         {
             var root = NetRoot("Appliance_" + name, position, yaw);
             Shape(root.transform, "Body", PrimitiveType.Cube, bodyCenter, Vector3.zero, bodySize, body);
-            var indicator = Shape(root.transform, "Indicator", PrimitiveType.Cube, indicatorCenter, Vector3.zero, indicatorSize, Mat("Indicator", Color.white, unlit: true));
             var collider = root.AddComponent<BoxCollider>();
             collider.center = bodyCenter;
             collider.size = bodySize;
-            // Korean 90s appliance model (Tripo) over the box; the small charge light stays on the front.
+            // Korean 90s appliance model (Tripo) over the box.
             // Some models lie the other way round (the toaster is long along its depth, its box is wide):
             // turn the model a quarter so its long side matches the box instead of shrinking it to fit.
             var fitSize = bodySize;
@@ -725,7 +724,6 @@ namespace CoOpHorror.Editor
             if (model != null)
             {
                 HideRenderers(root.transform, "Body");
-                // the charge light shrinks to a small LED on the model's front, lower right corner
                 var mb = Bounds(model.gameObject);
                 var min = root.transform.InverseTransformPoint(mb.min);
                 var max = root.transform.InverseTransformPoint(mb.max);
@@ -738,35 +736,9 @@ namespace CoOpHorror.Editor
                     var core = Shape(root.transform, "Core", PrimitiveType.Cube, (lo + hi) / 2f, Vector3.zero, (hi - lo) * 0.78f, Mat("ScreenGlass", new Color(0.03f, 0.04f, 0.045f)));
                     core.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                 }
-                // the charge light: a small LED dot sitting on the model's actual front surface (found with a
-                // ray against the mesh), low on the right, instead of floating at the bounding box corner
-                indicator.transform.localScale = new Vector3(0.022f, 0.016f, 0.006f);
-                indicator.transform.localPosition = SurfacePoint(root.transform, model, new Vector2(Mathf.Lerp(lo.x, hi.x, 0.75f), Mathf.Lerp(lo.y, hi.y, 0.25f)), hi.z)
-                    ?? SurfacePoint(root.transform, model, new Vector2((lo.x + hi.x) / 2f, (lo.y + hi.y) / 2f), hi.z)
-                    ?? new Vector3((lo.x + hi.x) / 2f, (lo.y + hi.y) / 2f, hi.z);
             }
             root.transform.localScale = Vector3.one * ApplianceScale;
-            return FinishAppliance(root, nameKey, watts, indicator.GetComponent<Renderer>(), bodyCenter.y * 2f);
-        }
-
-        // Where a ray from the front (local +Z, at local x/y) meets the model's mesh, in the root's local space,
-        // a hair in front of the surface. Null when it misses.
-        private static Vector3? SurfacePoint(Transform root, Transform model, Vector2 xy, float frontZ)
-        {
-            var probes = new List<MeshCollider>();
-            foreach (var f in model.GetComponentsInChildren<MeshFilter>()) { var mc = f.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = f.sharedMesh; probes.Add(mc); }
-            Physics.SyncTransforms();
-            Vector3? result = null;
-            var origin = root.TransformPoint(new Vector3(xy.x, xy.y, frontZ + 0.3f));
-            var best = float.MaxValue;
-            foreach (var hit in Physics.RaycastAll(origin, -root.forward, 1f))
-            {
-                if (!probes.Contains(hit.collider as MeshCollider) || hit.distance >= best) continue;
-                best = hit.distance;
-                result = root.InverseTransformPoint(hit.point + root.forward * 0.002f);
-            }
-            foreach (var mc in probes) Object.DestroyImmediate(mc);
-            return result;
+            return FinishAppliance(root, nameKey, watts);
         }
 
         // A piece of furniture an appliance stands on: static, solid, carved out of the NavMesh. Returns where
@@ -789,7 +761,6 @@ namespace CoOpHorror.Editor
             Shape(root.transform, "Base", PrimitiveType.Cube, new Vector3(0f, 0.03f, 0f), Vector3.zero, new Vector3(0.35f, 0.06f, 0.3f), body);
             Shape(root.transform, "Pole", PrimitiveType.Cube, new Vector3(0f, 0.27f, 0f), Vector3.zero, new Vector3(0.06f, 0.45f, 0.06f), body);
             Shape(root.transform, "Head", PrimitiveType.Cylinder, new Vector3(0f, 0.52f, 0f), new Vector3(90f, 0f, 0f), new Vector3(0.4f, 0.04f, 0.4f), body);
-            var hub = Shape(root.transform, "Indicator", PrimitiveType.Sphere, new Vector3(0f, 0.52f, 0.05f), Vector3.zero, Vector3.one * 0.12f, Mat("Indicator", Color.white, unlit: true));
             var collider = root.AddComponent<BoxCollider>();
             collider.center = new Vector3(0f, 0.36f, 0f);
             collider.size = new Vector3(0.42f, 0.72f, 0.3f);
@@ -799,17 +770,14 @@ namespace CoOpHorror.Editor
                 HideRenderers(root.transform, "Base", "Pole", "Head");
                 collider.center = new Vector3(0f, 0.52f, 0f);
                 collider.size = new Vector3(0.5f, 1.04f, 0.4f);
-                hub.transform.localPosition = new Vector3(0f, 0.15f, 0.2f);
-                hub.transform.localScale = Vector3.one * 0.07f;
             }
-            FinishAppliance(root, "appliance.fan", 50, hub.GetComponent<Renderer>(), 0.72f);
+            FinishAppliance(root, "appliance.fan", 50);
             root.transform.localScale = Vector3.one * scale;
         }
 
         // Rigidbody (kinematic until salvage drops out of its mount) and the appliance itself.
-        private static Appliance FinishAppliance(GameObject root, string nameKey, int watts, Renderer indicator, float height)
+        private static Appliance FinishAppliance(GameObject root, string nameKey, int watts)
         {
-            var glow = PointLight(root.transform, "Glow", new Vector3(0f, height + 0.25f, 0.3f), new Color(0.35f, 1f, 0.85f), 0.8f, 2.5f);
             var body = root.AddComponent<Rigidbody>();
             body.mass = 8f;
             body.linearDamping = 0.2f;
@@ -821,8 +789,6 @@ namespace CoOpHorror.Editor
             var appliance = root.AddComponent<Appliance>();
             appliance.NameKey = nameKey;
             appliance.Watts = watts;
-            appliance.Indicator = indicator;
-            appliance.Glow = glow;
             return appliance;
         }
 

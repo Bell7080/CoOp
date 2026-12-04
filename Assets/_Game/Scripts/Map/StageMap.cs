@@ -226,6 +226,7 @@ namespace CoOpHorror.Map
             BuiltAt = Time.time;
             Physics.SyncTransforms();
             if (Surface != null) Surface.BuildNavMesh();
+            MapDecor.Dress(Library, Plan, Built); // only for the eyes: after the bake, while the openable furniture still stands
             // openable furniture: baked like any piece, then handed over to the networked copies the host spawns
             foreach (var go in Built.LocalOpenables) if (go != null) DestroyImmediate(go);
             Built.LocalOpenables.Clear();
@@ -253,6 +254,7 @@ namespace CoOpHorror.Map
                     // the light sits 2 m over the floor in a 4 m room, 2.55 m flush under a 3 m ceiling: the
                     // inverse square law asks for (2.55 / 2)^2 = 1.63x to light the floor as before
                     lamp.SetBrightness(room.Height < MapBuilder.LowRoom ? LowRoomLampBoost : 1f);
+                    MapDecor.DressLamp(Library, Plan, room, lamp.Fixture, lamp.Glass);
                 }
             }
             if (placed.TryGetComponent<CctvCamera>(out var cam))

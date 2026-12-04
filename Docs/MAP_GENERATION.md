@@ -75,6 +75,28 @@ Items (`MapLibrary.Items`) say which areas they belong in (kitchen things in kit
 the TV on tops only, ...), which zone kinds they use, their size, weight per country and level. A zone takes
 an item only if it fits (footprint and height) and the zone's areas (or its room's) match.
 
+More furniture and the second versions of rooms (USA mansion, warehouse, abandoned ward) are in
+`ElecMoleWorldProps.cs`: `WorldPieceDefs` is the table, `AddWorldRooms` adds the pieces to each country's recipes.
+A `Version` splits its room kind's weight, so how often a kind of room comes up does not change. Several recipes may
+share one `Area`.
+
+`ElecMolePatchProps.cs` is the same for the patch.gg models: the clinic and the tyre workshop everywhere, the smoking room
+and the games room in the USA. `SinglePieces` / `SinglePatchPieces` list what a room never has two of.
+
+## Dressing (MapDecor)
+
+After the NavMesh bake every peer runs `MapDecor.Dress`: wall pieces (pictures, clocks, fuse boxes, vents, tools),
+small things along the walls, pipes and ducts under the 4 m ceilings, riser pipes, rugs, and decals (cracks, leaks,
+mould, torn wallpaper, footprints). Nothing of it has a collider or a network object. It has its own seeded random,
+so the layout, the items and the NavMesh of a seed do not depend on it. Pieces stay off doorways, CCTV cameras,
+the supply station, wardrobes, holes and whatever furniture stands there.
+
+- `ElecMoleDecorKit.cs` makes `MapLibrary.Decor` (one row per piece: rooms, countries, weight, height on the wall),
+  `Decals` (textures in `Art/Decals`, shader `CoOp/MapDecal`, which multiplies the surface under it) and `LampLooks`.
+- How much goes into each kind of room is at the top of `MapDecor.Dress`.
+- `LampLooks` only changes the shade of the networked ceiling lamps per country and room (`StageMap.Configure`); the
+  lamp, its light and its power work as before.
+
 ## Rebuilding the kit
 
 `CoOp/Setup/Build ElecMole prototype scene` rebuilds the ship, all network prefabs
