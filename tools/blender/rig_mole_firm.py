@@ -1,5 +1,6 @@
 # Firm body + one segmented nose for the painted mole (run after paint_mole.py).
-# usage: blender --background MoleAlien_painted.blend --python rig_mole_firm.py -- <out.fbx> [segments=16]
+# usage: blender --background MoleAlien_painted.blend --python rig_mole_firm.py -- <out.fbx> [segments=16] [cfg.py]
+# cfg.py (the v2 model: cfg_paint_mole_hq.py) may set NOSE_LINE (face -> tip) and FACE_Y (the face's front).
 #
 # 1. One nose: paint_mole.py split the nose in two - the snout (where it leaves the face) stayed in the body
 #    mesh, the trunk below became MoleNose - so in game it looked like a nose on the head with a second nose
@@ -12,12 +13,13 @@
 # 3. Segmented nose: the trunk mesh is subdivided once and, with the snout, skinned to a dense chain of
 #    NoseSeg01..NN bones (like a centipede's segments) children of Head; in Unity MoleRig lays them along a
 #    curve to stretch the real nose. The tip rides rigidly on the last segment.
-import bpy, sys
+import bpy, sys, runpy
 from mathutils import Vector, Quaternion
 
 args = sys.argv[sys.argv.index("--") + 1:]
 out_fbx = args[0]
 N = int(args[1]) if len(args) > 1 else 16
+FCFG = runpy.run_path(args[2]) if len(args) > 2 else {}
 CALM = 0.4          # hip / spine / head motion kept from the clips
 
 scene = bpy.context.scene
@@ -59,6 +61,12 @@ print("CALM clips", [a.name for a in bpy.data.actions])
 
 # ---------- 1. the nose centre line: face -> snout tip -> down the trunk ----------
 LINE = [Vector((0.0, -0.33, 0.79)), Vector((0.0, -0.52, 0.775)), Vector((0.0, -0.508, 0.40))]
+FACE_Y = -0.33
+SNOUT_MIN_Z = 0.6
+if "NOSE_LINE" in FCFG:
+    LINE = [Vector(p) for p in FCFG["NOSE_LINE"]]
+    FACE_Y = FCFG.get("FACE_Y", FACE_Y)
+    SNOUT_MIN_Z = FCFG.get("SNOUT_MIN_Z", SNOUT_MIN_Z)
 SEGS = [(LINE[i], LINE[i + 1]) for i in range(len(LINE) - 1)]
 LINE_LEN = sum((b - a).length for a, b in SEGS)
 
@@ -86,7 +94,7 @@ def line_point(a_len):
 
 
 def is_snout(p):
-    return p.y < -0.33 and p.z > 0.6 and abs(p.x) < 0.16
+    return p.y < FACE_Y and p.z > SNOUT_MIN_Z and abs(p.x) < 0.16
 
 
 # denser trunk mesh (linear subdivision keeps the shape and UVs)
@@ -175,7 +183,7 @@ for v in body.data.vertices:
     if not is_snout(p):
         continue
     snout += 1
-    blend = max(0.0, min(1.0, (-0.33 - p.y) / 0.05))   # 0 at the face, 1 once clear of it
+    blend = max(0.0, min(1.0, (FACE_Y - p.y) / 0.05))   # 0 at the face, 1 once clear of it
     blend = blend * blend * (3 - 2 * blend)
     for g in list(v.groups):
         name = bnames[g.group]

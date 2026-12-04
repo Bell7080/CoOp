@@ -46,6 +46,10 @@ namespace CoOpHorror.Player
             block = new MaterialPropertyBlock();
             motor = GetComponent<FirstPersonController>();
             lastPosition = transform.position;
+            var outline = GetComponent<CharacterOutline>();
+            if (outline == null) outline = gameObject.AddComponent<CharacterOutline>(); // optional look, F2
+            outline.Skip = FirstPersonArms;
+            outline.Apply();
         }
 
         public void Configure(bool ownerView, ulong ownerId)

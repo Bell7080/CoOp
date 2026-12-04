@@ -17,7 +17,10 @@ namespace CoOpHorror.Editor
 
         private static string CharacterFbx(string name) => $"{CharacterDir}/{name}/{name}.fbx";
 
-        private static void PrepareCharacter(string name, params string[] oneShots)
+        private static void PrepareCharacter(string name, params string[] oneShots) => PrepareCharacter(name, 256, oneShots);
+
+        // textureSize: the albedo's import size (point filtered, PS1 look). The player's v2 model keeps 512.
+        private static void PrepareCharacter(string name, int textureSize, params string[] oneShots)
         {
             var path = CharacterFbx(name);
             if (AssetImporter.GetAtPath(path) is not ModelImporter importer) return;
@@ -51,10 +54,10 @@ namespace CoOpHorror.Editor
 
             var texPath = $"{CharacterDir}/{name}/{name}_Albedo.png";
             if (AssetImporter.GetAtPath(texPath) is TextureImporter tex &&
-                (tex.filterMode != FilterMode.Point || tex.maxTextureSize != 256 || tex.mipmapEnabled))
+                (tex.filterMode != FilterMode.Point || tex.maxTextureSize != textureSize || tex.mipmapEnabled))
             {
                 tex.filterMode = FilterMode.Point;
-                tex.maxTextureSize = 256;
+                tex.maxTextureSize = textureSize;
                 tex.mipmapEnabled = false;
                 tex.textureCompression = TextureImporterCompression.Uncompressed;
                 tex.SaveAndReimport();
@@ -166,7 +169,7 @@ namespace CoOpHorror.Editor
 
         private static void PrepareCharacters()
         {
-            PrepareCharacter("MoleAlien");
+            PrepareCharacter("MoleAlien", 512); // v2 model (2026-11-30): more painted detail than the monsters
             PrepareCharacter("TvWalker");
             PrepareCharacter("FanCrawler");
             PrepareCharacter("ClockSpider");
