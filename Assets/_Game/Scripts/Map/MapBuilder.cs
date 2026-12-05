@@ -766,12 +766,12 @@ namespace CoOpHorror.Map
 
         private static readonly HashSet<string> KitchenRun = new() { "fridge", "counter_upper", "counter", "counter_sink", "stove", "electric_stove", "prep_table" };
         private static readonly HashSet<string> TvPieces = new() { "tv_cabinet", "tv_sideboard", "tv_cabinet_doors", "cn_altar", "altar_candles", "fireplace" };
-        private static readonly HashSet<string> Seats = new() { "sofa", "us_sofa", "cn_sofa", "sofa_small", "couch_qh", "sofa_corner" };
-        private static readonly HashSet<string> LowTables = new() { "low_table_set", "jp_tea_table", "coffee_table_round", "cn_tea_set", "cross_table" };
-        private static readonly HashSet<string> Beds = new() { "bed_single", "bed_double", "bed_bunk", "futon_bed", "bed_king" };
+        private static readonly HashSet<string> Seats = new() { "sofa", "us_sofa", "cn_sofa", "sofa_small", "couch_qh", "sofa_corner", "antique_sofa", "painted_sofa", "pg_chesterfield" };
+        private static readonly HashSet<string> LowTables = new() { "low_table_set", "jp_tea_table", "coffee_table_round", "cn_tea_set", "cross_table", "gothic_table", "pg_ottoman" };
+        private static readonly HashSet<string> Beds = new() { "bed_single", "bed_double", "bed_bunk", "futon_bed", "bed_king", "bed_gothic", "bed_iron", "pg_hospital_bed", "pg_metal_bed" };
         private static readonly HashSet<string> Nightstands = new() { "nightstand", "nightstand_wood", "classic_nightstand", "side_table" };
         private static readonly HashSet<string> Desks = new() { "desk", "office_desk", "school_desk", "laptop_desk", "repair_bench", "vice_bench", "work_table", "desk_corner" };
-        private static readonly HashSet<string> Shelves = new() { "konbini_shelf", "steel_shelf", "steel_shelf_wide", "pantry_shelf", "shelf_large", "worn_rack" };
+        private static readonly HashSet<string> Shelves = new() { "konbini_shelf", "steel_shelf", "steel_shelf_wide", "pantry_shelf", "shelf_large", "worn_rack", "pallet_cement" };
         private static readonly HashSet<string> TableSets = new() { "round_table_set", "cafe_table", "dining_set", "kn_round_set", "picnic_set", "long_table", "table" };
 
         private delegate bool PlaceAt(FurnitureEntry entry, Surface s, Vector3 p, Quaternion rot);
@@ -957,7 +957,7 @@ namespace CoOpHorror.Map
             var nAlong = Mathf.Max(1, Mathf.FloorToInt((spanAlong + gap) / stepAlong));
             var nAcross = Mathf.Max(1, Mathf.FloorToInt((spanAcross + aisle) / stepAcross));
             // whole rows only, within what the room may hold of it
-            var cap = e.MaxPerRoom * Mathf.Max(1, room.CellCount);
+            var cap = e.Cap(room.CellCount);
             nAlong = Mathf.Min(nAlong, cap);
             nAcross = Mathf.Clamp(cap / nAlong, 1, nAcross);
             var placed = 0;
@@ -1024,7 +1024,7 @@ namespace CoOpHorror.Map
                 {
                     if (entry == null || entry.Prefab == null || !entry.In(plan.Country)) return false;
                     counts.TryGetValue(entry.Prefab.Id, out var n);
-                    if (n >= entry.MaxPerRoom * Mathf.Max(1, room.CellCount)) return false; // per cell: big rooms take more
+                    if (n >= entry.Cap(room.CellCount)) return false;
                     if (!TryPlace(s, entry.Prefab, random, out var p, out var rot)) return false;
                     var go = Object.Instantiate(entry.Prefab.gameObject, p, rot, build.Root);
                     go.name = entry.Prefab.Id;
@@ -1037,7 +1037,7 @@ namespace CoOpHorror.Map
                 {
                     if (entry == null || entry.Prefab == null || !entry.In(plan.Country)) return false;
                     counts.TryGetValue(entry.Prefab.Id, out var n);
-                    if (n >= entry.MaxPerRoom * Mathf.Max(1, room.CellCount)) return false;
+                    if (n >= entry.Cap(room.CellCount)) return false;
                     var size = entry.Prefab.Footprint + new Vector2(0.05f, 0.05f);
                     var fp = Footprint(p, rot, size);
                     var clear = Clearance(p, rot, size, entry.Prefab.FrontClearance);
@@ -1161,7 +1161,7 @@ namespace CoOpHorror.Map
         private static FurniturePiece wardrobePiece, supplyPiece;
 
         // Stand-ins with the wardrobe's / supply station's footprints (they are networked, so not furniture).
-        private static FurniturePiece WardrobePiece => wardrobePiece != null ? wardrobePiece : wardrobePiece = Stand("Wardrobe", new Vector2(1.6f, 1.4f), 2.3f, 1.2f);
+        private static FurniturePiece WardrobePiece => wardrobePiece != null ? wardrobePiece : wardrobePiece = Stand("Wardrobe", new Vector2(1.55f, 1.12f), 2.15f, 1.2f);
         private static FurniturePiece SupplyPiece => supplyPiece != null ? supplyPiece : supplyPiece = Stand("Supply", new Vector2(1.3f, 0.8f), 1.9f, 1.5f);
 
         private static FurniturePiece Stand(string id, Vector2 footprint, float height, float clear)

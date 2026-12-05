@@ -36,7 +36,7 @@ namespace CoOpHorror.UI
         private readonly Fragment[] fragments = new Fragment[96];
         private int nextPopup, nextFragment;
         private Canvas canvas;
-        private Material outline, shardMaterial;
+        private Material outline, outlineMask, shardMaterial;
         private MaterialPropertyBlock block;
         private readonly RaycastHit[] sight = new RaycastHit[16];
         public static void Ensure()
@@ -53,6 +53,8 @@ namespace CoOpHorror.UI
             block = new MaterialPropertyBlock();
             var shader = Resources.Load<Shader>("ChargeOutline");
             if (shader != null) outline = new Material(shader);
+            var maskShader = Resources.Load<Shader>("ChargeOutlineMask");
+            if (maskShader != null) outlineMask = new Material(maskShader);
             var shardShader = Resources.Load<Shader>("FracturePiece");
             if (shardShader != null) shardMaterial = new Material(shardShader);
             for (var i = 0; i < popups.Length; i++) popups[i] = new Popup { Text = Label("ValueLoss", 32, Color.red) };
@@ -204,7 +206,7 @@ namespace CoOpHorror.UI
             var me = PlayerInteractor.Local;
             var target = me != null && !CctvView.Viewing && me.Target is IChargeGauge ? me.Target : null;
             if (target is Appliance app && (app.IsGone || app.IsEmpty)) target = null;
-            if (target != null && outline != null)
+            if (target != null && outline != null && outlineMask != null)
             {
                 var exists = false; foreach (var halo in halos) if (halo.Target == target) { exists = true; break; }
                 if (!exists)
@@ -214,12 +216,16 @@ namespace CoOpHorror.UI
                     {
                         var filter = renderer.GetComponent<MeshFilter>();
                         if (!renderer.enabled || filter == null || filter.sharedMesh == null || renderer.name.StartsWith("Cell") || renderer.name == "ChargeHalo") continue;
-                        var go = new GameObject("ChargeHalo"); go.transform.SetParent(renderer.transform, false);
-                        go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
-                        var glow = go.AddComponent<MeshRenderer>();
-                        var materials = new Material[filter.sharedMesh.subMeshCount]; for (var i = 0; i < materials.Length; i++) materials[i] = outline;
-                        glow.sharedMaterials = materials; glow.shadowCastingMode = ShadowCastingMode.Off;
-                        glow.receiveShadows = false; halo.Parts.Add((renderer, glow));
+                        // first the object's own pixels (mask), then the line around them
+                        foreach (var material in new[] { outlineMask, outline })
+                        {
+                            var go = new GameObject("ChargeHalo"); go.transform.SetParent(renderer.transform, false);
+                            go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                            var glow = go.AddComponent<MeshRenderer>();
+                            var materials = new Material[filter.sharedMesh.subMeshCount]; for (var i = 0; i < materials.Length; i++) materials[i] = material;
+                            glow.sharedMaterials = materials; glow.shadowCastingMode = ShadowCastingMode.Off;
+                            glow.receiveShadows = false; halo.Parts.Add((renderer, glow));
+                        }
                     }
                     halos.Add(halo);
                 }
@@ -231,6 +237,6 @@ namespace CoOpHorror.UI
                 pair.glow.enabled = halo.Target != null && halo.Target == target && pair.source != null && pair.source.enabled;
             }
         }
-        private void OnDestroy() { if (instance == this) instance = null; if (outline != null) Destroy(outline); if (shardMaterial != null) Destroy(shardMaterial); }
+        private void OnDestroy() { if (instance == this) instance = null; if (outline != null) Destroy(outline); if (outlineMask != null) Destroy(outlineMask); if (shardMaterial != null) Destroy(shardMaterial); }
     }
 }

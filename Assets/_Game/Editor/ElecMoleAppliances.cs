@@ -14,8 +14,9 @@ namespace CoOpHorror.Editor
     // furniture (ZoneKind.Floor: they only show up where the map offers floor spots).
     //
     // Watts are the real power draw, like the original seven: a hair dryer is a small jackpot, a fridge a big
-    // box with little in it. Each appliance is a network prefab built from primitives in one of a few looks,
-    // with a CC0 model fitted over the box where the project has one.
+    // box with little in it. Each appliance is a network prefab built from primitives in one of a few looks, with a
+    // model fitted over them (2026-12-05: every one has a model; the primitives are only the fallback). A Body has its
+    // model's proportions, so the collider and the footprint fit what you see.
     public static partial class ElecMolePrototypeSetup
     {
         private enum AppSize { Small, Medium, Large }
@@ -133,91 +134,95 @@ namespace CoOpHorror.Editor
             return new[]
             {
                 // ---- small (25): one hand, shelves / drawers / tops ----
-                A("toothbrush", 2, S, AppLook.Stick, new Vector3(0.04f, 0.22f, 0.04f), white, Bath, Z(shelf, top), All, 0.8f),
-                A("shaver", 8, S, AppLook.Stick, new Vector3(0.06f, 0.15f, 0.045f), black, Bath | Bed, Z(shelf, inside, top), All, 0.7f),
-                A("hairdryer", 1500, S, AppLook.Gun, new Vector3(0.09f, 0.24f, 0.22f), pink, Bath | Bed, Z(top, inside, shelf), All, 0.6f, 1, 2),
-                A("curlingiron", 60, S, AppLook.Bar, new Vector3(0.32f, 0.04f, 0.04f), black, Bath | Bed, Z(top, inside), K | J, 0.7f),
-                A("powerbank", 20, S, AppLook.Flat, new Vector3(0.07f, 0.022f, 0.14f), grey, Liv | Bed | Off | Shop, Z(top, inside), All, 0.8f),
-                A("cordlessphone", 5, S, AppLook.Box, new Vector3(0.12f, 0.09f, 0.18f), cream, Liv | Off | Hall, Z(top, inside), All, 0.8f),
-                A("alarmradio", 5, S, AppLook.Screen, new Vector3(0.2f, 0.09f, 0.1f), black, Bed, Z(top), U, 1f, 1, 99, PH("alarm_clock_01")),
-                A("edictionary", 2, S, AppLook.Flat, new Vector3(0.16f, 0.025f, 0.1f), blue, Bed | Off, Z(inside, top), K | J, 0.8f),
-                A("handheldgame", 5, S, AppLook.Flat, new Vector3(0.15f, 0.03f, 0.08f), grey, Liv | Bed, Z(inside, top), J, 1f),
+                A("toothbrush", 2, S, AppLook.Stick, new Vector3(0.036f, 0.22f, 0.036f), white, Bath, Z(shelf, top), All, 0.8f, 1, 99, PP("toothbrush")),
+                A("shaver", 8, S, AppLook.Stick, new Vector3(0.066f, 0.15f, 0.054f), black, Bath | Bed, Z(shelf, inside, top), All, 0.7f, 1, 99, AP("shaver")),
+                A("hairdryer", 1500, S, AppLook.Gun, new Vector3(0.207f, 0.072f, 0.22f), pink, Bath | Bed, Z(top, inside, shelf), All, 0.6f, 1, 2, PP("hairdryer")),
+                A("curlingiron", 60, S, AppLook.Bar, new Vector3(0.189f, 0.069f, 0.22f), black, Bath | Bed, Z(top, inside), K | J, 0.7f, 1, 99, PP("curlingiron")),
+                A("powerbank", 20, S, AppLook.Flat, new Vector3(0.07f, 0.022f, 0.141f), grey, Liv | Bed | Off | Shop, Z(top, inside), All, 0.8f, 1, 99, AP("powerbank")),
+                A("cordlessphone", 5, S, AppLook.Box, new Vector3(0.12f, 0.084f, 0.216f), cream, Liv | Off | Hall, Z(top, inside), All, 0.8f, 1, 99, AP("cordlessphone")),
+                A("alarmradio", 5, S, AppLook.Screen, new Vector3(0.09f, 0.12f, 0.053f), black, Bed, Z(top), U, 1f, 1, 99, PH("alarm_clock_01")),
+                A("edictionary", 2, S, AppLook.Flat, new Vector3(0.16f, 0.093f, 0.137f), blue, Bed | Off, Z(inside, top), K | J, 0.8f, 1, 99, AP("edictionary")),
+                A("handheldgame", 5, S, AppLook.Flat, new Vector3(0.15f, 0.029f, 0.08f), grey, Liv | Bed, Z(inside, top), J, 1f, 1, 99, AP("handheldgame")),
                 A("walkman", 3, S, AppLook.Box, new Vector3(0.17f, 0.13f, 0.04f), steel, Bed, Z(inside, top, shelf), J, 1f, 1, 99, PH("portable_cassette_player")),
-                A("bugzapper", 3, S, AppLook.Flat, new Vector3(0.2f, 0.025f, 0.48f), yellow, Liv | Bed | Shop, Z(top), K | C, 0.9f),
-                A("mosquitomat", 5, S, AppLook.Box, new Vector3(0.08f, 0.035f, 0.06f), green, Bed, Z(top, inside), K | J, 0.8f),
-                A("handblender", 300, S, AppLook.Stick, new Vector3(0.06f, 0.38f, 0.06f), white, Kit, Z(inside, shelf), All, 0.7f),
-                A("coffeegrinder", 150, S, AppLook.Round, new Vector3(0.1f, 0.18f, 0.1f), black, Kit | Din, Z(top), U, 0.9f),
-                A("eggsteamer", 350, S, AppLook.Round, new Vector3(0.18f, 0.14f, 0.18f), white, Kit, Z(shelf, top, inside), K, 0.9f),
+                A("bugzapper", 3, S, AppLook.Flat, new Vector3(0.208f, 0.029f, 0.473f), yellow, Liv | Bed | Shop, Z(top), K | C, 0.9f, 1, 99, AP("bugzapper")),
+                A("mosquitomat", 5, S, AppLook.Box, new Vector3(0.08f, 0.033f, 0.079f), green, Bed, Z(top, inside), K | J, 0.8f, 1, 99, AP("mosquitomat")),
+                A("handblender", 300, S, AppLook.Stick, new Vector3(0.062f, 0.34f, 0.062f), white, Kit, Z(inside, shelf), All, 0.7f, 1, 99, PP("handblender")),
+                A("coffeegrinder", 150, S, AppLook.Round, new Vector3(0.118f, 0.2f, 0.139f), black, Kit | Din, Z(top), U, 0.9f, 1, 99, PG("coffee_grinder")),
+                A("eggsteamer", 350, S, AppLook.Round, new Vector3(0.18f, 0.14f, 0.182f), white, Kit, Z(shelf, top, inside), K, 0.9f, 1, 99, AP("eggsteamer")),
                 // (2026-11-29: small enough to be put away in a kitchen cabinet - its compartments are 25 cm high)
-                A("handmixer", 200, S, AppLook.Gun, new Vector3(0.08f, 0.13f, 0.18f), white, Kit, Z(inside, shelf, top), All, 0.9f),
-                A("kitchenscale", 5, S, AppLook.Flat, new Vector3(0.2f, 0.03f, 0.2f), steel, Kit, Z(inside, shelf, top), All, 0.8f),
-                A("pencilsharpener", 20, S, AppLook.Box, new Vector3(0.1f, 0.12f, 0.13f), cream, Off, Z(top), J, 0.9f),
+                A("handmixer", 200, S, AppLook.Gun, new Vector3(0.082f, 0.135f, 0.189f), white, Kit, Z(inside, shelf, top), All, 0.9f, 1, 99, AP("handmixer")),
+                A("kitchenscale", 5, S, AppLook.Flat, new Vector3(0.2f, 0.03f, 0.172f), steel, Kit, Z(inside, shelf, top), All, 0.8f, 1, 99, PP("kitchenscale")),
+                A("pencilsharpener", 20, S, AppLook.Box, new Vector3(0.1f, 0.118f, 0.141f), cream, Off, Z(top), J, 0.9f, 1, 99, AP("pencilsharpener")),
                 A("desklamp", 40, S, AppLook.Lamp, new Vector3(0.18f, 0.36f, 0.26f), green, Off | Bed, Z(top), All, 0.8f, 1, 99, PH("industrial_pipe_lamp")),
-                A("solderingiron", 40, S, AppLook.Bar, new Vector3(0.25f, 0.03f, 0.03f), orange, Wor, Z(top, inside), C, 1f),
-                A("cordlessdrill", 500, S, AppLook.Gun, new Vector3(0.06f, 0.24f, 0.2f), yellow, Uti | Wor | Sto, Z(shelf, inside, top), U, 1f, 1, 2),
-                A("lantern", 10, S, AppLook.Round, new Vector3(0.12f, 0.22f, 0.12f), green, Sto | Uti, Z(shelf), All, 0.8f),
-                A("camcorder", 10, S, AppLook.Box, new Vector3(0.08f, 0.1f, 0.2f), black, Liv, Z(shelf, inside), J, 0.9f),
-                A("iron", 1200, S, AppLook.Box, new Vector3(0.12f, 0.13f, 0.26f), blue, Uti | Bed, Z(shelf, inside), All, 0.6f, 1, 2),
-                A("handwarmer", 10, S, AppLook.Flat, new Vector3(0.07f, 0.02f, 0.1f), orange, Bed | Shop, Z(inside, top), J, 0.8f),
-                A("walkietalkie", 5, S, AppLook.Box, new Vector3(0.06f, 0.18f, 0.04f), black, Off | Sto | Wor, Z(shelf, top), All, 0.7f),
-                A("barcodescanner", 5, S, AppLook.Gun, new Vector3(0.07f, 0.16f, 0.16f), black, Shop, Z(top), All, 0.9f),
+                A("solderingiron", 40, S, AppLook.Bar, new Vector3(0.114f, 0.13f, 0.14f), orange, Wor, Z(top, inside), C, 1f, 1, 99, PP("solderingiron")),
+                A("cordlessdrill", 500, S, AppLook.Gun, new Vector3(0.198f, 0.2f, 0.056f), yellow, Uti | Wor | Sto, Z(shelf, inside, top), U, 1f, 1, 2, PG("drill")),
+                A("lantern", 10, S, AppLook.Round, new Vector3(0.115f, 0.23f, 0.095f), green, Sto | Uti, Z(shelf), All, 0.8f, 1, 99, PG("lantern")),
+                A("camcorder", 10, S, AppLook.Box, new Vector3(0.059f, 0.12f, 0.11f), black, Liv, Z(shelf, inside), J, 0.9f, 1, 99, PG("camcorder")),
+                A("iron", 1200, S, AppLook.Box, new Vector3(0.187f, 0.12f, 0.225f), blue, Uti | Bed, Z(shelf, inside), All, 0.6f, 1, 2, PP("iron")),
+                A("handwarmer", 10, S, AppLook.Flat, new Vector3(0.07f, 0.021f, 0.1f), orange, Bed | Shop, Z(inside, top), J, 0.8f, 1, 99, AP("handwarmer")),
+                A("walkietalkie", 5, S, AppLook.Box, new Vector3(0.056f, 0.2f, 0.045f), black, Off | Sto | Wor, Z(shelf, top), All, 0.7f, 1, 99, PP("walkietalkie")),
+                A("barcodescanner", 5, S, AppLook.Gun, new Vector3(0.13f, 0.14f, 0.248f), black, Shop, Z(top), All, 0.9f, 1, 99, PG("barcode")),
 
                 // ---- medium (28 new; the original seven are in BuildItems): counters, desks, tables ----
-                A("coffeemaker", 900, M, AppLook.Box, new Vector3(0.22f, 0.34f, 0.26f), black, Kit | Off | Din, Z(top), U, 1f),
-                A("blender", 600, M, AppLook.Round, new Vector3(0.18f, 0.4f, 0.18f), white, Kit | Din, Z(top), All, 0.8f),
-                A("wafflemaker", 1000, M, AppLook.Plate, new Vector3(0.28f, 0.12f, 0.32f), steel, Kit | Din, Z(top), U, 0.9f),
-                A("hotplate", 1800, M, AppLook.Plate, new Vector3(0.3f, 0.08f, 0.34f), white, Kit | Din, Z(top), C, 1f, 1, 2),
-                A("steamer", 1000, M, AppLook.Round, new Vector3(0.3f, 0.32f, 0.3f), steel, Kit, Z(top), C, 1f),
-                A("soymilkmaker", 800, M, AppLook.Round, new Vector3(0.16f, 0.32f, 0.2f), white, Kit, Z(top), C, 0.9f),
-                A("hotpot", 1300, M, AppLook.Round, new Vector3(0.32f, 0.16f, 0.32f), steel, Din, Z(top), C, 1.1f, 1, 3),
-                A("grillplate", 1200, M, AppLook.Plate, new Vector3(0.4f, 0.07f, 0.3f), black, Din | Kit, Z(top), K, 1.1f, 1, 3),
-                A("takoyakimaker", 650, M, AppLook.Plate, new Vector3(0.36f, 0.08f, 0.24f), red, Kit | Shop, Z(top), J, 1f),
-                A("thermopot", 700, M, AppLook.Round, new Vector3(0.22f, 0.32f, 0.26f), cream, Kit | Off, Z(top), J, 1f, 1, 99, PH("vintage_electric_kettle")),
-                A("odenwarmer", 1000, M, AppLook.Plate, new Vector3(0.5f, 0.18f, 0.35f), steel, Shop, Z(top), J, 1.2f, 1, 2),
-                A("desktoppc", 300, M, AppLook.Tower, new Vector3(0.18f, 0.42f, 0.42f), beige, Off, Z(top), All, 1f),
+                A("coffeemaker", 900, M, AppLook.Box, new Vector3(0.343f, 0.33f, 0.27f), black, Kit | Off | Din, Z(top), U, 1f, 1, 99, PG("espresso")),
+                A("blender", 600, M, AppLook.Round, new Vector3(0.187f, 0.4f, 0.128f), white, Kit | Din, Z(top), All, 0.8f, 1, 99, PP("blender")),
+                A("wafflemaker", 1000, M, AppLook.Plate, new Vector3(0.28f, 0.115f, 0.355f), steel, Kit | Din, Z(top), U, 0.9f, 1, 99, AP("wafflemaker")),
+                A("hotplate", 1800, M, AppLook.Plate, new Vector3(0.243f, 0.044f, 0.36f), white, Kit | Din, Z(top), C, 1f, 1, 2, PP("hotplate")),
+                A("steamer", 1000, M, AppLook.Round, new Vector3(0.34f, 0.318f, 0.319f), steel, Kit, Z(top), C, 1f, 1, 99, AP("steamer")),
+                A("soymilkmaker", 800, M, AppLook.Round, new Vector3(0.16f, 0.312f, 0.225f), white, Kit, Z(top), C, 0.9f, 1, 99, AP("soymilkmaker")),
+                A("hotpot", 1300, M, AppLook.Round, new Vector3(0.373f, 0.132f, 0.332f), steel, Din, Z(top), C, 1.1f, 1, 3, AP("hotpot")),
+                A("grillplate", 1200, M, AppLook.Plate, new Vector3(0.444f, 0.062f, 0.343f), black, Din | Kit, Z(top), K, 1.1f, 1, 3, AP("grillplate")),
+                A("takoyakimaker", 650, M, AppLook.Plate, new Vector3(0.404f, 0.09f, 0.26f), red, Kit | Shop, Z(top), J, 1f, 1, 99, AP("takoyakimaker")),
+                A("thermopot", 700, M, AppLook.Round, new Vector3(0.3f, 0.282f, 0.228f), cream, Kit | Off, Z(top), J, 1f, 1, 99, PH("vintage_electric_kettle")),
+                A("odenwarmer", 1000, M, AppLook.Plate, new Vector3(0.5f, 0.198f, 0.375f), steel, Shop, Z(top), J, 1.2f, 1, 2, AP("odenwarmer")),
+                A("desktoppc", 300, M, AppLook.Tower, new Vector3(0.42f, 0.104f, 0.325f), beige, Off, Z(top), All, 1f, 1, 99, PP("desktoppc")),
                 A("crtmonitor", 80, M, AppLook.Screen, new Vector3(0.4f, 0.38f, 0.4f), beige, Off, Z(top), All, 1f, 1, 99, PH("television_02")),
-                A("printer", 500, M, AppLook.Box, new Vector3(0.4f, 0.25f, 0.38f), grey, Off, Z(top), All, 0.8f),
-                A("faxmachine", 50, M, AppLook.Box, new Vector3(0.32f, 0.12f, 0.26f), cream, Off, Z(top), K | J, 0.9f),
-                A("vcr", 30, M, AppLook.Slots, new Vector3(0.43f, 0.1f, 0.3f), black, Liv, Z(top, shelf, inside), All, 0.9f),
-                A("gameconsole", 20, M, AppLook.Slots, new Vector3(0.25f, 0.07f, 0.2f), grey, Liv, Z(shelf, top, inside), J, 1f),
+                A("printer", 500, M, AppLook.Box, new Vector3(0.305f, 0.32f, 0.382f), grey, Off, Z(top), All, 0.8f, 1, 99, PG("printer")),
+                A("faxmachine", 50, M, AppLook.Box, new Vector3(0.325f, 0.2f, 0.295f), cream, Off, Z(top), K | J, 0.9f, 1, 99, AP("faxmachine")),
+                A("vcr", 30, M, AppLook.Slots, new Vector3(0.43f, 0.099f, 0.31f), black, Liv, Z(top, shelf, inside), All, 0.9f, 1, 99, AP("vcr")),
+                A("gameconsole", 20, M, AppLook.Slots, new Vector3(0.25f, 0.105f, 0.278f), grey, Liv, Z(shelf, top, inside), J, 1f, 1, 99, AP("gameconsole")),
                 A("boombox", 40, M, AppLook.Screen, new Vector3(0.5f, 0.3f, 0.16f), steel, Liv | Bed | Uti, Z(top, shelf), U, 1f, 1, 99, PH("boombox")),
-                A("cashregister", 50, M, AppLook.Screen, new Vector3(0.38f, 0.25f, 0.38f), cream, Shop | Din, Z(top), All, 1.2f, 1, 2),
-                A("sewingmachine", 100, M, AppLook.Box, new Vector3(0.4f, 0.3f, 0.18f), white, Bed | Wor, Z(top), C, 1f),
-                A("oscilloscope", 100, M, AppLook.Screen, new Vector3(0.32f, 0.2f, 0.36f), grey, Wor, Z(top, shelf), C, 1.1f),
-                A("humidifier", 30, M, AppLook.Round, new Vector3(0.2f, 0.3f, 0.2f), mint, Bed | Liv, Z(top, floor), K, 0.9f),
-                A("dehumidifier", 300, M, AppLook.Tower, new Vector3(0.34f, 0.55f, 0.24f), white, Uti | Sto, Z(floor), J, 0.9f),
-                A("airpurifier", 50, M, AppLook.Tower, new Vector3(0.3f, 0.6f, 0.22f), white, Liv | Off, Z(floor), K, 0.9f),
-                A("heater", 1500, M, AppLook.Tower, new Vector3(0.4f, 0.45f, 0.2f), cream, Liv | Bed | Off, Z(floor), All, 0.7f, 1, 2),
-                A("vacuum", 1200, M, AppLook.Pod, new Vector3(0.28f, 0.25f, 0.4f), red, Sto | Uti | Liv, Z(floor, inside), All, 0.7f, 1, 2),
-                A("karaoke", 300, M, AppLook.Slots, new Vector3(0.43f, 0.15f, 0.35f), black, Liv, Z(top, inside), K, 1f, 1, 2),
-                A("electricmat", 200, M, AppLook.Box, new Vector3(0.45f, 0.15f, 0.35f), red, Bed, Z(inside, shelf), K, 1f),
+                A("cashregister", 50, M, AppLook.Screen, new Vector3(0.367f, 0.38f, 0.381f), cream, Shop | Din, Z(top), All, 1.2f, 1, 2, PG("cash_register")),
+                A("sewingmachine", 100, M, AppLook.Box, new Vector3(0.42f, 0.341f, 0.103f), white, Bed | Wor, Z(top), C, 1f, 1, 99, PP("sewingmachine")),
+                A("oscilloscope", 100, M, AppLook.Screen, new Vector3(0.34f, 0.195f, 0.138f), grey, Wor, Z(top, shelf), C, 1.1f, 1, 99, PG("oscilloscope")),
+                A("humidifier", 30, M, AppLook.Round, new Vector3(0.218f, 0.3f, 0.217f), mint, Bed | Liv, Z(top, floor), K, 0.9f, 1, 99, PP("humidifier")),
+                A("dehumidifier", 300, M, AppLook.Tower, new Vector3(0.402f, 0.4f, 0.523f), white, Uti | Sto, Z(floor), J, 0.9f, 1, 99, PP("dehumidifier")),
+                A("airpurifier", 50, M, AppLook.Tower, new Vector3(0.32f, 0.42f, 0.321f), white, Liv | Off, Z(floor), K, 0.9f, 1, 99, PP("airpurifier")),
+                A("heater", 1500, M, AppLook.Tower, new Vector3(0.28f, 0.45f, 0.149f), cream, Liv | Bed | Off, Z(floor), All, 0.7f, 1, 2, PP("heater")),
+                A("vacuum", 1200, M, AppLook.Pod, new Vector3(0.5f, 0.271f, 0.253f), red, Sto | Uti | Liv, Z(floor, inside), All, 0.7f, 1, 2, PG("vacuum")),
+                A("karaoke", 300, M, AppLook.Slots, new Vector3(0.43f, 0.191f, 0.36f), black, Liv, Z(top, inside), K, 1f, 1, 2, AP("karaoke")),
+                A("electricmat", 200, M, AppLook.Box, new Vector3(0.449f, 0.148f, 0.342f), red, Bed, Z(inside, shelf), K, 1f, 1, 99, AP("electricmat")),
 
                 // ---- large (20): stand on the floor like furniture ----
-                // (the Kenney fridge: its doors are separate nodes, so it opens - OpenableRig)
-                A("fridge2door", 300, L, AppLook.Door, new Vector3(0.8f, 1.8f, 0.7f), white, Kit, Z(floor), All, 1f, 1, 1, KN("kitchenFridgeLarge"), KF),
-                A("kimchifridge", 200, L, AppLook.Door, new Vector3(0.9f, 0.9f, 0.65f), beige, Kit | Uti, Z(floor), K, 1.2f, 1, 1),
-                A("washer", 2000, L, AppLook.Drum, new Vector3(0.6f, 0.85f, 0.6f), white, Uti | Bath, Z(floor), All, 1f, 1, 2, QH("Bathroom_WashingMachine")),
-                A("dryer", 3000, L, AppLook.Drum, new Vector3(0.6f, 0.85f, 0.6f), white, Uti, Z(floor), U, 1f, 2, 1, KN("dryer"), KF),
-                A("dishwasher", 1800, L, AppLook.Door, new Vector3(0.6f, 0.85f, 0.6f), steel, Kit, Z(floor), U, 1f, 1, 1),
-                A("ovenrange", 3000, L, AppLook.Screen, new Vector3(0.76f, 0.92f, 0.65f), white, Kit, Z(floor), U, 1f, 2, 1, QH("Kitchen_Oven")),
-                A("deepfryer", 3000, L, AppLook.Plate, new Vector3(0.4f, 0.9f, 0.6f), steel, Din, Z(floor), U, 1f, 2, 1),
-                A("bigtv", 250, L, AppLook.Screen, new Vector3(0.9f, 1f, 0.6f), brown, Liv, Z(floor), U, 1f, 1, 1, PH("Television_01")),
-                A("standaircon", 2000, L, AppLook.Tower, new Vector3(0.4f, 1.75f, 0.3f), white, Liv | Off, Z(floor), K, 1f, 1, 1),
-                A("windowaircon", 1200, L, AppLook.Slots, new Vector3(0.6f, 0.4f, 0.55f), beige, Bed | Off, Z(floor), U, 1f, 1, 1),
-                A("vendingmachine", 400, L, AppLook.Glass, new Vector3(0.9f, 1.8f, 0.75f), red, Hall | Shop, Z(floor), J, 1.3f, 1, 2),
-                A("showcasefridge", 500, L, AppLook.Glass, new Vector3(0.65f, 1.9f, 0.6f), white, Shop, Z(floor), K | J, 1.2f, 1, 2),
-                A("icecreamfreezer", 300, L, AppLook.Chest, new Vector3(1.2f, 0.85f, 0.65f), white, Shop | Sto, Z(floor), K, 1.2f, 1, 1),
-                A("arcade", 200, L, AppLook.Arcade, new Vector3(0.65f, 1.7f, 0.8f), blue, Shop | Hall, Z(floor), J, 1.2f, 1, 2),
-                A("jukebox", 300, L, AppLook.Arcade, new Vector3(0.8f, 1.5f, 0.6f), red, Din, Z(floor), U, 1.2f, 1, 1),
-                A("waterdispenser", 500, L, AppLook.Tower, new Vector3(0.32f, 1.2f, 0.35f), white, Off | Hall, Z(floor), K, 1.1f, 1, 1),
-                A("massagechair", 150, L, AppLook.Chair, new Vector3(0.8f, 1.15f, 1.3f), brown, Liv, Z(floor), K | J, 1f, 1, 1),
-                A("mahjongtable", 300, L, AppLook.Table, new Vector3(0.95f, 0.78f, 0.95f), green, Liv, Z(floor), C, 1.2f, 1, 1),
-                A("kotatsu", 600, L, AppLook.Table, new Vector3(0.8f, 0.4f, 0.8f), orange, Liv, Z(floor), J, 1.2f, 1, 1),
-                A("aircompressor", 1500, L, AppLook.Pod, new Vector3(0.7f, 0.6f, 0.35f), red, Uti | Wor, Z(floor), U, 1f, 1, 1),
+                // (the fridge: its doors are separate nodes, so it opens - OpenableRig)
+                A("fridge2door", 300, L, AppLook.Door, new Vector3(0.72f, 1.76f, 0.705f), white, Kit, Z(floor), All, 1f, 1, 1, AP("fridge2door")),
+                A("kimchifridge", 200, L, AppLook.Door, new Vector3(0.9f, 0.9f, 0.67f), beige, Kit | Uti, Z(floor), K, 1.2f, 1, 1, AP("kimchifridge")),
+                A("washer", 2000, L, AppLook.Drum, new Vector3(0.643f, 0.85f, 0.66f), white, Uti | Bath, Z(floor), All, 1f, 1, 2, PP("washer")),
+                A("dryer", 3000, L, AppLook.Drum, new Vector3(0.687f, 0.85f, 0.659f), white, Uti, Z(floor), U, 1f, 2, 1, PP("dryer")),
+                A("dishwasher", 1800, L, AppLook.Door, new Vector3(0.587f, 0.88f, 0.587f), steel, Kit, Z(floor), U, 1f, 1, 1, PG("dishwasher")),
+                A("ovenrange", 3000, L, AppLook.Screen, new Vector3(0.544f, 0.93f, 0.702f), white, Kit, Z(floor), U, 1f, 2, 1, PG("stove")),
+                A("deepfryer", 3000, L, AppLook.Plate, new Vector3(0.4f, 0.96f, 0.615f), steel, Din, Z(floor), U, 1f, 2, 1, AP("deepfryer")),
+                A("bigtv", 250, L, AppLook.Screen, new Vector3(0.9f, 0.69f, 0.715f), brown, Liv, Z(floor), U, 1f, 1, 1, PH("Television_01")),
+                A("standaircon", 2000, L, AppLook.Tower, new Vector3(0.4f, 1.74f, 0.341f), white, Liv | Off, Z(floor), K, 1f, 1, 1, AP("standaircon")),
+                A("windowaircon", 1200, L, AppLook.Slots, new Vector3(0.608f, 0.4f, 0.574f), beige, Bed | Off, Z(floor), U, 1f, 1, 1, AP("windowaircon")),
+                A("vendingmachine", 400, L, AppLook.Glass, new Vector3(1.052f, 1.8f, 0.757f), red, Hall | Shop, Z(floor), J, 1.3f, 1, 2, PG("vending")),
+                A("showcasefridge", 500, L, AppLook.Glass, new Vector3(0.754f, 1.8f, 0.735f), white, Shop, Z(floor), K | J, 1.2f, 1, 2, PG("drinks_fridge")),
+                A("icecreamfreezer", 300, L, AppLook.Chest, new Vector3(1.25f, 1.255f, 0.758f), white, Shop | Sto, Z(floor), K, 1.2f, 1, 1, PG("gelato")),
+                A("arcade", 200, L, AppLook.Arcade, new Vector3(0.667f, 1.7f, 0.837f), blue, Shop | Hall, Z(floor), J, 1.2f, 1, 2, PG("arcade")),
+                A("jukebox", 300, L, AppLook.Arcade, new Vector3(0.85f, 1.4f, 0.717f), red, Din, Z(floor), U, 1.2f, 1, 1, PG("jukebox")),
+                A("waterdispenser", 500, L, AppLook.Tower, new Vector3(0.421f, 1.45f, 0.371f), white, Off | Hall, Z(floor), K, 1.1f, 1, 1, PG("water_cooler")),
+                A("massagechair", 150, L, AppLook.Chair, new Vector3(0.8f, 1.163f, 1.136f), brown, Liv, Z(floor), K | J, 1f, 1, 1, AP("massagechair")),
+                A("mahjongtable", 300, L, AppLook.Table, new Vector3(0.95f, 0.786f, 0.95f), green, Liv, Z(floor), C, 1.2f, 1, 1, AP("mahjongtable")),
+                A("kotatsu", 600, L, AppLook.Table, new Vector3(0.9f, 0.518f, 0.9f), orange, Liv, Z(floor), J, 1.2f, 1, 1, PP("kotatsu")),
+                A("aircompressor", 1500, L, AppLook.Pod, new Vector3(1.1f, 0.777f, 0.389f), red, Uti | Wor, Z(floor), U, 1f, 1, 1, PG("compressor")),
             };
         }
 
         // ---------------- building one ----------------
+
+        // Poly Pizza (ThirdParty/PolyPizza, CC BY 3.0 and CC0) and our own (Art/Props/Appliances, make_appliances.py)
+        private static string PP(string name) => $"PolyPizza/pp_{name}/pp_{name}";
+        private static string AP(string name) => $"{ShipPropDir}/Appliances/ap_{name}/ap_{name}";
 
         private static Material AppTint(Color c) => Mat("AppTint_" + ColorUtility.ToHtmlStringRGB(c), c);
 
@@ -345,24 +350,10 @@ namespace CoOpHorror.Editor
                     break;
             }
 
-            var indicator = Shape(t, "Indicator", PrimitiveType.Cube, new Vector3(w * 0.3f, Mathf.Max(0.015f, h * 0.15f), fz + 0.006f), Vector3.zero,
-                new Vector3(0.018f, 0.013f, 0.006f), Mat("Indicator", Color.white, unlit: true));
-
             // a CC0 model over the box where there is one; the primitives stay as the fallback look
             if (!string.IsNullOrEmpty(d.Model))
             {
-                var model = Dress(t, d.Model, Vector3.zero, b, d.ModelYaw, true);
-                if (model != null)
-                {
-                    HideRenderers(t, parts.ToArray());
-                    var mb = Bounds(model.gameObject);
-                    var min = t.InverseTransformPoint(mb.min);
-                    var max = t.InverseTransformPoint(mb.max);
-                    var lo = Vector3.Min(min, max);
-                    var hi = Vector3.Max(min, max);
-                    indicator.transform.localPosition = SurfacePoint(t, model, new Vector2(Mathf.Lerp(lo.x, hi.x, 0.75f), Mathf.Lerp(lo.y, hi.y, 0.25f)), hi.z)
-                        ?? new Vector3((lo.x + hi.x) / 2f, (lo.y + hi.y) / 2f, hi.z);
-                }
+                if (Dress(t, d.Model, Vector3.zero, b, d.ModelYaw, true) != null) HideRenderers(t, parts.ToArray());
             }
             foreach (var rend in root.GetComponentsInChildren<Renderer>())
                 if (d.Size == AppSize.Small) rend.shadowCastingMode = ShadowCastingMode.Off;   // tiny shadows only flicker
@@ -371,7 +362,7 @@ namespace CoOpHorror.Editor
             collider.center = new Vector3(0f, h / 2f, 0f);
             collider.size = b;
             root.transform.localScale = Vector3.one * AppScale(d.Size);
-            var appliance = FinishAppliance(root, "appliance." + d.Id, d.Watts, indicator.GetComponent<Renderer>(), h);
+            var appliance = FinishAppliance(root, "appliance." + d.Id, d.Watts);
             if (d.Size == AppSize.Large && root.TryGetComponent<Rigidbody>(out var rb)) rb.mass = 60f;
             // a model (or primitive) with separate door / drawer nodes opens the R.E.P.O. way: the doors on a
             // "Doors" child (the root's Interactable is the Appliance), the root box cut back behind them

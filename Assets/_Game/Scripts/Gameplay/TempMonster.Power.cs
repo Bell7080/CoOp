@@ -55,7 +55,7 @@ namespace CoOpHorror.Gameplay
             switch (Mode.Value)
             {
                 case CreatureMode.Disguised: // exactly what a real fan shows
-                    return GameText.Get("appliance.fan") + "\n" + GameText.Format("hover.watts", DisguiseRemaining, DisguiseWatts);
+                    return GameText.Format("hover.applianceWatts", DisguiseRemaining);
                 case CreatureMode.Dead:
                     return string.Empty;
                 default:

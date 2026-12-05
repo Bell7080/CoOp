@@ -22,7 +22,8 @@ namespace CoOpHorror.Gameplay
         public static readonly System.Collections.Generic.List<SwingDoor> All = new();
 
         // Walk-in wardrobes (jangnong) are swing doors too, built as "Wardrobe_NN" (ElecMoleDoors).
-        public const float WardrobeWidth = 1.6f, WardrobeDepth = 1.4f;
+        // (the models are made to these sizes: tools/blender/make_wardrobes.py)
+        public const float WardrobeWidth = 1.4f, WardrobeDepth = 1.05f, WardrobeHeight = 2.1f;
         public bool IsWardrobe => name.Contains("Wardrobe_");
 
         protected override void Awake()
@@ -51,6 +52,28 @@ namespace CoOpHorror.Gameplay
             };
         }
 
+        // ---------- leaves that move as one ----------
+
+        // Wardrobes: pull either leaf and the other mirrors it, so one drag opens or shuts the whole front.
+        public bool LeavesTogether;
+        private int leader;
+
+        protected override bool ServerFollows(int part) => LeavesTogether && part != leader;
+
+        protected override void FixedUpdate()
+        {
+            if (!LeavesTogether || LeafB == null || !IsServer || !IsSpawned || Positions.Count != 2) { base.FixedUpdate(); return; }
+            if (Grabs.Count > 0) SetLeader(Grabs[0].Part);
+            else if (float.IsNaN(ServerShove(leader)) && !float.IsNaN(ServerShove(1 - leader))) SetLeader(1 - leader);
+            base.FixedUpdate();
+            ServerMirror(leader, 1 - leader);
+        }
+
+        private void SetLeader(int part)
+        {
+            if (part is 0 or 1) leader = part;
+        }
+
         public override void OnDestroy()
         {
             All.Remove(this);
@@ -70,10 +93,24 @@ namespace CoOpHorror.Gameplay
 
         private int appliedStyle = -1;
 
+        // Wardrobes carry a whole model per style instead (carcass and both leaves); one is shown.
+        [System.Serializable]
+        public struct Look { public GameObject[] Parts; }
+        public Look[] Looks = System.Array.Empty<Look>();
+
+        public void ShowLook(int style)
+        {
+            if (style < 0 || style >= Looks.Length || Looks[style].Parts == null || Looks[style].Parts.Length == 0) return;
+            for (var i = 0; i < Looks.Length; i++)
+                if (Looks[i].Parts != null)
+                    foreach (var part in Looks[i].Parts) if (part != null) part.SetActive(i == style);
+        }
+
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
             var style = CurrentStyle != null ? CurrentStyle() : -1;
+            ShowLook(style);
             if (style >= 0 && style < StyleModels.Length && StyleModels[style] != null && style != appliedStyle)
             {
                 var handle = style < StyleHandleX.Length ? StyleHandleX[style] : 0f;
@@ -133,7 +170,7 @@ namespace CoOpHorror.Gameplay
             {
                 if (door == null || !door.IsSpawned || !door.IsWardrobe || door.IsOpen) continue;
                 var local = door.transform.InverseTransformPoint(position);
-                if (Mathf.Abs(local.x) < WardrobeWidth / 2f && Mathf.Abs(local.z) < WardrobeDepth / 2f && local.y < 2.5f) return true;
+                if (Mathf.Abs(local.x) < WardrobeWidth / 2f && Mathf.Abs(local.z) < WardrobeDepth / 2f && local.y < WardrobeHeight + 0.2f) return true;
             }
             return false;
         }

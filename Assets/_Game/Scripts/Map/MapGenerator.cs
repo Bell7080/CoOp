@@ -322,7 +322,9 @@ namespace CoOpHorror.Map
                 foreach (var must in mustAreas)
                 {
                     if (counts.ContainsKey(must) || room.CellCount > 1) continue;
-                    foreach (var r in recipes) if (r.Area == must) { pick = r; break; }
+                    // (a country may have several kinds of living room: a house, a mansion)
+                    var kinds = recipes.FindAll(r => r.Area == must);
+                    if (kinds.Count > 0) pick = kinds[kinds.Count > 1 ? random.Next(kinds.Count) : 0];
                     if (pick != null) break;
                 }
                 if (pick == null && recipes.Count > 0)

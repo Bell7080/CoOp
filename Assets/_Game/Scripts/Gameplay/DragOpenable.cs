@@ -84,6 +84,7 @@ namespace CoOpHorror.Gameplay
                 var far = 0.3f;
                 foreach (var r in pivot.GetComponentsInChildren<Renderer>(true))
                 {
+                    if (!r.gameObject.activeInHierarchy) continue; // other countries' looks: no bounds yet
                     var b = r.bounds;
                     for (var k = 0; k < 8; k++)
                     {
@@ -228,6 +229,16 @@ namespace CoOpHorror.Gameplay
         // part is shoved towards (degrees or metres per second), or NaN for none.
         protected virtual float ServerShove(int part) => float.NaN;
 
+        // Host: a part that is not simulated because it copies another one (ServerMirror).
+        protected virtual bool ServerFollows(int part) => false;
+
+        protected void ServerMirror(int from, int to)
+        {
+            velocity[to] = -velocity[from];
+            var q = -Positions[from];
+            if (!Mathf.Approximately(q, Positions[to])) Positions[to] = q;
+        }
+
         protected virtual void FixedUpdate()
         {
             if (!IsServer || !IsSpawned || Positions.Count != Parts.Length) return;
@@ -235,7 +246,7 @@ namespace CoOpHorror.Gameplay
             for (var i = 0; i < Parts.Length; i++)
             {
                 var p = Parts[i];
-                if (p.Pivot == null) continue;
+                if (p.Pivot == null || ServerFollows(i)) continue;
                 var q = Positions[i];
                 var accel = 0f;
                 var pulled = false;
