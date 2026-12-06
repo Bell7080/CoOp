@@ -356,6 +356,7 @@ namespace CoOpHorror.Editor
             var model = SpawnCharacter(body, "MoleAlien", Color.white, root.transform, out var rig);
             if (model != null)
             {
+                WeldNose(model.transform); // one nose, joined to the face without a seam (ElecMoleNoseWeld)
                 // Body: the player's colour. Nose: the same colour, muted. Eyes: as painted.
                 var nose = new List<Renderer>();
                 foreach (var r in model.GetComponentsInChildren<Renderer>())

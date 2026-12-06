@@ -77,12 +77,16 @@ namespace CoOpHorror.Gameplay
             if (body != null) body.isKinematic = true;
         }
 
-        // "1500W" / "방전됨": only what it is worth, no name
+        // "헤어드라이어 / 1500W" / "헤어드라이어 / 방전됨": its name and what it is worth (2026-12-06 우성: name too)
         public override string HoverInfo(PlayerInteractor who)
         {
             if (!IsSpawned || IsGone) return string.Empty;
-            return IsEmpty ? GameText.Get("hover.drained") : GameText.Format("hover.applianceWatts", Remaining);
+            return HoverText(DisplayName, IsEmpty ? -1 : Remaining);
         }
+
+        // The hover text of an appliance (also worn by the fan creature's disguise, so it reads the same). watts < 0: drained.
+        public static string HoverText(string name, int watts) =>
+            watts < 0 ? GameText.Format("hover.applianceDrained", name) : GameText.Format("hover.applianceNameWatts", name, watts);
 
         public override InteractKind Describe(PlayerInteractor who, out string prompt)
         {
@@ -93,14 +97,19 @@ namespace CoOpHorror.Gameplay
                 prompt = GameText.Format("interact.drained", DisplayName);
                 return InteractKind.None;
             }
+            if (PlayerNose.TankFull(who))
+            {
+                prompt = PlayerNose.FullPrompt;
+                return InteractKind.None;
+            }
             prompt = GameText.Format("interact.suck", DisplayName, Remaining);
             return InteractKind.Hold;
         }
 
-        // The nose drinks: power moves from the appliance into the holder's tank.
+        // The nose drinks: power moves from the appliance into the holder's tank (until the tank is full).
         public override bool ServerHold(PlayerInteractor who, float dt)
         {
-            if (IsGone || IsEmpty) return false;
+            if (IsGone || IsEmpty || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
             var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRate * dt, Power.Value));

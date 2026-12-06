@@ -1,37 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &1278077921619587745
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8965873578842169905}
-  m_Layer: 0
-  m_Name: Model_pg_guardian_lion
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
---- !u!4 &8965873578842169905
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1278077921619587745}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.75, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 4246911731168821746}
-  m_Father: {fileID: 608846186654944195}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1661837840864012130
 GameObject:
   m_ObjectHideFlags: 0
@@ -96,7 +64,7 @@ Transform:
   - {fileID: 1225998964869202842}
   m_Father: {fileID: 2977935646839932940}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &3680095908944158146
+--- !u!1 &4876032277161325914
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -104,7 +72,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 4246911731168821746}
+  - component: {fileID: 4154723792207003012}
   m_Layer: 0
   m_Name: Fit
   m_TagString: Untagged
@@ -112,21 +80,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
   m_IsActive: 1
---- !u!4 &4246911731168821746
+--- !u!4 &4154723792207003012
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3680095908944158146}
+  m_GameObject: {fileID: 4876032277161325914}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0, y: 0.000000059604645, z: 0.00000007170043}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4745731326811906711}
-  m_Father: {fileID: 8965873578842169905}
+  - {fileID: 3832787532070468094}
+  m_Father: {fileID: 6917245950912297509}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6657547141209690699
 GameObject:
@@ -159,7 +127,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2977935646839932940}
-  - {fileID: 8965873578842169905}
+  - {fileID: 6917245950912297509}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8660257567786272219
@@ -181,6 +149,38 @@ MonoBehaviour:
   Areas: 1089
   FrontClearance: 0.9
   Openable: 0
+--- !u!1 &7721174873739486017
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6917245950912297509}
+  m_Layer: 0
+  m_Name: Model_pg_guardian_lion
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 2147483647
+  m_IsActive: 1
+--- !u!4 &6917245950912297509
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7721174873739486017}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.75, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4154723792207003012}
+  m_Father: {fileID: 608846186654944195}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1623871941649359985
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -281,13 +281,13 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 1841195551247810289, guid: 9cd6dd0b487f02045ac831e10fa1b12c, type: 3}
---- !u!1001 &5068379177010087292
+--- !u!1001 &3655359982081564181
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 4246911731168821746}
+    m_TransformParent: {fileID: 4154723792207003012}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 9cd6dd0b487f02045ac831e10fa1b12c, type: 3}
       propertyPath: m_LocalPosition.x
@@ -347,25 +347,25 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9cd6dd0b487f02045ac831e10fa1b12c, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 5327715317268532776}
+      addedObject: {fileID: 2648434096621089248}
   m_SourcePrefab: {fileID: 100100000, guid: 9cd6dd0b487f02045ac831e10fa1b12c, type: 3}
---- !u!4 &4745731326811906711 stripped
+--- !u!4 &3832787532070468094 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9cd6dd0b487f02045ac831e10fa1b12c, type: 3}
-  m_PrefabInstance: {fileID: 5068379177010087292}
+  m_PrefabInstance: {fileID: 3655359982081564181}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &5375021776841570349 stripped
+--- !u!1 &4502222319643222852 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 9cd6dd0b487f02045ac831e10fa1b12c, type: 3}
-  m_PrefabInstance: {fileID: 5068379177010087292}
+  m_PrefabInstance: {fileID: 3655359982081564181}
   m_PrefabAsset: {fileID: 0}
---- !u!64 &5327715317268532776
+--- !u!64 &2648434096621089248
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5375021776841570349}
+  m_GameObject: {fileID: 4502222319643222852}
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2

@@ -144,7 +144,7 @@ namespace CoOpHorror.UI
             var flow = tank != null && tank.IsSpawned ? tank.Flow.Value : PlayerNose.FlowNone;
             batteryImage.color = flow != PlayerNose.FlowNone ? Color.Lerp(TankColor, Color.white, Mathf.PingPong(Time.time * 4f, 0.5f))
                 : tank != null && tank.Fraction >= 1f ? new Color(0.45f, 1f, 0.6f) : TankColor;
-            batteryText.text = GameText.Get("hud.tankLabel");
+            batteryText.text = GameText.Get(tank != null && tank.IsFull ? "hud.tankLabelFull" : "hud.tankLabel");
             batteryNumber.text = (tank != null && tank.IsSpawned ? Mathf.FloorToInt(tank.Energy.Value) : 0).ToString("000"); // seven-segment digits only (the label says W)
             batteryNumber.color = batteryImage.color;
             var stage = StageDirector.Instance;

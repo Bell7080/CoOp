@@ -196,17 +196,17 @@ namespace CoOpHorror.Editor
                 // ---- large (20): stand on the floor like furniture ----
                 // (the fridge: its doors are separate nodes, so it opens - OpenableRig)
                 A("fridge2door", 300, L, AppLook.Door, new Vector3(0.72f, 1.76f, 0.705f), white, Kit, Z(floor), All, 1f, 1, 1, AP("fridge2door")),
-                A("kimchifridge", 200, L, AppLook.Door, new Vector3(0.9f, 0.9f, 0.67f), beige, Kit | Uti, Z(floor), K, 1.2f, 1, 1, AP("kimchifridge")),
+                A("kimchifridge", 200, L, AppLook.Door, new Vector3(0.9f, 0.9f, 0.67f), beige, Kit | Uti, Z(floor), K, 1.2f, 1, 1, AP("kimchifridge") + "_open"),
                 A("washer", 2000, L, AppLook.Drum, new Vector3(0.643f, 0.85f, 0.66f), white, Uti | Bath, Z(floor), All, 1f, 1, 2, PP("washer")),
                 A("dryer", 3000, L, AppLook.Drum, new Vector3(0.687f, 0.85f, 0.659f), white, Uti, Z(floor), U, 1f, 2, 1, PP("dryer")),
-                A("dishwasher", 1800, L, AppLook.Door, new Vector3(0.587f, 0.88f, 0.587f), steel, Kit, Z(floor), U, 1f, 1, 1, PG("dishwasher")),
-                A("ovenrange", 3000, L, AppLook.Screen, new Vector3(0.544f, 0.93f, 0.702f), white, Kit, Z(floor), U, 1f, 2, 1, PG("stove")),
+                A("dishwasher", 1800, L, AppLook.Door, new Vector3(0.587f, 0.88f, 0.587f), steel, Kit, Z(floor), U, 1f, 1, 1, PG("dishwasher") + "_open"),
+                A("ovenrange", 3000, L, AppLook.Screen, new Vector3(0.544f, 0.93f, 0.702f), white, Kit, Z(floor), U, 1f, 2, 1, PG("stove") + "_open"),
                 A("deepfryer", 3000, L, AppLook.Plate, new Vector3(0.4f, 0.96f, 0.615f), steel, Din, Z(floor), U, 1f, 2, 1, AP("deepfryer")),
                 A("bigtv", 250, L, AppLook.Screen, new Vector3(0.9f, 0.69f, 0.715f), brown, Liv, Z(floor), U, 1f, 1, 1, PH("Television_01")),
                 A("standaircon", 2000, L, AppLook.Tower, new Vector3(0.4f, 1.74f, 0.341f), white, Liv | Off, Z(floor), K, 1f, 1, 1, AP("standaircon")),
                 A("windowaircon", 1200, L, AppLook.Slots, new Vector3(0.608f, 0.4f, 0.574f), beige, Bed | Off, Z(floor), U, 1f, 1, 1, AP("windowaircon")),
                 A("vendingmachine", 400, L, AppLook.Glass, new Vector3(1.052f, 1.8f, 0.757f), red, Hall | Shop, Z(floor), J, 1.3f, 1, 2, PG("vending")),
-                A("showcasefridge", 500, L, AppLook.Glass, new Vector3(0.754f, 1.8f, 0.735f), white, Shop, Z(floor), K | J, 1.2f, 1, 2, PG("drinks_fridge")),
+                A("showcasefridge", 500, L, AppLook.Glass, new Vector3(0.754f, 1.8f, 0.735f), white, Shop, Z(floor), K | J, 1.2f, 1, 2, PG("drinks_fridge") + "_open"),
                 A("icecreamfreezer", 300, L, AppLook.Chest, new Vector3(1.25f, 1.255f, 0.758f), white, Shop | Sto, Z(floor), K, 1.2f, 1, 1, PG("gelato")),
                 A("arcade", 200, L, AppLook.Arcade, new Vector3(0.667f, 1.7f, 0.837f), blue, Shop | Hall, Z(floor), J, 1.2f, 1, 2, PG("arcade")),
                 A("jukebox", 300, L, AppLook.Arcade, new Vector3(0.85f, 1.4f, 0.717f), red, Din, Z(floor), U, 1.2f, 1, 1, PG("jukebox")),
@@ -370,7 +370,7 @@ namespace CoOpHorror.Editor
             {
                 var doors = new GameObject("Doors");
                 doors.transform.SetParent(root.transform, false);
-                OpenableRig.Rig(root, d.Id.Contains("fridge") ? "openable.fridge" : "openable.cupboard", null, doors);
+                OpenableRig.Rig(root, OpenableRig.LidsOnly(root) ? "openable.lid" : d.Id.Contains("fridge") ? "openable.fridge" : "openable.door", null, doors);
             }
             return appliance.gameObject;
         }

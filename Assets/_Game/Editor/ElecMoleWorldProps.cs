@@ -40,7 +40,8 @@ namespace CoOpHorror.Editor
             return new[]
             {
                 // ---- every country: the warehouse and the machine rooms ----
-                Solid(P("lockers", Sto | Wor | Off | Hall | Uti, All, W, new Part(IT("cc_locker"), At(-0.4f, 0f, 0f)), new Part(IT("cc_locker")), new Part(IT("cc_locker"), At(0.4f, 0f, 0f)))),
+                // (2026-12-06: they open and a player hides inside, so each is a bit wider and deeper than the model: 0.62 x 0.86 m (the door sits deep in its frame))
+                Solid(P("lockers", Sto | Wor | Off | Hall | Uti, All, W, new Part(IT("cc_locker") + Open, At(-0.63f, 0f, 0f), box: LockerBox), new Part(IT("cc_locker") + Open, box: LockerBox), new Part(IT("cc_locker") + Open, At(0.63f, 0f, 0f), box: LockerBox))),
                 Solid(P("drum_blue", Sto | Uti | Wor, All, Co, new Part(PH("barrel_03")))),
                 Solid(P("drum_red", Sto | Uti | Wor, All, Co, new Part(IT("cc_barrel_red")))),
                 Solid(P("drum_water", Sto | Uti | Wor | Kit, K | C | U, Co, new Part(IT("cc_waterbarrel")))),
@@ -64,15 +65,15 @@ namespace CoOpHorror.Editor
                 Solid(P("road_barrier", Uti | Hall | Sto, K | U | C, W, new Part(PH("concrete_road_barrier")))),
                 Solid(P("cones", Uti | Hall | Sto | Wor, All, Co, new Part(IT("cc_cone")), new Part(IT("cc_cone"), At(0.5f, 0f, 0.12f), 40f))),
                 Solid(P("work_light", Sto | Uti | Wor, All, Co, new Part(IT("cc_worklight_tall")))),
-                Solid(P("switch_cabinet", Uti | Hall | Sto | Wor, All, W, new Part(IT("cc_elecbox2")))),
-                Solid(P("enclosure", Uti | Wor | Hall | Off, All, W, new Part(IT("cc_enclosure")))),
+                Solid(P("switch_cabinet", Uti | Hall | Sto | Wor, All, W, new Part(IT("cc_elecbox2") + Open))),
+                Solid(P("enclosure", Uti | Wor | Hall | Off, All, W, new Part(IT("cc_enclosure") + Open))),
                 Solid(P("ladder_alu", Sto | Uti | Wor, All, W, new Part(PH("ladder_sectioned_01")))),
                 Max(P("drill_bench", Wor | Uti, K | J | C, W, new Part(PH("WoodenTable_03")), new Part(PH("drill_press_01"), At(0.35f, OnTop, -0.02f), zones: false)), 1),
                 Solid(P("jerrycans", Uti | Wor | Sto, All, Co, new Part(PH("metal_jerrycan_green")), new Part(PH("metal_jerrycan_green"), At(0.05f, 0f, 0.24f), 12f))),
                 Solid(P("outdoor_unit", Uti | Wor | Sto | Hall, K | J | C, W, new Part(PH("exterior_aircon_unit")))),
                 Solid(P("ash_can", Kit | Uti | Hall | Sto, U | C | K, Co, new Part(PH("metal_trash_can"), height: 0.9f))),
-                Solid(P("bin_green", Uti | Hall | Shop | Sto, All, Co, new Part(IT("cc_wheeliebin")))),
-                Solid(P("safe", Off | Shop | Bed, All, Co, new Part(IT("psx_safe")))),
+                Solid(P("bin_green", Uti | Hall | Shop | Sto, All, Co, new Part(IT("cc_wheeliebin") + Open))),
+                Solid(P("safe", Off | Shop | Bed, All, Co, new Part(IT("psx_safe") + Open))),
                 Solid(P("wheelchair", Hall | Bed | Sto | Off, All, Co, new Part(PH("wheelchair_01")))),
                 Solid(P("suitcase", Bed | Hall | Sto | Liv, All, W, new Part(PH("vintage_suitcase")))),
                 Solid(P("bed_iron", Bed, All, W, new Part(PH("old_bed_frame")))),
@@ -88,7 +89,7 @@ namespace CoOpHorror.Editor
 
                 // ---- Japan ----
                 Solid(P("vending", Hall | Shop | Din, J | K, W, new Part(IT("vend_jp")))),
-                Max(P("katana_chest", Liv | Bed, J, W, new Part(PH("vintage_wooden_drawer_01")), new Part(PH("katana_display"), At(0f, OnTop, 0f), zones: false)), 1),
+                Max(P("katana_chest", Liv | Bed, J, W, new Part(PH("vintage_wooden_drawer_01") + Open), new Part(PH("katana_display"), At(0f, OnTop, 0f), zones: false)), 1),
                 Solid(P("settle", Hall | Liv | Din, J | K | U, W, new Part(PH("painted_wooden_bench")))),
                 Solid(P("leather_chair", Liv | Off, J | K | U, W, new Part(PH("modern_arm_chair_01")))),
                 Solid(P("bath_tubs", Bath, J, Co, new Part(PH("wooden_bucket_02")), new Part(PH("wooden_bucket_01"), At(0.5f, 0f, 0.1f), 20f, scale: 0.7f))),
@@ -98,7 +99,7 @@ namespace CoOpHorror.Editor
 
                 // ---- China ----
                 Solid(P("floor_vase", Liv | Din | Hall | Shop, C, Co, new Part(PH("antique_ceramic_vase_01"), scale: 2.3f))),
-                Max(P("cn_horse", Liv | Din | Off, C, W, new Part(PH("chinese_commode")), new Part(PH("horse_statue_01"), At(-0.3f, OnTop, 0f), 20f, zones: false, scale: 2f), new Part(PH("antique_ceramic_vase_01"), At(0.35f, OnTop, 0f), zones: false)), 1),
+                Max(P("cn_horse", Liv | Din | Off, C, W, new Part(PH("chinese_commode") + Open), new Part(PH("horse_statue_01"), At(-0.3f, OnTop, 0f), 20f, zones: false, scale: 2f), new Part(PH("antique_ceramic_vase_01"), At(0.35f, OnTop, 0f), zones: false)), 1),
                 Max(P("cn_lion", Liv | Hall | Shop | Din, C, W, new Part(PH("chinese_console_table")), new Part(PH("lion_head"), At(0f, OnTop, 0f), zones: false, scale: 1.25f)), 1),
                 Solid(P("carved_chair", Liv | Hall | Bed, C | U, W, new Part(PH("gallinera_chair")))),
                 Max(P("carved_chest", Liv | Bed | Hall, C | U, W, new Part(PH("gallinera_table"))), 1),
@@ -106,12 +107,12 @@ namespace CoOpHorror.Editor
 
                 // ---- USA: the old mansion ----
                 Solid(P("bed_gothic", Bed, U, W, new Part(PH("GothicBed_01")))),
-                Max(P("gothic_cabinet", Bed | Liv | Hall, U, W, new Part(PH("GothicCabinet_01"))), 1),
-                Max(P("gothic_commode", Bed | Liv, U, W, new Part(PH("GothicCommode_01"))), 1),
+                Max(P("gothic_cabinet", Bed | Liv | Hall, U, W, new Part(PH("GothicCabinet_01") + Open)), 1),
+                Max(P("gothic_commode", Bed | Liv, U, W, new Part(PH("GothicCommode_01") + Open)), 1),
                 Clear(Max(P("gothic_table", Liv, U, Ce, new Part(PH("gothic_coffee_table"), scale: 0.85f)), 1), 0.4f),
                 Solid(P("antique_sofa", Liv, U, W, new Part(PH("Sofa_01"), scale: 1.15f))),
                 Solid(P("painted_sofa", Liv | Hall, U, W, new Part(PH("painted_wooden_sofa"), scale: 0.8f))),
-                Max(P("china_hutch", Liv | Din | Kit, U, W, new Part(PH("vintage_cabinet_01"), height: 2.2f)), 1),
+                Max(P("china_hutch", Liv | Din | Kit, U, W, new Part(PH("vintage_cabinet_01") + Open, height: 2.2f)), 1),
                 Solid(P("grandfather_clock", Liv | Hall | Bed | Din, U, W, new Part(PH("vintage_grandfather_clock_01")))),
                 Max(P("bust_console", Liv | Hall | Off, U, W, new Part(PH("ClassicConsole_01")), new Part(PH("marble_bust_01"), At(0f, OnTop, 0f), zones: false, scale: 1.2f)), 1),
                 Max(P("bull_console", Liv | Off | Hall, U, W, new Part(PH("ClassicConsole_01")), new Part(PH("bull_head"), At(0.35f, OnTop, 0f), -15f, zones: false, scale: 1.3f)), 1),

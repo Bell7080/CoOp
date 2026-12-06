@@ -394,7 +394,7 @@ namespace CoOpHorror.Editor
 
                 // ---- Korea: a 90s apartment block and the office upstairs ----
                 Max(P("jangnong", Bed | Liv, K, W, new Part(PH("painted_wooden_cabinet_02"))), 1),
-                Max(P("vintage_drawer", Bed | Liv, K | J, W, new Part(PH("vintage_wooden_drawer_01"))), 1),
+                Max(P("vintage_drawer", Bed | Liv, K | J, W, new Part(PH("vintage_wooden_drawer_01") + Open)), 1),
                 ZoneAreas(Max(P("tv_sideboard", Liv, K | U, W, new Part(PH("modern_wooden_cabinet"))), 1), Liv),
                 // a low table (0.35 m, 1.2 m long) with flat zabuton cushions round it - no pillows on the floor
                 Clear(Max(P("low_table_set", Liv | Din, K | J, Ce,
@@ -426,7 +426,7 @@ namespace CoOpHorror.Editor
 
                 // ---- China: a street restaurant and an electronics workshop ----
                 Max(P("cn_cabinet", Liv | Din | Bed, C, W, new Part(PH("chinese_cabinet"))), 1),
-                Max(P("cn_commode", Din | Liv, C, W, new Part(PH("chinese_commode"))), 1),
+                Max(P("cn_commode", Din | Liv, C, W, new Part(PH("chinese_commode") + Open)), 1),
                 ZoneAreas(Max(P("cn_altar", Liv, C, W, new Part(PH("chinese_console_table"))), 1), Liv),
                 Clear(Max(P("cn_tea_set", Liv | Din, C, Ce,
                     new Part(PH("chinese_tea_table")),
@@ -561,7 +561,7 @@ namespace CoOpHorror.Editor
             [PH("tool_cart")] = 0.95f, [PH("metal_tool_chest")] = 1.1f, [PH("industrial_storage_cart")] = 1f,
             [PH("drawer_cabinet")] = 1.3f, [PH("painted_wooden_cabinet")] = 1.8f, [PH("wooden_bookshelf_worn")] = 1.9f,
             [PH("worn_metal_rack")] = 1.9f, [PH("painted_wooden_cabinet_02")] = 2.1f, [PH("chinese_cabinet")] = 2.2f,
-            [PH("chinese_commode")] = 1.1f, [PH("CashRegister_01")] = 0.35f, [PH("throw_pillows_01")] = 0.2f,
+            [PH("chinese_commode")] = 1.1f, [PH("chinese_commode") + Open] = 1.1f, [PH("CashRegister_01")] = 0.35f, [PH("throw_pillows_01")] = 0.2f,
             [PH("SchoolDesk_01")] = 0.72f, [PH("SchoolChair_01")] = 0.82f,
             // scale pass 2026-11-29 (real sizes next to a 1.25 m-eye player): tables 0.76 m, a sofa 0.9 m,
             // armchairs about 1 m, a tall floor plant 1.4 m, a paper floor lantern 0.8 m
@@ -583,7 +583,51 @@ namespace CoOpHorror.Editor
         {
             "fridge", "fridge_small", "counter", "counter_upper", "counter_sink", "stove", "tv_cabinet_doors", "bath_cabinet",
             "side_table", "bookcase_doors", "washer", "washer_stack", "dryer", "shower",
+            // 2026-12-06 (우성: everything that looks like it opens, opens): single-mesh models cut up by
+            // tools/blender/split_openables.py ("<model>_open"). Big ones hide a crouching player.
+            "lockers", "switch_cabinet", "enclosure", "bin_green", "safe", "katana_chest", "cn_horse", "cn_commode",
+            "vintage_drawer", "gothic_cabinet", "gothic_commode", "china_hutch", "pg_flammable", "pg_sideboard",
+            "pg_storage_bench", "pg_coffin", "pg_trunk", "pg_treasure", "pg_grey_chest", "pg_phone_booth",
         };
+
+        // What the nose prompt calls the panels (default: drawers / cupboard doors / lids, by what the model has).
+        private static readonly Dictionary<string, string> OpenableKeys = new()
+        {
+            ["lockers"] = "openable.locker", ["switch_cabinet"] = "openable.cabinet", ["enclosure"] = "openable.cabinet",
+            ["pg_flammable"] = "openable.cabinet", ["safe"] = "openable.safe", ["pg_phone_booth"] = "openable.door",
+        };
+
+        // Beds whose models sit (almost) on the floor stand on legs this tall instead, so a player can squash flat
+        // and crawl under them to hide (FirstPersonController.Flat; 2026-12-06 우성).
+        private static readonly Dictionary<string, float> BedLegs = new()
+        {
+            ["bed_single"] = 0.24f, ["bed_double"] = 0.24f, ["bed_king"] = 0.2f, ["bed_gothic"] = 0.25f,
+        };
+
+        private static void LiftOnLegs(Transform root, float lift)
+        {
+            var models = new List<Transform>();
+            for (var i = 0; i < root.childCount; i++) models.Add(root.GetChild(i));
+            foreach (var m in models) m.localPosition += Vector3.up * lift;
+            var b = Bounds(root.gameObject);
+            var leg = Mat("BedLeg", new Color(0.22f, 0.16f, 0.11f));
+            const float t = 0.07f, inset = 0.05f;
+            for (var k = 0; k < 4; k++)
+            {
+                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cube.name = "Leg";
+                Object.DestroyImmediate(cube.GetComponent<Collider>());
+                cube.transform.SetParent(root, false);
+                var x = (k & 1) == 0 ? b.min.x + inset + t / 2f : b.max.x - inset - t / 2f;
+                var z = (k & 2) == 0 ? b.min.z + inset + t / 2f : b.max.z - inset - t / 2f;
+                cube.transform.localPosition = new Vector3(x, (lift + 0.04f) / 2f, z);
+                cube.transform.localScale = new Vector3(t, lift + 0.04f, t);
+                cube.GetComponent<MeshRenderer>().sharedMaterial = leg;
+            }
+        }
+
+        private const string Open = "_open";   // the split model next to the original (split_openables.py)
+        private static readonly Vector3 LockerBox = new(0.62f, 1.9f, 0.86f);
 
         private static FurnitureEntry[] BuildFurnitureKit()
         {
@@ -689,6 +733,7 @@ namespace CoOpHorror.Editor
                 var whole = Bounds(root);
                 var shift = new Vector3(-whole.center.x, -whole.min.y, -whole.center.z);
                 for (var i = 0; i < root.transform.childCount; i++) root.transform.GetChild(i).localPosition += shift;
+                if (BedLegs.TryGetValue(def.Id, out var lift)) LiftOnLegs(root.transform, lift);
                 // collision: the real shape (legs and the space under tables stay open)
                 foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
                 {
@@ -728,7 +773,8 @@ namespace CoOpHorror.Editor
                     var drawersOnly = true;
                     foreach (var t in root.GetComponentsInChildren<Transform>(true))
                         if (t != root.transform && OpenableRig.IsDoorNode(t)) drawersOnly = false;
-                    var key = def.Id.Contains("fridge") ? "openable.fridge" : drawersOnly ? "openable.drawer" : "openable.cupboard";
+                    var key = OpenableKeys.TryGetValue(def.Id, out var named) ? named : def.Id.Contains("fridge") ? "openable.fridge"
+                        : OpenableRig.LidsOnly(root) ? "openable.lid" : drawersOnly ? "openable.drawer" : "openable.cupboard";
                     if (OpenableRig.Rig(root, key, Vector3.forward) != null) // (the kit turned the Kenney models: fronts face +Z)
                     {
                         piece.Openable = true;

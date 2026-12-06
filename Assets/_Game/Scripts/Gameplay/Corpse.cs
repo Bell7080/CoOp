@@ -22,7 +22,7 @@ namespace CoOpHorror.Gameplay
         public Renderer BodyRenderer;
         public Renderer HeadRenderer;
         public Transform Model;          // the slumped mole (presentation; flops around)
-        public Transform Blood;          // the pool it left: stays on the floor where it died
+        public Transform Blood;          // legacy flat pool decal (pre-v0.18 prefabs): hidden; CorpseBleed spills real blood
 
         // Floppy corpse (presentation only): lying, the lump sags flat and its limbs splay; lifted, it hangs
         // and stretches under its own weight, drags behind its motion, and its head, arms, legs and nose droop
@@ -34,8 +34,7 @@ namespace CoOpHorror.Gameplay
         private Quaternion[] droopBind;
         private Vector3 scale, scaleVelocity, lastPosition, lastVelocity, lean, leanVelocity;
         private float hang, droopAmount;
-        private Vector3 bloodHome;
-        private Quaternion bloodRotation;
+        private CorpseBleed bleed;
         private Quaternion modelBaseRotation;
         private Vector3 modelBasePosition;
 
@@ -55,6 +54,11 @@ namespace CoOpHorror.Gameplay
             Bodies.Add(this);
             block = new MaterialPropertyBlock();
             scale = LyingScale;
+            // The blood is its own object now (BloodPool, spilled by CorpseBleed), not a sheet stuck to the body.
+            if (Blood != null) Blood.gameObject.SetActive(false);
+            bleed = GetComponent<CorpseBleed>();
+            if (bleed == null) bleed = gameObject.AddComponent<CorpseBleed>();
+            bleed.Body = BodyRenderer;
             if (Model != null)
             {
                 modelBaseRotation = Model.localRotation;
@@ -72,9 +76,8 @@ namespace CoOpHorror.Gameplay
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-            // the pool stays where the player fell
-            if (Blood != null) { bloodHome = Blood.position; bloodRotation = Blood.rotation; }
             lastPosition = transform.position;
+            bleed.Begin();
         }
 
         public override void OnDestroy()
@@ -131,7 +134,7 @@ namespace CoOpHorror.Gameplay
         {
             base.LateUpdate();
             if (!IsSpawned) return;
-            if (Blood != null) Blood.SetPositionAndRotation(bloodHome, bloodRotation);
+            bleed.Held = IsHeld;
             if (Model == null) return;
             var dt = Mathf.Max(Time.deltaTime, 0.0001f);
             var velocity = (transform.position - lastPosition) / dt;

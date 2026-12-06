@@ -10,7 +10,10 @@ namespace CoOpHorror.Gameplay
     // whole model is cut back to the body behind the doors, so the look ray reaches the doors.
     // Call it at edit time on the prefab root (or on a child "Doors" host when the root already carries
     // another Interactable, e.g. an Appliance); the object still needs a NetworkObject and a network spawn.
-    // Single-mesh models (most Quaternius / Poly Haven cabinets) have no door nodes: Rig returns null.
+    // Single-mesh models (most Quaternius / Poly Haven cabinets) have no door nodes: Rig returns null, unless
+    // tools/blender/split_openables.py cut them up first ("<model>_open.fbx"). That tool also names two more
+    // kinds: "lid..." (hinged along its back edge, lifts up and falls shut: chests, bins, chest freezers) and
+    // "flap..." (hinged along its bottom edge, drops forward: oven and dishwasher doors).
     public static class OpenableRig
     {
         public const float DoorMax = 110f;
@@ -21,6 +24,14 @@ namespace CoOpHorror.Gameplay
         // "bookcaseClosedDoors" and "cabinetTelevisionDoors" carcasses carry doorLeft / doorRight)
         public static bool IsDoorNode(Transform t) => t.name.ToLowerInvariant().Contains("door") && t.GetComponent<MeshFilter>() != null && !HoldsPanels(t);
         public static bool IsDrawerNode(Transform t) => t.name.ToLowerInvariant().Contains("drawer") && t.GetComponent<MeshFilter>() != null && !HoldsPanels(t);
+        // (lower case, as split_openables.py writes them: the appliance builder's hidden "Lid" stand-in primitives are not panels)
+        public static bool IsLidNode(Transform t) => t.name.StartsWith("lid", System.StringComparison.Ordinal) && t.GetComponent<MeshFilter>() != null;
+        public static bool IsFlapNode(Transform t) => t.name.StartsWith("flap", System.StringComparison.Ordinal) && t.GetComponent<MeshFilter>() != null;
+        private static bool IsPanel(Transform t) => IsDoorNode(t) || IsDrawerNode(t) || IsLidNode(t) || IsFlapNode(t);
+
+        public const float LidMax = 105f;
+        public const float LidFall = -260f;   // degrees/s² pulling a let-go lid shut (it clacks down on whoever hides)
+        public const float FlapMax = 88f;
 
         private static bool HoldsPanels(Transform t)
         {
@@ -33,10 +44,23 @@ namespace CoOpHorror.Gameplay
             return false;
         }
 
+        // Only lids (a chest, a bin): the prompt says "lid".
+        public static bool LidsOnly(GameObject root)
+        {
+            var any = false;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == root.transform || !IsPanel(t)) continue;
+                if (!IsLidNode(t)) return false;
+                any = true;
+            }
+            return any;
+        }
+
         public static bool CanRig(GameObject root)
         {
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t != root.transform && (IsDoorNode(t) || IsDrawerNode(t))) return true;
+                if (t != root.transform && IsPanel(t)) return true;
             return false;
         }
 
@@ -47,7 +71,7 @@ namespace CoOpHorror.Gameplay
             var space = root.transform;
             var panels = new List<Transform>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t != space && (IsDoorNode(t) || IsDrawerNode(t))) panels.Add(t);
+                if (t != space && IsPanel(t)) panels.Add(t);
             if (panels.Count == 0) return null;
 #if UNITY_EDITOR
             // panels inside a nested model prefab cannot be re-parented: unpack those model instances first
@@ -78,7 +102,7 @@ namespace CoOpHorror.Gameplay
             if (f == 0f)
             {
                 var z = 0f;
-                foreach (var b in panelBounds) z += b.center.z - body.center.z;
+                for (var i = 0; i < panels.Count; i++) if (!IsLidNode(panels[i])) z += panelBounds[i].center.z - body.center.z;
                 f = z >= 0f ? 1f : -1f;
             }
 
@@ -89,7 +113,30 @@ namespace CoOpHorror.Gameplay
                 var b = panelBounds[i];
                 var pivot = new GameObject((IsDrawerNode(panel) ? "DrawerPivot_" : "HingePivot_") + panel.name).transform;
                 pivot.SetParent(pivotParent, false);
-                if (IsDrawerNode(panel))
+                if (IsLidNode(panel) || IsFlapNode(panel))
+                {
+                    // a hinge whose axis (the pivot's up) runs along X: the back top edge of a lid, the front
+                    // bottom edge of a flap
+                    var lid = IsLidNode(panel);
+                    var backZ = f > 0f ? b.min.z : b.max.z;
+                    var frontZ = f > 0f ? b.max.z : b.min.z;
+                    pivot.localPosition = lid ? new Vector3(b.center.x, b.min.y, backZ) : new Vector3(b.center.x, b.min.y, frontZ);
+                    pivot.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    // which way round opens it: a lid's middle goes up, a flap's middle goes out to the front
+                    var axis = pivot.localRotation * Vector3.up;
+                    var offset = b.center - pivot.localPosition;
+                    var moved = Quaternion.AngleAxis(30f, axis) * offset - offset;
+                    var open = (lid ? moved.y : moved.z * f) > 0f ? 1f : -1f;
+                    var max = lid ? LidMax : FlapMax;
+                    parts.Add(new DragPart
+                    {
+                        Pivot = pivot, Kind = DragPartKind.Hinge,
+                        Min = open > 0f ? 0f : -max, Max = open > 0f ? max : 0f,
+                        Mass = lid ? 0.7f : 0.5f, Friction = lid ? 2.5f : 6f, Gravity = lid ? LidFall : 0f,
+                        LatchBelow = lid ? 6f : CabinetLatch,
+                    });
+                }
+                else if (IsDrawerNode(panel))
                 {
                     pivot.localPosition = new Vector3(b.center.x, b.min.y, b.center.z);
                     pivot.localRotation = f > 0f ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f); // forward = out
@@ -97,8 +144,13 @@ namespace CoOpHorror.Gameplay
                 }
                 else
                 {
-                    // hinge on the edge farther from the body's centre line (a lone centred door: the right edge)
-                    var outerRight = b.center.x - body.center.x >= -0.01f;
+                    // hinge where split_openables.py says ("..._hingeL" / "..._hingeR": the side seen from the
+                    // front, opposite the handle; facing a +Z front the viewer's right is -X), else on the edge
+                    // farther from the body's centre line (a pair of doors; a lone centred door: +X)
+                    var lower = panel.name.ToLowerInvariant();
+                    var hintRight = lower.EndsWith("_hinger");
+                    var hintLeft = lower.EndsWith("_hingel");
+                    var outerRight = hintRight || hintLeft ? hintRight == f < 0f : b.center.x - body.center.x >= -0.01f;
                     var hingeX = outerRight ? b.max.x : b.min.x;
                     var frontZ = f > 0f ? b.max.z : b.min.z;
                     pivot.localPosition = new Vector3(hingeX, b.min.y, frontZ);
@@ -126,10 +178,18 @@ namespace CoOpHorror.Gameplay
             // a whole-model root box would swallow the look ray: cut it back to the body behind the doors
             if (root.TryGetComponent<BoxCollider>(out var rootBox) && rootBox.transform == space)
             {
-                var back = f > 0f ? Mathf.Min(body.max.z, MinFront(panelBounds, true)) : Mathf.Max(body.min.z, MinFront(panelBounds, false));
+                var fronts = new List<Bounds>();
+                var lidBottom = float.MaxValue;
+                for (var i = 0; i < panels.Count; i++)
+                    if (IsLidNode(panels[i])) lidBottom = Mathf.Min(lidBottom, panelBounds[i].min.y); else fronts.Add(panelBounds[i]);
                 var min = rootBox.center - rootBox.size / 2f;
                 var max = rootBox.center + rootBox.size / 2f;
-                if (f > 0f) max.z = Mathf.Min(max.z, back - 0.01f); else min.z = Mathf.Max(min.z, back + 0.01f);
+                if (fronts.Count > 0)
+                {
+                    var back = f > 0f ? Mathf.Min(body.max.z, MinFront(fronts, true)) : Mathf.Max(body.min.z, MinFront(fronts, false));
+                    if (f > 0f) max.z = Mathf.Min(max.z, back - 0.01f); else min.z = Mathf.Max(min.z, back + 0.01f);
+                }
+                if (lidBottom < float.MaxValue) max.y = Mathf.Min(max.y, lidBottom - 0.01f);
                 rootBox.center = (min + max) / 2f;
                 rootBox.size = max - min;
             }
