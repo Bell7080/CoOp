@@ -28,7 +28,8 @@ namespace CoOpHorror.UI
         private sealed class Halo
         {
             public Interactable Target;
-            public readonly List<(Renderer source, Renderer glow)> Parts = new();
+            public float Alpha;
+            public readonly List<(Renderer source, Renderer glow, bool line)> Parts = new();
         }
         private readonly List<Item> items = new();
         private readonly List<Halo> halos = new();
@@ -201,41 +202,76 @@ namespace CoOpHorror.UI
             ProtoAudio.Play(ProtoSound.Shatter, item.Bounds.center, 0.8f);
             ProtoAudio.Play(ProtoSound.Pop, item.Bounds.center, 0.5f);
         }
+        // White outer outline (2026-12-06 우성): every appliance that still holds power shows a faint one all the
+        // time, and the one you aim at (anything the nose can drink from) a strong one. The fan creature wears the
+        // same faint line while it is disguised, so it never stands out from a real fan.
+        public const float FaintOutline = 0.22f, AimedOutline = 0.9f;
+        private static readonly int OutlineColor = Shader.PropertyToID("_Color");
+        private static readonly Color OutlineRgb = new(1f, 0.96f, 0.86f);
         private void UpdateHalo()
         {
             var me = PlayerInteractor.Local;
-            var target = me != null && !CctvView.Viewing && me.Target is IChargeGauge ? me.Target : null;
+            var viewing = CctvView.Viewing;
+            var target = me != null && !viewing && me.Target is IChargeGauge ? me.Target : null;
             if (target is Appliance app && (app.IsGone || app.IsEmpty)) target = null;
-            if (target != null && outline != null && outlineMask != null)
+            if (outline == null || outlineMask == null) return;
+            if (target != null) EnsureHalo(target);
+            if (!viewing)
             {
-                var exists = false; foreach (var halo in halos) if (halo.Target == target) { exists = true; break; }
-                if (!exists)
+                foreach (var a in Appliance.All)
+                    if (a != null && a.IsSpawned && !a.IsGone && !a.IsEmpty) EnsureHalo(a);
+                foreach (var m in TempMonster.All)
+                    if (m != null && m.IsSpawned && m.Mode.Value == CreatureMode.Disguised) EnsureHalo(m);
+            }
+            for (var h = halos.Count - 1; h >= 0; h--)
+            {
+                var halo = halos[h];
+                if (halo.Target == null) { halos.RemoveAt(h); continue; }
+                var alpha = halo.Target == target ? AimedOutline : !viewing && Faint(halo.Target) ? FaintOutline : 0f;
+                if (!Mathf.Approximately(alpha, halo.Alpha))
                 {
-                    var halo = new Halo { Target = target };
-                    foreach (var renderer in target.GetComponentsInChildren<MeshRenderer>())
-                    {
-                        var filter = renderer.GetComponent<MeshFilter>();
-                        if (!renderer.enabled || filter == null || filter.sharedMesh == null || renderer.name.StartsWith("Cell") || renderer.name == "ChargeHalo") continue;
-                        // first the object's own pixels (mask), then the line around them
-                        foreach (var material in new[] { outlineMask, outline })
-                        {
-                            var go = new GameObject("ChargeHalo"); go.transform.SetParent(renderer.transform, false);
-                            go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
-                            var glow = go.AddComponent<MeshRenderer>();
-                            var materials = new Material[filter.sharedMesh.subMeshCount]; for (var i = 0; i < materials.Length; i++) materials[i] = material;
-                            glow.sharedMaterials = materials; glow.shadowCastingMode = ShadowCastingMode.Off;
-                            glow.receiveShadows = false; halo.Parts.Add((renderer, glow));
-                        }
-                    }
-                    halos.Add(halo);
+                    halo.Alpha = alpha;
+                    block.Clear();
+                    block.SetColor(OutlineColor, new Color(OutlineRgb.r, OutlineRgb.g, OutlineRgb.b, alpha));
+                    foreach (var pair in halo.Parts) if (pair.glow != null && pair.line) pair.glow.SetPropertyBlock(block);
+                }
+                foreach (var pair in halo.Parts)
+                {
+                    if (pair.glow == null) continue;
+                    pair.glow.enabled = alpha > 0f && pair.source != null && pair.source.enabled;
                 }
             }
-            foreach (var halo in halos)
-            foreach (var pair in halo.Parts)
+        }
+
+        // Shown faintly while nobody aims at it: an appliance with power left, or the disguised fan creature.
+        private static bool Faint(Interactable target) => target switch
+        {
+            Appliance a => a.IsSpawned && !a.IsGone && !a.IsEmpty,
+            TempMonster m => m.IsSpawned && m.Mode.Value == CreatureMode.Disguised,
+            _ => false,
+        };
+
+        private void EnsureHalo(Interactable target)
+        {
+            foreach (var halo in halos) if (halo.Target == target) return;
+            var made = new Halo { Target = target, Alpha = -1f };
+            foreach (var renderer in target.GetComponentsInChildren<MeshRenderer>())
             {
-                if (pair.glow == null) continue;
-                pair.glow.enabled = halo.Target != null && halo.Target == target && pair.source != null && pair.source.enabled;
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (!renderer.enabled || filter == null || filter.sharedMesh == null || renderer.name.StartsWith("Cell") || renderer.name == "ChargeHalo") continue;
+                // first the object's own pixels (mask), then the line around them
+                foreach (var material in new[] { outlineMask, outline })
+                {
+                    var go = new GameObject("ChargeHalo"); go.transform.SetParent(renderer.transform, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                    var glow = go.AddComponent<MeshRenderer>();
+                    var materials = new Material[filter.sharedMesh.subMeshCount]; for (var i = 0; i < materials.Length; i++) materials[i] = material;
+                    glow.sharedMaterials = materials; glow.shadowCastingMode = ShadowCastingMode.Off;
+                    glow.receiveShadows = false; glow.enabled = false;
+                    made.Parts.Add((renderer, glow, material == outline));
+                }
             }
+            halos.Add(made);
         }
         private void OnDestroy() { if (instance == this) instance = null; if (outline != null) Destroy(outline); if (outlineMask != null) Destroy(outlineMask); if (shardMaterial != null) Destroy(shardMaterial); }
     }

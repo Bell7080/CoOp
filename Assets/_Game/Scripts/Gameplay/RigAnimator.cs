@@ -55,8 +55,30 @@ namespace CoOpHorror.Gameplay
             Animator.CrossFadeInFixedTime(state, 0.05f, 0, 0f);
         }
 
-        // The torso needs a firm core: suppress only its authored bend/bounce. The limbs and
-        // nose retain their clips and spring chains, and the crouching pose stays fully soft.
+        // How soft the player mole is, on a 0..1 scale: 1 = the clips and springs as authored (up to v0.17,
+        // "water jelly"), 0 = a rigid statue. 0.1 (2026-12-05: "if it is 10 now, make it 1"): every bone keeps
+        // only a tenth of its clip motion around the bind pose (a little more for the legs, so the feet still
+        // step, and the arms), the springs lag a tenth as much, and the body leans a tenth as much.
+        // Crouching keeps its full pose (it squeezes the mole flat to crawl under furniture).
+        public static float PlayerSoftness = 0.1f; // a field so a capture tool can film the old softness side by side
+
+        // Share of each bone's clip motion kept at softness 1 (v0.17's firm core: hips, spine, head).
+        private static float AuthoredMotion(string bone) => bone switch
+        {
+            "Hips" => 0.15f,
+            "Spine" => 0.1f,
+            "Head" => 0.07f,
+            _ => 1f,
+        };
+
+        // Bones that must keep moving to read as walking at all, as a share of the clip.
+        private static float FloorMotion(string bone) => bone switch
+        {
+            "LegL" or "LegR" or "FootL" or "FootR" => 0.45f,
+            "ArmL1" or "ArmR1" or "ArmL2" or "ArmR2" => 0.2f,
+            _ => 0f,
+        };
+
         private struct FirmBone
         {
             public Transform Bone;
@@ -73,8 +95,10 @@ namespace CoOpHorror.Gameplay
             var bones = new System.Collections.Generic.List<FirmBone>();
             foreach (var bone in Animator.GetComponentsInChildren<Transform>())
             {
-                var motion = bone.name == "Hips" ? 0.15f : bone.name == "Spine" ? 0.1f : bone.name == "Head" ? 0.07f : -1f;
-                if (motion < 0f) continue;
+                if (bone == Animator.transform || bone.GetComponent<Renderer>() != null) continue;
+                // the nose segments are laid out by MoleRig from their own bind offsets every frame
+                if (bone.name.StartsWith("NoseSeg")) continue;
+                var motion = Mathf.Max(AuthoredMotion(bone.name) * PlayerSoftness, FloorMotion(bone.name));
                 bones.Add(new FirmBone { Bone = bone, Position = bone.localPosition,
                     Rotation = bone.localRotation, Scale = bone.localScale, Motion = motion });
             }
@@ -163,6 +187,7 @@ namespace CoOpHorror.Gameplay
             if (Floppy == null || Floppy.Length == 0) return;
             var dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f) return;
+            var springShare = player != null ? PlayerSoftness : 1f;
             if (tipPositions == null || tipPositions.Length != Floppy.Length)
             {
                 tipPositions = new Vector3[Floppy.Length][];
@@ -196,7 +221,7 @@ namespace CoOpHorror.Gameplay
                     var from = target - bone.position;
                     var to = p - bone.position;
                     if (from.sqrMagnitude > 1e-8f && to.sqrMagnitude > 1e-8f)
-                        bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
+                        bone.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), springShare) * bone.rotation;
                 }
             }
         }

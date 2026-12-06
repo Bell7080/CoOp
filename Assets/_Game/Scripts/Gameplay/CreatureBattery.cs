@@ -92,6 +92,11 @@ namespace CoOpHorror.Gameplay
                 prompt = GameText.Format("interact.drained", GameText.Get("item.battery"));
                 return InteractKind.None;
             }
+            if (PlayerNose.TankFull(who))
+            {
+                prompt = PlayerNose.FullPrompt;
+                return InteractKind.None;
+            }
             prompt = GameText.Format("interact.suck", GameText.Get("item.battery"), Remaining);
             return InteractKind.Hold;
         }
@@ -99,7 +104,7 @@ namespace CoOpHorror.Gameplay
         // Drink only: there is no DescribeRight, so the right button never pumps power into it.
         public override bool ServerHold(PlayerInteractor who, float dt)
         {
-            if (!Dropped.Value || IsEmpty) return false;
+            if (!Dropped.Value || IsEmpty || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
             var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRate * dt, Power.Value));

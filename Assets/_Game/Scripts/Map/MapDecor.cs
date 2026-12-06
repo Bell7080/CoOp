@@ -474,14 +474,19 @@ namespace CoOpHorror.Map
 
         // ---------------- lamps ----------------
 
+        private static readonly List<LampLook> Looks = new();
+
         // Hangs the country's lampshade on a networked ceiling lamp in place of its plain tin one.
         public static void DressLamp(MapLibrary library, MapPlan plan, PlanRoom room, GameObject fixture, Renderer glass)
         {
             if (library == null || room == null || fixture == null || glass == null || fixture.transform.Find("LampLook") != null) return;
-            LampLook look = null;
+            // where several looks fit (the corridors' caged tube, bare bulb, factory shade), one of them for every
+            // room of that kind on the map: a building hangs the same fitting all down its corridors
+            Looks.Clear();
             foreach (var l in library.LampLooks)
-                if (l != null && l.Prefab != null && (l.Areas & room.Area) != 0 && (l.Countries & (1 << (int)plan.Country)) != 0) { look = l; break; }
-            if (look == null) return;
+                if (l != null && l.Prefab != null && (l.Areas & room.Area) != 0 && (l.Countries & (1 << (int)plan.Country)) != 0) Looks.Add(l);
+            if (Looks.Count == 0) return;
+            var look = Looks[MapGenerator.Hash(plan.Seed, (int)room.Area, 71, plan.Level) % Looks.Count];
             var shade = fixture.transform.Find("Shade");
             if (shade != null && shade.TryGetComponent<Renderer>(out var tin)) tin.enabled = false;
             var bulb = glass.transform;

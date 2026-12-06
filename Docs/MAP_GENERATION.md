@@ -32,7 +32,12 @@ Dev tools: restart = same level, new map; "next level" = level + 1; "other count
   `ExtraLoops`; `DoorChance` of the doorways get swing doors.
 - Pits (`PitRooms`): holes 12 m deep (falling below -20 kills), L-shaped from level 3. `CorridorGaps`
   break a corridor arm and leave a 1.6 m bridge.
-- Side rooms: some single rooms are split by a partition with an inner doorway.
+- Side rooms: some single rooms are split by a partition with an inner doorway. Every bath is one: a
+  4.2 x 2.2 m room at one end of the strip behind a bedroom, office, restaurant or shop (never a whole cell),
+  its doorway near one end so the toilet and basin stand together; the rest of the strip is a closet with its
+  own doorway or walled off.
+- Ceiling lamps: corridors and the lobby hang a caged fluorescent fitting, a bare bulb or an enamel factory
+  shade in every country (one of them per map); rooms keep their country's shades.
 
 ## Difficulty table (MapLibrary.Levels)
 

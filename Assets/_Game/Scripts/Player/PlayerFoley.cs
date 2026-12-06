@@ -11,6 +11,9 @@ namespace CoOpHorror.Player
         private Vector3 previous;
         private bool initialized,wasGrounded;
         private float stride,airSince;
+        // Steps walked so far (whole part: footsteps heard; fraction: how far into the next one). The owner's
+        // head bob rides on it, so the camera dips exactly when a footstep sounds (FirstPersonController).
+        public float StepPhase{get;private set;}
         private void Awake(){motor=GetComponent<FirstPersonController>();health=GetComponent<PlayerHealth>();}
         private void LateUpdate()
         {
@@ -26,10 +29,12 @@ namespace CoOpHorror.Player
             if(!grounded)return;
             var flat=new Vector2(offset.x,offset.z).magnitude;
             if(flat<0.001f)return;
-            stride+=flat;var speed=flat/Mathf.Max(Time.deltaTime,0.001f);
+            var speed=flat/Mathf.Max(Time.deltaTime,0.001f);
             var threshold=motor.Crouched.Value?1.2f:speed>5f?1.8f:1.45f;
-            if(stride<threshold)return;
-            stride%=threshold;
+            // (counted as a share of a step, so switching between walking and running does not skip a beat)
+            stride+=flat/threshold;StepPhase=Mathf.Floor(StepPhase)+Mathf.Min(stride,0.999f);
+            if(stride<1f)return;
+            stride%=1f;StepPhase=Mathf.Floor(StepPhase)+1f+stride;
             var stage=StageDirector.Instance;
             var metal=stage!=null&&position.x>=stage.ShipMin.x&&position.x<=stage.ShipMax.x&&position.z>=stage.ShipMin.z&&position.z<=stage.ShipMax.z;
             var volume=motor.Crouched.Value?0.09f:speed>5f?0.42f:0.24f;

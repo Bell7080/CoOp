@@ -86,13 +86,18 @@ namespace CoOpHorror.Gameplay
         {
             prompt = string.Empty;
             if (!IsCharging || Stored.Value < 0.5f) return InteractKind.None;
+            if (PlayerNose.TankFull(who))
+            {
+                prompt = PlayerNose.FullPrompt;
+                return InteractKind.None;
+            }
             prompt = GameText.Format("interact.drainTransmitter", StoredWatts);
             return InteractKind.Hold;
         }
 
         public override bool ServerHold(PlayerInteractor who, float dt)
         {
-            if (!IsCharging) return false;
+            if (!IsCharging || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
             var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRate * dt, Stored.Value));

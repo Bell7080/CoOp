@@ -118,17 +118,7 @@ namespace CoOpHorror.Editor
             Rug(list, "rug_flat", K, "RugFlat", V(2.6f, 1.9f), 1f, Liv | Bed);
             library.Decor = list.ToArray();
 
-            library.LampLooks = new[]
-            {
-                Lamp("IronRing", PG("iron_chandelier"), Din, U, 0f, 0.8f, 1f, 0.8f, 0f),
-                Lamp("PaperLantern", PG("paper_lantern"), Hall | Shop, J, 0.75f, 1f, 0.4f, 0.6f, 1f),
-                Lamp("CagedTube", PG("caged_light"), Off | Shop | Hall, K, 0f, 0.9f, 0.72f, 0.6f, 0f),
-                Lamp("Chandelier", PH("Chandelier_01"), Liv | Bed, U, 0f, 1.15f, 0.42f, 0.7f, 0.9f),
-                Lamp("ChandelierHall", PH("Chandelier_03"), Hall, U, 0f, 1.4f, 0.75f, 0.7f, 0.5f),
-                Lamp("PaperGlobe", PH("modern_ceiling_lamp_01"), Liv | Bed | Din | Kit, J, 0f, 0.7f, 0.73f, 0.6f, 1f),
-                Lamp("LanternLamp", PH("chinese_chandelier"), Liv | Bed | Din | Shop | Hall, C, 0.9f, 1f, 0.6f, 0.8f, 1.2f),
-                Lamp("FactoryLamp", PH("hanging_industrial_lamp"), Work, All, 0f, 0.85f, 1.2f, 0.75f, 0f),
-            };
+            library.LampLooks = LampLooks();
             library.Decals = DecalKit();
             Debug.Log($"[ElecMole] Dressing: {library.Decor.Length} pieces, {library.Decals.Length} decals, {library.LampLooks.Length} lamp looks");
         }
@@ -200,6 +190,37 @@ namespace CoOpHorror.Editor
             var prefab = SaveDecor(root, id);
             Object.DestroyImmediate(root);
             list.Add(new DecorEntry { Id = id, Prefab = prefab, Kind = DecorKind.Rug, Areas = areas, Countries = countries, Weight = weight, MaxPerRoom = 1, Size = new Vector3(size.x, 0.012f, size.y) });
+        }
+
+        // The ceiling lamps' looks. Corridors and the lobby (Hall) are cold, bare concrete in every country, so they
+        // get what such a building would hang there - Lethal Company's facility, not a home: a caged fluorescent
+        // fitting on chains, a bare bulb in a pull-chain socket, or an enamel factory shade (one of them per map,
+        // MapDecor.DressLamp). The paper lanterns, the Chinese lantern lamp and the hall chandelier stay in rooms
+        // (2026-12-06; the hall chandelier's model went to Assets/_Game/_Unused).
+        private static LampLook[] LampLooks() => new[]
+        {
+            Lamp("HallCagedTube", PG("caged_light"), MapArea.Hall, All, 0f, 0.9f, 0.72f, 0.6f, 0f),
+            Lamp("HallBareBulb", PH("pull_chain_light_socket"), MapArea.Hall, All, 0f, 1.5f, 0.1f, 0.62f, 0f),
+            Lamp("HallFactory", PH("hanging_industrial_lamp"), MapArea.Hall, All, 0f, 0.85f, 1.2f, 0.75f, 0f),
+            Lamp("IronRing", PG("iron_chandelier"), MapArea.Dining, U, 0f, 0.8f, 1f, 0.8f, 0f),
+            Lamp("PaperLantern", PG("paper_lantern"), MapArea.Shop, J, 0.75f, 1f, 0.4f, 0.6f, 1f),
+            Lamp("CagedTube", PG("caged_light"), MapArea.Office | MapArea.Shop, K, 0f, 0.9f, 0.72f, 0.6f, 0f),
+            Lamp("Chandelier", PH("Chandelier_01"), MapArea.Living | MapArea.Bedroom, U, 0f, 1.15f, 0.42f, 0.7f, 0.9f),
+            Lamp("PaperGlobe", PH("modern_ceiling_lamp_01"), MapArea.Living | MapArea.Bedroom | MapArea.Dining | MapArea.Kitchen, J, 0f, 0.7f, 0.73f, 0.6f, 1f),
+            Lamp("LanternLamp", PH("chinese_chandelier"), MapArea.Living | MapArea.Bedroom | MapArea.Dining | MapArea.Shop, C, 0.9f, 1f, 0.6f, 0.8f, 1.2f),
+            Lamp("FactoryLamp", PH("hanging_industrial_lamp"), MapArea.Storage | MapArea.Utility | MapArea.Workshop, All, 0f, 0.85f, 1.2f, 0.75f, 0f),
+        };
+
+        // Only the lamp looks again (CoOp/Setup/Rebuild ElecMole lamp looks), without rebuilding the scene.
+        [MenuItem("CoOp/Setup/Rebuild ElecMole lamp looks")]
+        public static void RebuildLampLooks()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<MapLibrary>(LibraryPath);
+            if (library == null) { Debug.LogError("[ElecMole] MapLibrary is missing: build the scene first."); return; }
+            library.LampLooks = LampLooks();
+            EditorUtility.SetDirty(library);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ElecMole] {library.LampLooks.Length} lamp looks");
         }
 
         // bulbDrop: from the top of the model (before scale) down to where its light is

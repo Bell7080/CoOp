@@ -1,4 +1,5 @@
 using CoOpHorror.Gameplay;
+using CoOpHorror.Localization;
 using CoOpHorror.UI;
 using Unity.Netcode;
 using UnityEngine;
@@ -21,9 +22,12 @@ namespace CoOpHorror.Player
     // model: MoleRig bends the deep-rigged nose bones to the goal worked out here, on every peer.
     public sealed class PlayerNose : NetworkBehaviour
     {
-        // The tank has no upper limit (anyone may hoard, or steal the transmitter dry: troll play is allowed).
-        // GaugeWatts is only how much fills the HUD bar once.
-        public const float GaugeWatts = 500f;
+        // The tank holds TankCapacity (2026-12-06 우성: "500 is the limit, a full tank must not drink more"). Full,
+        // the nose cannot drink from appliances, fixtures, batteries or the transmitter until it is emptied into
+        // something (troll play stays allowed: anyone may still steal the transmitter down to a full tank).
+        // Draining a creature still hurts it (it is the only weapon); a full tank just takes nothing from it.
+        public const float TankCapacity = 500f;
+        public const float GaugeWatts = TankCapacity; // what fills the HUD bar
         public const float BaseSuckRate = 40f;      // W per second a nose drinks or gives back on stage 1 (flat, no minigame)
         public const float SuckRatePerStage = 0.25f; // +25 % per later stage
         public const float Reach = 1.7f;            // how far the nose stretches into empty air
@@ -40,6 +44,14 @@ namespace CoOpHorror.Player
 
         // Each player's own tank: one NetworkVariable per player object, written only by the host.
         public float Fraction => IsSpawned ? Mathf.Clamp01(Energy.Value / GaugeWatts) : 0f;
+
+        // Room left in the tank, and whether it is (as good as) full. Every peer can read it (prompts).
+        public float Room => IsSpawned ? Mathf.Max(0f, TankCapacity - Energy.Value) : TankCapacity;
+        public bool IsFull => IsSpawned && Energy.Value >= TankCapacity - 0.5f;
+
+        // Is `who`'s tank full? (prompts and host checks of everything the nose drinks from)
+        public static bool TankFull(Component who) => who != null && who.TryGetComponent<PlayerNose>(out var nose) && nose.IsFull;
+        public static string FullPrompt => GameText.Format("interact.tankFull", Mathf.RoundToInt(TankCapacity));
 
         // How fast every nose drinks right now (grows with the stage number).
         public static float SuckRate
@@ -96,12 +108,14 @@ namespace CoOpHorror.Player
 
         // ---------- host ----------
 
-        // Puts `watts` into the tank (no cap); returns what was added.
+        // Puts up to `watts` into the tank (never past TankCapacity); returns what was added.
         public float ServerAdd(float watts)
         {
             if (!IsServer || watts <= 0f || float.IsNaN(watts) || float.IsInfinity(watts)) return 0f;
-            Energy.Value += watts;
-            return watts;
+            var added = Mathf.Min(watts, Mathf.Max(0f, TankCapacity - Energy.Value));
+            if (added <= 0f) return 0f;
+            Energy.Value += added;
+            return added;
         }
 
         // Takes up to `watts` out of the tank; returns what was there.

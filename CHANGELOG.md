@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.18.0] - 2026-12-06
+
+ElecMole: 두더지 몸·1인칭 손질, 피 흐름, 복도 전등 교체, 열리는 가구와 가전 숨기, 가전 이름 표시, 시계거미 벽타기, 아날로그 셰이더 샘플
+
+### 변경
+
+- 두더지 몸의 말랑한 흔들림을 1/10로 줄이고 코와 몸의 이음새를 붙임(ElecMoleNoseWeld, MoleBodyWelded/MoleNoseWelded 메시)
+- 1인칭에서 두더지 몸이 잘려 보이던 단면을 가리고, 앉을 때 시야 높이가 함께 내려감. 달릴 때 머리 흔들림(헤드밥) 추가
+- 죽으면 시체에서 피가 흘러 웅덩이가 퍼지고 방울이 떨어짐(CorpseBleed, BloodPool, BloodDrips, BloodPool.shader)
+- 복도 샹들리에를 맨전구·철망 형광등·공장등 3종으로 교체(Poly Haven pull_chain_light_socket). 쓰지 않는 Chandelier_03과 LampChandelierHall은 _Unused로 옮김
+- 화장실 크기 축소
+- 열리는 가구 21종과 가전 4종을 열고 안에 숨을 수 있음. 열린 모양 모델(*_open.fbx)은 tools/blender/split_openables.py와 openables.json으로 만듦. 사물함 문 열리는 방향 수정
+- 가전을 바라볼 때 와트와 함께 이름을 표시하고 테두리를 손봄. 에너지통에 담을 수 있는 한계 적용
+- 시계거미가 벽을 비스듬히 타고 모서리를 돌아 천장으로 올라감. 다리가 실제 벽·바닥·천장에 붙어 걸음(SpiderLegs, TempMonster.Climb)
+- 아날로그 화면 느낌 셰이더 샘플과 F5 디버그 패널(AnalogLookSamples.shader, AnalogLookSampler.cs). 개발 확인용
+
+### 검증
+
+- Unity 6000.3.29f1 배치 모드로 프로젝트 열기: 컴파일 에러 없음
+- 실제 플레이 확인과 E2E는 아직 안 함. 태그는 플레이 확인 후 붙임
+
+### 남은 항목
+
+- 두더지 몸·피·전등·숨기·거미 벽타기는 플레이로 확인 필요
+- 아날로그 셰이더 샘플은 고르기 위한 시험용으로, 정식 화면 효과로 정하면 정리 필요
+- 벽타기 이전 작업 백업(stash backup-before-main-update)은 그대로 남겨 둠
+
+[개발 로그](Docs/Devlog/2026-12-06-v0.18.0.md)
+
 ## [0.17.0] - 2026-12-05
 
 ElecMole: patch.gg·Poly Haven·itch.io 무료 에셋으로 나라별 방, 가구, 벽·바닥 장식, 전등 다양화

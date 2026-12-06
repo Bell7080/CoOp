@@ -115,6 +115,8 @@ namespace CoOpHorror.Gameplay
             senses.Tune(this);
             agent = GetComponent<NavMeshAgent>();
             agent.enabled = false; // host enables it after the spawn teleport
+            if (Kind == CreatureKind.ClockSpider) agent.updateUpAxis = false; // its body follows walls and ceilings (TempMonster.Climb)
+            if (Kind == CreatureKind.ClockSpider && GetComponent<SpiderLegs>() == null) gameObject.AddComponent<SpiderLegs>();
             sync = GetComponent<NetworkTransform>();
             // The clock spider crawls over walls and ceilings: replicate its full rotation (as quaternions, so
             // hanging upside down interpolates cleanly). Scenes built before this set only the yaw.

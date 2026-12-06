@@ -339,6 +339,9 @@ namespace CoOpHorror.Map
                         if (room.DoorIds.Count == 1 && (r.Area & (MapArea.Bedroom | MapArea.Bath | MapArea.Storage)) != 0) w *= 2f;
                         if (counts.TryGetValue(r.Area, out var n)) w /= 1f + n * 1.5f; // variety
                         if (room.Structure != StructureKind.None && (r.Area & (MapArea.Storage | MapArea.Workshop | MapArea.Shop | MapArea.Utility)) == 0) w *= 0.15f;
+                        // a whole 8 m cell is far too big for a toilet: baths only come as small rooms off another
+                        // room (SideRooms), with their fittings close together (2026-12-06)
+                        if (r.Area == MapArea.Bath) w = 0f;
                         weights.Add(w);
                     }
                     pick = recipes[Pick(weights, random)];
@@ -364,19 +367,40 @@ namespace CoOpHorror.Map
 
         // ---------- 6. side rooms ----------
 
-        // Some single-cell rooms get a small room (4 m) split off along a wall that has no doorway, behind a
-        // partition with a 2 m doorway: a pantry behind the kitchen, a bathroom off the bedroom, a filing room
-        // behind the office. Small rooms with one way in are where things pile up.
+        // Some single-cell rooms get a small room split off along a wall that has no doorway, behind a partition
+        // with a 2 m doorway: a pantry behind the kitchen, a filing room behind the office, and every bath: a
+        // toilet off a bedroom, an office, a restaurant or a shop. Small rooms with one way in are where things
+        // pile up. A bath takes only one end of the strip (BathLength), so its fittings stand close together;
+        // the rest of the strip is a closet with its own doorway, or walled off (2026-12-06).
+        public const float SideDepth = 2.2f;
+        public const float BathLength = 4.2f;
+
         private static void SideRooms(MapPlan plan, System.Random random)
         {
+            var hasBath = plan.Theme?.Recipe(MapArea.Bath) != null;
+            var baths = 0;
             var count = plan.Rooms.Count;
             for (var i = 0; i < count; i++)
             {
                 var room = plan.Rooms[i];
                 if (room.Corridor || room.Entrance || room.Structure != StructureKind.None || room.CellCount != 1) continue;
-                // (8 m cells: a kitchen run or a TV + sofa set no longer fits the 5 m left, so not off those)
-                if ((room.Area & (MapArea.Bedroom | MapArea.Office | MapArea.Workshop)) == 0) continue;
-                if (random.NextDouble() > 0.3) continue;
+                // (8 m cells: a kitchen run or a TV + sofa set does not fit the 5.8 m left, so not off those)
+                const MapArea hosts = MapArea.Bedroom | MapArea.Office | MapArea.Workshop | MapArea.Dining | MapArea.Shop;
+                if ((room.Area & hosts) == 0) continue;
+                var bathHost = hasBath && (room.Area & (MapArea.Bedroom | MapArea.Office | MapArea.Dining | MapArea.Shop)) != 0;
+                // the first bath of a map comes more readily (a map without a single toilet would be odd)
+                if (random.NextDouble() > (bathHost && baths == 0 ? 0.65 : 0.3)) continue;
+                var area = room.Area switch
+                {
+                    MapArea.Bedroom => random.Next(5) < 3 ? MapArea.Bath : MapArea.Storage,
+                    MapArea.Office => random.Next(2) == 0 ? MapArea.Bath : MapArea.Storage,
+                    MapArea.Dining or MapArea.Shop => MapArea.Bath,
+                    _ => MapArea.Storage,
+                };
+                if (area == MapArea.Bath && !hasBath) area = MapArea.Storage;
+                var bathAtStart = random.Next(2) == 0;
+                var closet = random.Next(2) == 0;
+                var doorRoll = (float)random.NextDouble();
                 var sides = new List<int> { 0, 1, 2, 3 }; // west, east, south, north
                 Shuffle(sides, random);
                 foreach (var side in sides)
@@ -385,7 +409,7 @@ namespace CoOpHorror.Map
                     // 2.2 m: the partition must meet solid wall. A doorway in the walls it runs into sits at the
                     // cell's middle (2.5 m from the corner on an 8 m cell); a 3 m partition split that doorway and
                     // left a 35 cm see-through slit between the jamb and the partition.
-                    const float depth = 2.2f;
+                    const float depth = SideDepth;
                     var r = room.Rect;
                     Rect sideRect;
                     PlanWall wall;
@@ -408,29 +432,73 @@ namespace CoOpHorror.Map
                     }
                     if (crosses) continue;
                     var length = Vector3.Distance(wall.A, wall.B);
-                    wall.DoorWidth = MapPlan.InnerDoorWidth;
-                    wall.DoorAt = length * (0.3f + 0.4f * (float)random.NextDouble());
-                    var sideRoom = new PlanRoom
+                    var dir = (wall.B - wall.A).normalized;
+                    var alongZ = Mathf.Abs(dir.z) > 0.5f;
+                    // a piece of the strip from `from` to `to` metres along the partition
+                    Rect Piece(float from, float to) => side < 2
+                        ? new Rect(sideRect.xMin, sideRect.yMin + from, sideRect.width, to - from)
+                        : new Rect(sideRect.xMin + from, sideRect.yMin, to - from, sideRect.height);
+                    PlanRoom Split(Rect rect, MapArea kind)
                     {
-                        Index = plan.Rooms.Count,
-                        Cells = room.Cells,
-                        Rect = sideRect,
-                        Parent = room.Index,
-                        Depth = room.Depth + 1,
-                        Height = room.Height,
-                    };
-                    sideRoom.Area = room.Area switch
+                        var sideRoom = new PlanRoom
+                        {
+                            Index = plan.Rooms.Count,
+                            Cells = room.Cells,
+                            Rect = rect,
+                            Parent = room.Index,
+                            Depth = room.Depth + 1,
+                            Height = room.Height,
+                            Area = kind,
+                            Recipe = plan.Theme?.Recipe(kind),
+                        };
+                        if (sideRoom.Recipe == null) sideRoom.Area = MapArea.Storage;
+                        sideRoom.Recipe ??= plan.Theme?.Recipe(MapArea.Storage);
+                        plan.Rooms.Add(sideRoom);
+                        return sideRoom;
+                    }
+                    // a stretch of the partition from `from` to `to`, its doorway (if any) into `into` at `doorAt`
+                    void Stretch(float from, float to, PlanRoom into, float doorAt)
                     {
-                        MapArea.Kitchen => MapArea.Storage,
-                        MapArea.Bedroom => random.Next(2) == 0 ? MapArea.Bath : MapArea.Storage,
-                        MapArea.Office => MapArea.Storage,
-                        MapArea.Workshop => MapArea.Storage,
-                        _ => random.Next(2) == 0 ? MapArea.Bedroom : MapArea.Bath,
-                    };
-                    sideRoom.Recipe = plan.Theme?.Recipe(sideRoom.Area);
-                    if (sideRoom.Recipe == null) sideRoom.Area = MapArea.Storage;
-                    sideRoom.Recipe ??= plan.Theme?.Recipe(MapArea.Storage);
-                    plan.Rooms.Add(sideRoom);
+                        var piece = new PlanWall { A = wall.A + dir * from, B = wall.A + dir * to };
+                        if (into == null) { piece.DoorAt = -1f; room.Partitions.Add(piece); return; }
+                        piece.DoorWidth = MapPlan.InnerDoorWidth;
+                        piece.DoorAt = doorAt - from;
+                        room.Partitions.Add(piece);
+                        var door = new PlanDoor
+                        {
+                            Id = plan.Doors.Count,
+                            A = room.Index,
+                            B = into.Index,
+                            AlongZ = alongZ,
+                            Mid = wall.A + dir * doorAt,
+                            Width = MapPlan.InnerDoorWidth,
+                            Inner = true,
+                        };
+                        plan.Doors.Add(door);
+                        room.DoorIds.Add(door.Id);
+                        into.DoorIds.Add(door.Id);
+                    }
+                    var doorHalf = MapPlan.InnerDoorWidth / 2f;
+                    if (area == MapArea.Bath)
+                    {
+                        // the bath at one end of the strip; a wall across the strip closes it off from the rest
+                        var b0 = bathAtStart ? 0f : length - BathLength;
+                        var b1 = b0 + BathLength;
+                        var bath = Split(Piece(b0, b1), MapArea.Bath);
+                        // the doorway near one end, so the toilet and the basin have the other end to themselves
+                        var bathDoor = doorRoll < 0.5f ? b0 + doorHalf + 0.25f : b1 - doorHalf - 0.25f;
+                        var o0 = bathAtStart ? b1 : 0f;
+                        var o1 = bathAtStart ? length : b0;
+                        var rest = closet ? Split(Piece(o0, o1), MapArea.Storage) : null;
+                        var restDoor = (o0 + o1) / 2f;
+                        if (bathAtStart) { Stretch(b0, b1, bath, bathDoor); Stretch(o0, o1, rest, restDoor); }
+                        else { Stretch(o0, o1, rest, restDoor); Stretch(b0, b1, bath, bathDoor); }
+                        var cut = wall.A + dir * (bathAtStart ? b1 : b0);
+                        var across = side switch { 0 => Vector3.left, 1 => Vector3.right, 2 => Vector3.back, _ => Vector3.forward };
+                        bath.Partitions.Add(new PlanWall { A = cut, B = cut + across * depth, DoorAt = -1f });
+                        baths++;
+                    }
+                    else Stretch(0f, length, Split(sideRect, area), length * (0.3f + 0.4f * doorRoll));
                     // the main room shrinks to what is left
                     room.Rect = side switch
                     {
@@ -439,21 +507,6 @@ namespace CoOpHorror.Map
                         2 => new Rect(r.xMin, r.yMin + depth, r.width, r.height - depth),
                         _ => new Rect(r.xMin, r.yMin, r.width, r.height - depth),
                     };
-                    room.Partitions.Add(wall);
-                    var dir = (wall.B - wall.A).normalized;
-                    var door = new PlanDoor
-                    {
-                        Id = plan.Doors.Count,
-                        A = room.Index,
-                        B = sideRoom.Index,
-                        AlongZ = Mathf.Abs(dir.z) > 0.5f,
-                        Mid = wall.A + dir * wall.DoorAt,
-                        Width = MapPlan.InnerDoorWidth,
-                        Inner = true,
-                    };
-                    plan.Doors.Add(door);
-                    room.DoorIds.Add(door.Id);
-                    sideRoom.DoorIds.Add(door.Id);
                     break;
                 }
             }
@@ -485,8 +538,12 @@ namespace CoOpHorror.Map
                 var d = plan.Doors[id];
                 var into = d.Into(room);
                 var half = d.Width / 2f + 0.6f;
+                var reach = depth;
+                // inside a small side room (a bath, a closet) only a step in from its doorway is kept clear: the
+                // full 2.6 m would leave nowhere for its fittings
+                if (d.Inner && room.IsSide) { half = d.Width / 2f + 0.15f; reach = Mathf.Min(depth, 1.1f); }
                 var a = d.Mid;
-                var b = d.Mid + into * depth;
+                var b = d.Mid + into * reach;
                 var min = Vector3.Min(a, b);
                 var max = Vector3.Max(a, b);
                 if (d.AlongZ) list.Add(Rect.MinMaxRect(min.x, d.Mid.z - half, max.x, d.Mid.z + half));

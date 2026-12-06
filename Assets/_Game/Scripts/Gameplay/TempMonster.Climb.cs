@@ -25,8 +25,8 @@ namespace CoOpHorror.Gameplay
     // their back (the usual 5 s alarm latch); missing, it lands with a thud and is dazed for a second.
     public sealed partial class TempMonster
     {
-        public const float ClimbSpeed = 2.4f;            // along walls and around corners
-        public const float CornerRadius = 0.5f;           // how wide it rounds an inside corner
+        public const float ClimbSpeed = 2f;               // along walls and around corners
+        public const float CornerRadius = 0.7f;           // how wide it rounds an inside corner
         public const float WallProbe = 1.8f;              // how far from a wall it decides to climb it
         public const float CeilingStayMin = 20f, CeilingStayMax = 40f;
         public const float FloorStayMin = 6f, FloorStayMax = 16f;
@@ -37,7 +37,10 @@ namespace CoOpHorror.Gameplay
         public const float DropLatchReach = 1.1f;         // touching the target on the way down
         public const float LandStun = 1f;                 // dazed after a missed drop
         public const float CeilingChaseGiveUp = 10f;      // can't get over them: drops down and runs instead
-        private const float LookAhead = 1f;
+        private const float LookAhead = 0.5f;
+        private const float SideRoom = 0.75f;             // ...and beside it on the ceiling
+        private const float BodyRoom = 0.55f;             // clear space it needs around its body on a climb
+        private const float HeaderProbe = 1.3f;           // how far ahead it notices a door header on the ceiling
 
         private enum Surface : byte { Floor, Route, Ceiling, Windup, Falling }
 
@@ -49,8 +52,12 @@ namespace CoOpHorror.Gameplay
         private bool routeToCeiling;
         private Vector3 routeShadow;     // floor point under the end of an upward route
         private float routeCeilingY;
+        private float routeSpeed;
+        private float routePauseAt, routePauseUntil; // clings still for a moment halfway up, looking out
+        private float dropVisualUntil;   // every peer: in the air (its legs let go)
         private float nextSurfaceChange, nextWallProbe;
         private float ceilingY;
+        private Vector3 ceilingNudge;    // off its shadow, to keep its legs clear of a wall beside it
         private float ceilingChaseSince = -1f;
         private float pounceAt;
         private PlayerHealth dropTarget;
@@ -58,6 +65,9 @@ namespace CoOpHorror.Gameplay
         private float fallFloorY;
         private float silentUntil;       // every peer: the ticking stops before a drop
         private static readonly RaycastHit[] ClimbHits = new RaycastHit[16];
+
+        // Every peer: dropping from the ceiling (SpiderLegs lets the clip have its legs back).
+        public bool Airborne => Time.time < dropVisualUntil || (IsServer && surface == Surface.Falling);
 
         // Host: hanging from or walking on something other than the floor.
         private bool OffFloor => surface != Surface.Floor;
@@ -91,8 +101,8 @@ namespace CoOpHorror.Gameplay
             {
                 if (target != null || Time.time < nextSurfaceChange || Time.time < nextWallProbe) return;
                 nextWallProbe = Time.time + 0.4f;
-                if (FindClimbWall(false, out var foot, out var normal, out var floorY, out var ceilY))
-                    ServerStartRoute(true, foot, normal, floorY, ceilY);
+                if (FindClimbWall(false, out var foot, out var top, out var normal, out var floorY, out var ceilY))
+                    ServerStartRoute(true, foot, top, normal, floorY, ceilY);
                 return;
             }
             if (surface != Surface.Ceiling) return;
@@ -113,8 +123,8 @@ namespace CoOpHorror.Gameplay
             ceilingChaseSince = -1f;
             if (Time.time < nextSurfaceChange || Time.time < nextWallProbe) return;
             nextWallProbe = Time.time + 0.4f;
-            if (FindClimbWall(true, out var downFoot, out var downNormal, out var downFloor, out var downCeil))
-                ServerStartRoute(false, downFoot, downNormal, downFloor, downCeil);
+            if (FindClimbWall(true, out var downFoot, out var downTop, out var downNormal, out var downFloor, out var downCeil))
+                ServerStartRoute(false, downFoot, downTop, downNormal, downFloor, downCeil);
         }
 
         // Host: back on the floor, upright, agent in charge again (spawn, teleport, latch).
@@ -144,9 +154,9 @@ namespace CoOpHorror.Gameplay
 
         // Host: a plain wall within reach that goes from the floor all the way to the ceiling it can use.
         // fromCeiling: looked for from the ceiling (to climb down), at the same ceiling height it hangs from.
-        private bool FindClimbWall(bool fromCeiling, out Vector3 foot, out Vector3 normal, out float floorY, out float ceilY)
+        private bool FindClimbWall(bool fromCeiling, out Vector3 bottom, out Vector3 top, out Vector3 normal, out float floorY, out float ceilY)
         {
-            foot = normal = default;
+            bottom = top = normal = default;
             floorY = ceilY = 0f;
             var p = transform.position;
             var baseY = fromCeiling ? agent.nextPosition.y : p.y;
@@ -160,23 +170,56 @@ namespace CoOpHorror.Gameplay
                 var n = Flat(hit.normal).normalized;
                 if (Vector3.Dot(n, dir) > -0.5f) continue; // too glancing
                 var f = new Vector3(hit.point.x, baseY, hit.point.z);
-                if (!SolidRay(f + n * CornerRadius + Vector3.up * 0.3f, Vector3.up, 7f, out var top) || top.normal.y > -0.5f) continue;
-                var cy = top.point.y;
-                if (cy - baseY < 2.4f || cy - baseY > 6.5f) continue;
+                if (!CeilingOverWall(f, n, baseY, out var cy)) continue;
                 if (fromCeiling && Mathf.Abs(cy - p.y) > 0.3f) continue; // not the ceiling it hangs from
-                // one flat face from bottom to top
-                if (!WallFaceAt(f, n, baseY + 0.4f) || !WallFaceAt(f, n, (baseY + cy) / 2f) || !WallFaceAt(f, n, cy - 0.4f)) continue;
-                // nothing on the wall in the way of its body (pipes, cameras, a shelf against the wall)
-                var climb = cy - baseY - 1.4f;
-                if (climb > 0f && Blocked(f + n * (CornerRadius + 0.15f) + Vector3.up * 0.7f, Vector3.up, climb, 0.3f)) continue;
-                if (!NavMesh.SamplePosition(f + n * (CornerRadius + 0.4f), out _, 0.6f, NavMesh.AllAreas)) continue;
-                foot = f;
-                normal = n;
-                floorY = baseY;
-                ceilY = cy;
-                return true;
+                // Mostly a slanted climb (its body rolls over sideways on the wall), sometimes straight up.
+                var along = Vector3.Cross(Vector3.up, n);
+                var slant = Random.Range(0.9f, 2f) * (Random.value < 0.5f ? -1f : 1f);
+                foreach (var shift in new[] { slant, -slant, 0f })
+                {
+                    // the end near the spider stays put; the far end slides along the wall
+                    var lo = fromCeiling ? f + along * shift : f;
+                    var hi = fromCeiling ? f : f + along * shift;
+                    if (!ClimbableColumn(lo, hi, n, baseY, cy)) continue;
+                    bottom = lo;
+                    top = new Vector3(hi.x, cy, hi.z);
+                    normal = n;
+                    floorY = baseY;
+                    ceilY = cy;
+                    return true;
+                }
             }
             return false;
+        }
+
+        private bool CeilingOverWall(Vector3 foot, Vector3 n, float baseY, out float y)
+        {
+            y = 0f;
+            if (!SolidRay(foot + n * CornerRadius + Vector3.up * 0.3f, Vector3.up, 7f, out var top) || top.normal.y > -0.5f) return false;
+            y = top.point.y;
+            return y - baseY >= 2.4f && y - baseY <= 6.5f;
+        }
+
+        // One flat wall face along the whole (possibly slanted) climb, with nothing on it in the way of its body
+        // (pipes, cameras, a shelf against the wall), the same ceiling at the top and walkable floor at the foot.
+        private bool ClimbableColumn(Vector3 lo, Vector3 hi, Vector3 n, float baseY, float cy)
+        {
+            if (!CeilingOverWall(hi, n, baseY, out var topY) || Mathf.Abs(topY - cy) > 0.05f) return false;
+            for (var i = 0; i <= 4; i++)
+            {
+                var t = i / 4f;
+                if (!WallFaceAt(Vector3.Lerp(lo, hi, t), n, Mathf.Lerp(baseY + 0.4f, cy - 0.4f, t))) return false;
+            }
+            // (overlaps, not a cast: a cast ignores what it starts inside of, like the wall around the corner)
+            var out0 = n * (BodyRoom + 0.2f);
+            for (var i = 0; i <= 5; i++)
+            {
+                var t = i / 5f;
+                var at = Vector3.Lerp(lo, hi, t) + out0;
+                at.y = Mathf.Lerp(baseY + BodyRoom + 0.2f, cy - BodyRoom - 0.2f, t);
+                if (Crowded(at, BodyRoom)) return false;
+            }
+            return NavMesh.SamplePosition(lo + n * (CornerRadius + 0.4f), out _, 0.6f, NavMesh.AllAreas);
         }
 
         private bool WallFaceAt(Vector3 foot, Vector3 n, float y)
@@ -186,16 +229,18 @@ namespace CoOpHorror.Gameplay
                 && Vector3.Dot(h.normal, n) > 0.9f && !IsDoor(h.collider);
         }
 
-        // Host: the route floor -> corner -> up the wall -> corner -> ceiling (or the same backwards).
-        private void ServerStartRoute(bool up, Vector3 foot, Vector3 n, float floorY, float ceilY)
+        // Host: the route floor -> corner -> up the wall (slanted: its body rolls onto its side) -> corner -> ceiling,
+        // or the same backwards, head first.
+        // foot: where it meets the floor; wallTop: where it meets the ceiling (off to the side on a slanted climb).
+        private void ServerStartRoute(bool up, Vector3 foot, Vector3 wallTop, Vector3 n, float floorY, float ceilY)
         {
             HaltAgent();
             agent.updatePosition = false;
             agent.updateRotation = false;
+            agent.updateUpAxis = false; // (otherwise the agent keeps standing its body upright)
             routePos.Clear();
             routeUp.Clear();
             var r = CornerRadius;
-            var wallTop = new Vector3(foot.x, ceilY, foot.z);
             var onFloor = foot + n * (r + 0.4f);
             var onCeiling = wallTop + n * (r + 0.4f);
             if (up) AddPoint(transform.position, Vector3.up);
@@ -227,12 +272,109 @@ namespace CoOpHorror.Gameplay
             }
             routeToCeiling = up;
             routeCeilingY = ceilY;
-            routeShadow = NavMesh.SamplePosition(onFloor, out var hit, 1f, NavMesh.AllAreas) ? hit.position : onFloor;
-            routeAt = 0f;
-            routeSegment = 0;
-            surface = Surface.Route;
+            // the agent carries on under (or at) the end of the route
+            var under = up ? new Vector3(onCeiling.x, floorY, onCeiling.z) : onFloor;
+            routeShadow = NavMesh.SamplePosition(under, out var hit, 1f, NavMesh.AllAreas) ? hit.position : under;
+            BeginRoute(ClimbSpeed);
+            // now and then it stops on the wall and clings there, dial to the room
+            var length = 0f;
+            for (var i = 1; i < routePos.Count; i++) length += Vector3.Distance(routePos[i - 1], routePos[i]);
+            routePauseAt = Random.value < 0.6f ? length * Random.Range(0.4f, 0.6f) : float.MaxValue;
             target = null;
             Chasing.Value = false;
+        }
+
+        private void BeginRoute(float speed)
+        {
+            routeAt = 0f;
+            routeSegment = 0;
+            routeSpeed = speed;
+            routePauseAt = float.MaxValue;
+            routePauseUntil = 0f;
+            surface = Surface.Route;
+        }
+
+        // Host, on the ceiling: a door header (or the edge of a lower ceiling) ahead. It climbs over it: down its
+        // face, round the edge, along the underside, and up the far face again, instead of sinking through it.
+        private bool TryHeaderRoute(Vector3 heading)
+        {
+            var p = transform.position;
+            if (!SolidRay(new Vector3(p.x, ceilingY - 0.1f, p.z), heading, HeaderProbe, out var face)) return false;
+            if (Mathf.Abs(face.normal.y) > 0.15f || Vector3.Dot(face.normal, heading) > -0.35f || IsDoor(face.collider)) return false;
+            var n = Flat(face.normal).normalized;
+            var floor = agent.nextPosition.y;
+            var near = new Vector3(face.point.x, 0f, face.point.z);
+            // its underside, looking up from the doorway
+            if (!UndersideAt(near - n * 0.08f, floor + 1f, out var bottom)) return false; // a wall down to the floor
+            var drop = ceilingY - bottom;
+            if (drop < 0.2f || bottom - floor < 1.7f) return false;
+            // how deep it is, and the ceiling behind it
+            var depth = 0f;
+            var farY = bottom;
+            for (var d = 0.15f; d <= 1.1f; d += 0.05f)
+            {
+                if (!UndersideAt(near - n * d, bottom - 0.2f, out var y)) return false;
+                if (y < bottom + 0.2f) continue;
+                depth = d;
+                farY = y;
+                break;
+            }
+            var end = depth > 0f ? near - n * (depth + CornerRadius + 0.2f) : near - n * 0.8f;
+            if (!NavMesh.SamplePosition(new Vector3(end.x, floor, end.z), out var under, 0.8f, NavMesh.AllAreas)) return false;
+            HaltAgent();
+            routePos.Clear();
+            routeUp.Clear();
+            AddPoint(p, Vector3.down);
+            InsideCorner(near, n, ceilingY, drop, true);
+            OutsideCorner(near, bottom, n, Vector3.down);
+            if (depth > 0f)
+            {
+                var far = near - n * depth;
+                OutsideCorner(far, bottom, Vector3.down, -n);
+                InsideCorner(far, -n, farY, farY - bottom, false);
+            }
+            AddPoint(new Vector3(end.x, farY, end.z), Vector3.down);
+            routeToCeiling = true;
+            routeCeilingY = farY;
+            routeShadow = under.position;
+            var stay = nextSurfaceChange;
+            BeginRoute(Mathf.Max(ClimbSpeed, target != null ? ChaseSpeed * 0.8f : 0f));
+            headerStay = stay;
+            return true;
+        }
+
+        private float headerStay = -1f; // crossing a header does not restart its time on the ceiling
+
+        private bool UndersideAt(Vector3 at, float fromY, out float y)
+        {
+            y = 0f;
+            if (!SolidRay(new Vector3(at.x, fromY, at.z), Vector3.up, 8f, out var hit) || hit.normal.y > -0.5f) return false;
+            y = hit.point.y;
+            return true;
+        }
+
+        // Where a ceiling at "y" meets a face (normal n) hanging down from it; down: onto the face, else off it.
+        private void InsideCorner(Vector3 foot, Vector3 n, float y, float drop, bool down)
+        {
+            var r = Mathf.Min(0.6f, drop * 0.45f);
+            var c = new Vector3(foot.x, y - r, foot.z) + n * r;
+            for (var i = 0; i <= 6; i++)
+            {
+                var a = (down ? i : 6 - i) / 6f * Mathf.PI * 0.5f;
+                var dir = Vector3.up * Mathf.Cos(a) - n * Mathf.Sin(a);
+                AddPoint(c + dir * r, -dir);
+            }
+        }
+
+        // Round an outside edge, a little off it.
+        private void OutsideCorner(Vector3 foot, float y, Vector3 fromUp, Vector3 toUp)
+        {
+            var edge = new Vector3(foot.x, y, foot.z);
+            for (var i = 0; i <= 5; i++)
+            {
+                var dir = Vector3.Slerp(fromUp, toUp, i / 5f).normalized;
+                AddPoint(edge + dir * (0.05f + 0.15f * Mathf.Sin(i / 5f * Mathf.PI)), dir);
+            }
         }
 
         private void AddPoint(Vector3 position, Vector3 up)
@@ -244,7 +386,15 @@ namespace CoOpHorror.Gameplay
 
         private void ServerTickRoute()
         {
-            var step = ClimbSpeed * Time.deltaTime;
+            if (Time.time < routePauseUntil) return;
+            var step = routeSpeed * Time.deltaTime;
+            routePauseAt -= step;
+            if (routePauseAt <= 0f)
+            {
+                routePauseAt = float.MaxValue;
+                routePauseUntil = Time.time + Random.Range(0.5f, 1.3f);
+                return;
+            }
             while (step > 0f && routeSegment < routePos.Count - 1)
             {
                 var a = routePos[routeSegment];
@@ -277,11 +427,13 @@ namespace CoOpHorror.Gameplay
             if (routeToCeiling)
             {
                 agent.Warp(routeShadow); // the shadow on the floor below (updatePosition is off)
+                ceilingNudge = Vector3.ClampMagnitude(Flat(end - agent.nextPosition), 0.8f);
                 transform.position = end;
                 ceilingY = routeCeilingY;
                 surface = Surface.Ceiling;
                 ceilingChaseSince = -1f;
-                nextSurfaceChange = Time.time + Random.Range(CeilingStayMin, CeilingStayMax);
+                nextSurfaceChange = headerStay > 0f ? headerStay : Time.time + Random.Range(CeilingStayMin, CeilingStayMax);
+                headerStay = -1f;
             }
             else
             {
@@ -368,10 +520,17 @@ namespace CoOpHorror.Gameplay
             var velocity = Flat(agent.velocity);
             var heading = velocity.sqrMagnitude > 0.04f ? velocity.normalized : Flat(transform.forward);
             heading = heading.sqrMagnitude > 0.01f ? heading.normalized : Vector3.forward;
+            if (velocity.sqrMagnitude > 0.04f && TryHeaderRoute(heading)) return;
             if (!CeilingAt(shadow, out var here)) { ServerStartFall(null); return; }
             var ahead = CeilingAt(shadow + heading * LookAhead, out var aheadY) ? aheadY : here;
             ceilingY = Mathf.MoveTowards(ceilingY, Mathf.Min(here, ahead), 4f * dt);
-            transform.position = new Vector3(shadow.x, ceilingY, shadow.z);
+            var room = Vector3.zero;
+            var sideways = Vector3.Cross(Vector3.up, heading);
+            for (var s = -1; s <= 1; s += 2)
+                if (SolidRay(new Vector3(shadow.x, ceilingY - 0.45f, shadow.z), sideways * s, SideRoom, out var wall) && !IsDoor(wall.collider))
+                    room -= sideways * (s * (SideRoom - wall.distance));
+            ceilingNudge = Vector3.Lerp(ceilingNudge, room, 1f - Mathf.Exp(-5f * dt));
+            transform.position = new Vector3(shadow.x, ceilingY, shadow.z) + ceilingNudge;
             // tilt along the slope (creeping down to a lintel and back up)
             var slope = Mathf.Clamp((ahead - here) / LookAhead, -1.5f, 1.5f);
             var tangent = (heading + Vector3.up * slope).normalized;
@@ -436,6 +595,8 @@ namespace CoOpHorror.Gameplay
             }
             routePos.Clear();
             routeUp.Clear();
+            headerStay = -1f;
+            if (aim == null) FallFxRpc();
             surface = Surface.Falling;
             ceilingChaseSince = -1f;
         }
@@ -517,11 +678,13 @@ namespace CoOpHorror.Gameplay
             return found;
         }
 
-        private bool Blocked(Vector3 origin, Vector3 direction, float distance, float radius)
+        private static readonly Collider[] Near = new Collider[24];
+
+        private bool Crowded(Vector3 at, float radius)
         {
-            var count = Physics.SphereCastNonAlloc(origin, radius, direction, ClimbHits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var count = Physics.OverlapSphereNonAlloc(at, radius, Near, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (var i = 0; i < count; i++)
-                if (IsSolid(ClimbHits[i].collider)) return true;
+                if (IsSolid(Near[i])) return true;
             return false;
         }
 
@@ -550,8 +713,12 @@ namespace CoOpHorror.Gameplay
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void FallFxRpc() => dropVisualUntil = Time.time + 0.6f;
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void DropFxRpc()
         {
+            dropVisualUntil = Time.time + 0.6f;
             ProtoAudio.Play(ProtoSound.MonsterLunge, transform.position, 0.9f);
             var rig = GetComponentInChildren<RigAnimator>();
             if (rig != null) rig.PlayOnce(rig.AttackState, 0.8f);

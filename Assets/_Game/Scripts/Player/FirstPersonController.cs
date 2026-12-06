@@ -35,6 +35,17 @@ namespace CoOpHorror.Player
         public const float CoyoteTime = 0.12f;
         public const float JumpBufferTime = 0.14f;
         public const float CrouchRadius = 0.24f;
+        // Squashed flat (2026-12-06, 우성: crawl under beds and hide): crouched against a gap too low for the crouch
+        // (a bed, a low cabinet), the squishy body flattens out and squeezes in; it stays flat while the gap is low.
+        public const float FlatHeight = 0.26f;
+        public const float FlatRadius = 0.13f;
+        public const float FlatCenterY = -1f + FlatHeight / 2f + 0.01f;
+        public const float FlatEyeY = -0.82f;
+        public const float FlatSpeed = 1.2f;
+        // First person looks from just in front of the mole's face (yaw only, not pitched), so looking down
+        // you see your own whole body - snout, nose, belly, arms, feet - instead of seeing out of the inside of
+        // the head, where only cut-out pieces could be drawn. Aiming still starts at AimPivot.
+        public const float FaceOffset = 0.4f;
         private float lastGroundedAt = float.NegativeInfinity;
         private float jumpPressedAt = float.NegativeInfinity;
         private bool jumpConsumed;
@@ -72,6 +83,8 @@ namespace CoOpHorror.Player
         // Owner-written so remote players see roughly where the attacker is looking.
         public readonly NetworkVariable<float> Pitch = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public readonly NetworkVariable<bool> Crouched = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public readonly NetworkVariable<bool> Flat = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public bool IsFlat => IsSpawned && Crouched.Value && Flat.Value;
 
         public bool AutomationCrouch { get; set; }
 
@@ -100,7 +113,11 @@ namespace CoOpHorror.Player
         private Camera attachedCamera;
         private float bobPhase, bobAmount;
         private Vector3 bobApplied;
-        private float bobRollApplied;
+        private Quaternion bobTiltApplied = Quaternion.identity;
+        private PlayerFoley foley;
+        private float lastStep, stepKick;
+        private Vector3 faceApplied;
+        private PlayerAvatarVisual faceVisual;
 
         // Automation hook for CLI/Play Mode verification (clone editors drop synthetic keyboard input
         // while unfocused). Owner only; real input is unaffected.
@@ -156,26 +173,50 @@ namespace CoOpHorror.Player
             base.OnDestroy();
         }
 
-        // Head bob, owner only: a gentle bounce while walking, a little more while running (never enough to
-        // make anyone queasy). Additive on the camera so it combines with shakes; eases out when you stop.
+        // Head bob, owner only, in step with the footsteps (PlayerFoley.StepPhase): the view is lowest the moment a
+        // foot lands and its sound plays, highest and furthest over the standing foot between steps. A gentle
+        // bounce walking; running lands harder (a small dip and nod on each footfall, a little sway and roll),
+        // still well short of queasy. Additive on the camera so it combines with shakes; eases out when you stop.
         private void LateUpdate()
         {
             if (!IsSpawned || !IsOwner || attachedCamera == null || attachedCamera.transform.parent != AimPivot) return;
             var cam = attachedCamera.transform;
-            cam.localPosition -= bobApplied;
-            cam.localRotation *= Quaternion.Euler(0f, 0f, -bobRollApplied);
+            cam.localPosition -= bobApplied + faceApplied;
+            cam.localRotation *= Quaternion.Inverse(bobTiltApplied);
             var v = controller.velocity;
             var flat = new Vector2(v.x, v.z).magnitude;
             var grounded = controller.isGrounded;
             var target = !grounded || flat < 0.3f || ViewLocked ? 0f : flat > WalkSpeed + 0.5f ? 1f : Crouched.Value ? 0.25f : 0.45f;
             bobAmount = Mathf.MoveTowards(bobAmount, target, Time.deltaTime * 3f);
-            bobPhase += Time.deltaTime * Mathf.Lerp(1.6f, 2.4f, Mathf.Clamp01(flat / RunSpeed)) * Mathf.PI * 2f * (bobAmount > 0.001f ? 1f : 0f);
-            var up = Mathf.Abs(Mathf.Sin(bobPhase)) - 0.5f;               // two dips per step cycle
-            var side = Mathf.Sin(bobPhase * 0.5f);
-            bobApplied = new Vector3(side * 0.012f, up * 0.03f, 0f) * bobAmount;
-            bobRollApplied = side * 0.35f * Mathf.Max(0f, bobAmount - 0.5f) * 2f; // roll only when running
-            cam.localPosition += bobApplied;
-            cam.localRotation *= Quaternion.Euler(0f, 0f, bobRollApplied);
+            if (foley == null) foley = GetComponent<PlayerFoley>();
+            var steps = foley != null ? foley.StepPhase : lastStep + Time.deltaTime * 2f;
+            // a new footfall: the knees take it - a short smooth extra dip just after the sound (no jump), and the
+            // phase follows the footsteps (π per step: |sin| = 0 on each)
+            if (Mathf.Floor(steps) != Mathf.Floor(lastStep) && grounded) stepKick = 0.0001f;
+            lastStep = steps;
+            var since = stepKick > 0f ? stepKick + Time.deltaTime : 0f;
+            stepKick = since > 0.16f ? 0f : since;
+            bobPhase = steps * Mathf.PI;
+            var run = Mathf.Clamp01((bobAmount - 0.45f) / 0.55f);           // 0 walking .. 1 running
+            var lift = Mathf.Abs(Mathf.Sin(bobPhase));                       // 0 as a foot lands, 1 mid-stride
+            var side = Mathf.Sin(bobPhase);                                  // over the left foot, then the right
+            var kick = stepKick > 0f ? Mathf.Sin(stepKick / 0.16f * Mathf.PI) * run : 0f; // only running thumps
+            var height = Mathf.Lerp(0.032f, 0.05f, run);
+            bobApplied = new Vector3(side * Mathf.Lerp(0.012f, 0.02f, run), (lift - 0.5f) * height - kick * 0.012f, 0f) * bobAmount;
+            // roll with the sway and a little nod down on each running footfall
+            bobTiltApplied = Quaternion.Euler(kick * 0.9f, 0f, side * Mathf.Lerp(0.15f, 0.8f, run) * bobAmount);
+            // out in front of the face, level whatever the pitch (scaled with the crouch squash of the body)
+            if (faceVisual == null) faceVisual = GetComponent<PlayerAvatarVisual>();
+            var squash = faceVisual != null && faceVisual.BodyRoot != null ? faceVisual.BodyRoot.localScale.z : 1f;
+            // never pushed into a wall or furniture in front (pressed against one, or crouched under a table)
+            var reach = FaceOffset * squash;
+            var flatForward = transform.forward;
+            if (Physics.SphereCast(AimPivot.position, 0.06f, flatForward, out var wall, reach + 0.04f, ~0, QueryTriggerInteraction.Ignore)
+                && !wall.collider.transform.IsChildOf(transform))
+                reach = Mathf.Max(0f, wall.distance - 0.04f);
+            faceApplied = Quaternion.Inverse(AimPivot.localRotation) * (Vector3.forward * reach);
+            cam.localPosition += bobApplied + faceApplied;
+            cam.localRotation *= bobTiltApplied;
         }
 
         private void Update()
@@ -234,6 +275,8 @@ namespace CoOpHorror.Player
             if (!crouch && Crouched.Value && !CanStandUp()) crouch = true;
             if (Crouched.Value != crouch) Crouched.Value = crouch;
             if (crouch) { run = false; jump = false; }
+            var flat = crouch && WantsFlat(input);
+            if (Flat.Value != flat) Flat.Value = flat;
             ApplyStance(); // resize before this frame's movement, not one frame later
             if (ViewLocked) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); }
 
@@ -251,7 +294,7 @@ namespace CoOpHorror.Player
             }
 
             var move = (transform.right * input.x + transform.forward * input.y);
-            move = Vector3.ClampMagnitude(move, 1f) * (crouch ? CrouchSpeed : running ? RunSpeed : WalkSpeed) * (Slowed ? slowFactor : 1f);
+            move = Vector3.ClampMagnitude(move, 1f) * (flat ? FlatSpeed : crouch ? CrouchSpeed : running ? RunSpeed : WalkSpeed) * (Slowed ? slowFactor : 1f);
             var grounded = controller.isGrounded;
             if (grounded && verticalVelocity <= 0f)
             {
@@ -290,17 +333,18 @@ namespace CoOpHorror.Player
         private void ApplyStance()
         {
             var crouched = Crouched.Value;
-            var height = crouched ? CrouchHeight : StandHeight;
-            controller.radius = crouched ? CrouchRadius : standingRadius;
-            controller.stepOffset = crouched ? 0.12f : 0.3f;
+            var flat = crouched && Flat.Value;
+            var height = flat ? FlatHeight : crouched ? CrouchHeight : StandHeight;
+            controller.radius = flat ? FlatRadius : crouched ? CrouchRadius : standingRadius;
+            controller.stepOffset = flat ? 0.08f : crouched ? 0.12f : 0.3f;
             if (!Mathf.Approximately(controller.height, height))
             {
                 controller.height = height;
-                controller.center = new Vector3(0f, crouched ? CrouchCenterY : StandCenterY, 0f);
+                controller.center = new Vector3(0f, flat ? FlatCenterY : crouched ? CrouchCenterY : StandCenterY, 0f);
             }
             if (AimPivot != null)
             {
-                var eye = new Vector3(0f, crouched ? CrouchEyeY : StandEyeY, 0f);
+                var eye = new Vector3(0f, flat ? FlatEyeY : crouched ? CrouchEyeY : StandEyeY, 0f);
                 AimPivot.localPosition = Vector3.MoveTowards(AimPivot.localPosition, eye, 4f * Time.deltaTime);
             }
         }
@@ -319,11 +363,48 @@ namespace CoOpHorror.Player
             return true;
         }
 
+        // Owner, crouched: flatten out when the crouch would not fit - pushing into a gap too low for it (under
+        // a bed), or already under one. Stand back up to the crouch as soon as it fits again.
+        private bool WantsFlat(Vector2 input)
+        {
+            var crouchFitsHere = FitsCapsule(transform.position, CrouchCenterY, CrouchHeight, CrouchRadius);
+            if (Flat.Value && !crouchFitsHere) return true;
+            // a lid shut on a crouching player (a chest, a trunk): squashed flat inside
+            if (!crouchFitsHere && FitsCapsule(transform.position, FlatCenterY, FlatHeight, FlatRadius)) return true;
+            if (input == Vector2.zero) return false;
+            var dir = (transform.right * input.x + transform.forward * input.y).normalized;
+            var ahead = transform.position + dir * (CrouchRadius + 0.2f);
+            // the crouch bumps into something there, but a flat body slips under it
+            return !FitsCapsule(ahead, CrouchCenterY, CrouchHeight, CrouchRadius) && FitsCapsule(ahead, FlatCenterY, FlatHeight, FlatRadius)
+                && LowOverhead(ahead);
+        }
+
+        private bool FitsCapsule(Vector3 root, float centerY, float height, float radius)
+        {
+            var r = radius - controller.skinWidth;
+            var bottom = root + Vector3.up * (centerY - height / 2f + radius + 0.04f);  // (feet lifted off the floor)
+            var top = root + Vector3.up * (centerY + height / 2f - radius);
+            if (top.y < bottom.y) top = bottom;
+            var count = Physics.OverlapCapsuleNonAlloc(bottom, top, r, clearanceHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == clearanceHits.Length) return false;
+            for (var i = 0; i < count; i++)
+                if (!clearanceHits[i].transform.IsChildOf(transform)) return false;
+            return true;
+        }
+
+        // Something to crawl under (a roof over the flat body lower than the crouch), not a wall.
+        private bool LowOverhead(Vector3 root)
+        {
+            var from = root + Vector3.up * (FlatCenterY + FlatHeight / 2f - 0.02f);
+            return Physics.Raycast(from, Vector3.up, out var hit, CrouchHeight - FlatHeight + 0.15f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && !hit.collider.transform.IsChildOf(transform);
+        }
+
         // Host: crouched under furniture (something solid just overhead) — hidden from monsters at range.
         public bool IsTucked()
         {
             if (!Crouched.Value) return false;
-            var head = transform.position + Vector3.up * (CrouchCenterY + CrouchHeight / 2f - 0.05f);
+            var head = transform.position + Vector3.up * (Flat.Value ? FlatCenterY + FlatHeight / 2f - 0.05f : CrouchCenterY + CrouchHeight / 2f - 0.05f);
             var hits = Physics.RaycastAll(head, Vector3.up, TuckedCheck, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             foreach (var h in hits) if (!h.collider.transform.IsChildOf(transform)) return true;
             return false;
@@ -390,6 +471,8 @@ namespace CoOpHorror.Player
             attachedCamera.transform.SetParent(AimPivot, false);
             attachedCamera.transform.localPosition = Vector3.zero;
             attachedCamera.transform.localRotation = Quaternion.identity;
+            bobApplied = faceApplied = Vector3.zero;
+            bobTiltApplied = Quaternion.identity;
         }
 
         // End-to-end tests (owner): face a direction.
@@ -471,6 +554,8 @@ namespace CoOpHorror.Player
             }
             cam.transform.SetParent(AimPivot, false);
             cam.transform.localPosition = Vector3.zero;
+            bobApplied = faceApplied = Vector3.zero;
+            bobTiltApplied = Quaternion.identity;
             cam.transform.localRotation = Quaternion.identity;
             cam.nearClipPlane = 0.03f;
             cam.fieldOfView = 75f;

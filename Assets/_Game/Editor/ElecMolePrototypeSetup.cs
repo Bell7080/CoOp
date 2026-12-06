@@ -98,6 +98,20 @@ namespace CoOpHorror.Editor
             Debug.Log("[ElecMole] Prototype scene built: " + ScenePath);
         }
 
+        // Only the player and corpse prefabs (the mole model, its nose weld, first-person arms, the corpse),
+        // without rebuilding the scene and the map kit.
+        [MenuItem("CoOp/Setup/Rebuild ElecMole player and corpse prefabs")]
+        public static void RebuildPlayerPrefabs()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
+            Materials.Clear();
+            var corpse = BuildCorpsePrefab();
+            ConfigurePlayerPrefab(corpse);
+            RegisterNetworkPrefab(corpse);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ElecMole] Player and corpse prefabs rebuilt");
+        }
+
         private static T Ensure<T>(string name) where T : Component
         {
             var existing = Object.FindFirstObjectByType<T>();
@@ -156,6 +170,7 @@ namespace CoOpHorror.Editor
                     mole.transform.localScale = new Vector3(1.25f, 0.42f, 1.2f); // Corpse flops it from here
                     var animator = mole.GetComponent<Animator>();
                     if (animator != null) Object.DestroyImmediate(animator);
+                    WeldNose(mole.transform);
                     var material = CharacterMaterial("MoleAlien", Color.white);
                     foreach (var r in mole.GetComponentsInChildren<Renderer>())
                     {
@@ -164,8 +179,7 @@ namespace CoOpHorror.Editor
                         if (r.name == "MoleNose") corpse.HeadRenderer = r;
                     }
                     corpse.Model = mole.transform;
-                    // the pool: Corpse keeps it on the floor where the player fell while the body is carried off
-                    corpse.Blood = Dress(root.transform, "QuaterniusZombie/Blood_1", new Vector3(0f, 0.012f, 0f), new Vector3(2.3f, 0.01f, 2.3f), 40f, true);
+                    // the blood is spilled at runtime as its own object (CorpseBleed -> BloodPool), not a flat decal
                 }
                 else
                 {

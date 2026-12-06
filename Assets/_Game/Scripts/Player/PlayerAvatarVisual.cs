@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace CoOpHorror.Player
 {
-    // Placeholder ElecMole: a squishy, jelly-like mole alien (round body, snout, little ears, glowing antenna)
+    // Placeholder ElecMole: a firm mole alien (round body, snout, little ears, glowing antenna)
     // with two paws under the aim pivot for first person. It squashes and stretches with movement, jumps and
     // crouching (squeezed flat to crawl under furniture). A dead player is an invisible ghost (their body is
     // a separate Corpse object). Purely presentational; never writes gameplay state.
@@ -23,6 +23,7 @@ namespace CoOpHorror.Player
 
         // Hidden under furniture the body is pressed flatter, but it keeps its shape.
         private static readonly Vector3 Crouched = new(1.12f, 0.64f, 1.1f);
+        private static readonly Vector3 Flattened = new(1.3f, 0.34f, 1.25f);   // squeezed under a bed (FirstPersonController.Flat)
 
         // Player colours, like the concept art: teal, purple, magenta, orange, sky, lime, yellow, coral.
         private static readonly Color[] Palette =
@@ -60,18 +61,17 @@ namespace CoOpHorror.Player
             var grey = bodyColor.grayscale;
             noseColor = bodyColor; // one nose, the same skin as the head it grows from (no colour break)
             noseColor.a = 1f;
-            // First person shows the real model's own nose and arms (the arms are the body's triangles skinned
-            // to the arm bones, so they move exactly as the body does); the rest of the body only casts its
-            // shadow, because from inside the head the scanned mesh shows its inside.
-            var mode = ownerView ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            // The rigged mole is drawn whole for its owner too: the first-person camera sits just in front of
+            // the face (FirstPersonController.FaceOffset), so looking down you see your own body as everyone
+            // else does - no cut-out arms or nose ends. Only the primitive fallback body (no rig) keeps the old
+            // view from inside the head, where it may only cast its shadow.
+            var mode = ownerView && BodyRoot == null ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             if (Skin != null) foreach (var r in Skin) if (r != null) r.shadowCastingMode = mode;
-            if (Details != null) foreach (var r in Details) if (r != null) r.shadowCastingMode = mode;
-            if (Nose != null) foreach (var r in Nose) if (r != null) r.shadowCastingMode = BodyRoot != null ? ShadowCastingMode.On : mode;
-            if (FirstPersonArms != null)
-            {
-                FirstPersonArms.enabled = ownerView;
-                FirstPersonArms.shadowCastingMode = ShadowCastingMode.Off;
-            }
+            // eyes and cheeks stay drawn for the owner too: hidden, their sockets in the body showed as black holes
+            if (Details != null) foreach (var r in Details) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
+            if (Nose != null) foreach (var r in Nose) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
+            if (FirstPersonArms != null) FirstPersonArms.enabled = false; // legacy cut-out arms: not needed any more
+            ownBodyHidden = ownNoseHidden = false; // (drawn again above; HideOwnBodyWhileCrouched re-applies)
             if (BodyRoot == null)
             {
                 if (Body != null) Body.shadowCastingMode = mode;
@@ -84,7 +84,7 @@ namespace CoOpHorror.Player
         public void SetDead(bool dead)
         {
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = !dead;
-            if (FirstPersonArms != null) FirstPersonArms.enabled = !dead && isOwnerView;
+            if (FirstPersonArms != null) FirstPersonArms.enabled = false;
             if (!dead) ShowPaws(true);
         }
 
@@ -104,10 +104,39 @@ namespace CoOpHorror.Player
         // While power flows through the nose (PlayerNose) it glows in this colour, pulsing.
         public Color? NoseFlowTint { get; set; }
 
+        // Crouched, the camera sits low (FirstPersonController.CrouchEyeY) inside the squashed body and under the
+        // snout, which then filled the owner's whole view. While crouched (and until the eye is back up) the owner
+        // sees only the body's shadow; the nose stays drawn while it reaches out (2026-12-06).
+        private bool ownBodyHidden, ownNoseHidden;
+        private MoleRig moleRig;
+
+        private void HideOwnBodyWhileCrouched()
+        {
+            if (!isOwnerView || BodyRoot == null || motor == null) return;
+            var low = (motor.IsSpawned && motor.Crouched.Value)
+                || (AimPivot != null && AimPivot.localPosition.y < FirstPersonController.StandEyeY - 0.05f);
+            if (moleRig == null) moleRig = GetComponent<MoleRig>();
+            var noseOut = moleRig != null && moleRig.NoseOut > 0.05f;
+            if (low != ownBodyHidden)
+            {
+                ownBodyHidden = low;
+                var mode = low ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+                if (Skin != null) foreach (var r in Skin) if (r != null) r.shadowCastingMode = mode;
+                if (Details != null) foreach (var r in Details) if (r != null) r.shadowCastingMode = mode;
+            }
+            var hideNose = low && !noseOut;
+            if (hideNose != ownNoseHidden)
+            {
+                ownNoseHidden = hideNose;
+                if (Nose != null) foreach (var r in Nose) if (r != null) r.shadowCastingMode = hideNose ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            }
+        }
+
         private void Update()
         {
             ApplyColors(Time.time < flashUntil);
             if (BodyRoot == null) return;
+            HideOwnBodyWhileCrouched();
 
             // Firm jelly: the body barely wobbles by itself, but leans and squashes against sudden changes of
             // movement (inertia), then settles quickly without losing the face silhouette. Works for remote players too (from the replicated motion).
@@ -120,7 +149,7 @@ namespace CoOpHorror.Player
             smoothedAccel = Vector3.Lerp(smoothedAccel, Vector3.ClampMagnitude(accel, 40f), 1f - Mathf.Exp(-12f * dt));
             var flat = new Vector2(velocity.x, velocity.z).magnitude;
             Vector3 target;
-            if (motor != null && motor.IsSpawned && motor.Crouched.Value) target = Crouched;
+            if (motor != null && motor.IsSpawned && motor.Crouched.Value) target = motor.Flat.Value ? Flattened : Crouched;
             else
             {
                 // firm jelly: it keeps its shape, only a hint of give
@@ -133,9 +162,11 @@ namespace CoOpHorror.Player
             squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, 0.05f, 40f, dt);
             BodyRoot.localScale = squash;
 
-            // Lean away from the acceleration (start, stop, sidestep, turn), damped spring back.
+            // Lean away from the acceleration (start, stop, sidestep, turn), damped spring back; as soft as the
+            // rest of the body (RigAnimator.PlayerSoftness).
             var localAccel = transform.InverseTransformDirection(new Vector3(smoothedAccel.x, 0f, smoothedAccel.z));
-            var leanTarget = new Vector3(Mathf.Clamp(-localAccel.z * 0.015f, -0.5f, 0.5f), 0f, Mathf.Clamp(localAccel.x * 0.015f, -0.5f, 0.5f));
+            var leanTarget = new Vector3(Mathf.Clamp(-localAccel.z * 0.015f, -0.5f, 0.5f), 0f, Mathf.Clamp(localAccel.x * 0.015f, -0.5f, 0.5f))
+                * CoOpHorror.Gameplay.RigAnimator.PlayerSoftness;
             lean = Vector3.SmoothDamp(lean, leanTarget, ref leanVelocity, 0.08f, 200f, dt);
             BodyRoot.localRotation = Quaternion.Euler(lean.x, 0f, lean.z);
         }

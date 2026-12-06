@@ -61,14 +61,19 @@ namespace CoOpHorror.Gameplay
                 prompt = GameText.Format("interact.drained", DisplayName);
                 return InteractKind.None;
             }
+            if (PlayerNose.TankFull(who))
+            {
+                prompt = PlayerNose.FullPrompt;
+                return InteractKind.None;
+            }
             prompt = GameText.Format("interact.suck", DisplayName, Remaining);
             return InteractKind.Hold;
         }
 
-        // The nose drinks the fixture's power.
+        // The nose drinks the fixture's power (until the tank is full).
         public override bool ServerHold(PlayerInteractor who, float dt)
         {
-            if (!Online) return false;
+            if (!Online || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
             var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRate * dt, Power.Value));
