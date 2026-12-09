@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace CoOpHorror.UI
 {
     // Runtime-built HUD for the ElecMole stage prototype. Reads replicated state only.
-    // Only numbers and colour (2026-12-09 응태): top-right health (red) and stamina (green) as seven-segment
+    // Only numbers and colour (2026-12-09 응태): top-left health (red) and stamina (green) as seven-segment
     // odometers, left the nose's energy tank as a yellow battery with a thermometer scale beside it, bottom-left
     // the power this stage still needs (it ticks up, digit by digit, whenever anyone feeds the transmitter).
     // No explanations on screen: the controls list lives behind Esc (CombatHud). Centre: key prompt, skill-check
@@ -31,11 +31,11 @@ namespace CoOpHorror.UI
         private string shownPrompt = string.Empty;
         private Sprite ringSprite;
 
-        // health / stamina (top-right)
+        // health / stamina (top-left)
         private RectTransform healthGroup, staminaGroup;
         private RollingNumber healthNumber, staminaNumber;
         private Text healthMax, staminaMax;
-        private Image[] healthIcon, staminaIcon, healthCells, staminaCells;
+        private Image[] healthIcon, staminaIcon;
         private float healthShown = -1f, hurt, hurtAge, lastHp = -1f;
         private Vector2 healthHome;
 
@@ -56,7 +56,7 @@ namespace CoOpHorror.UI
 
         private static readonly Vector2 Center = new(0.5f, 0.5f);
         private static readonly Vector2 Top = new(0.5f, 1f);
-        private static readonly Vector2 TopRight = new(1f, 1f);
+        private static readonly Vector2 TopLeft = new(0f, 1f);
         private static readonly Vector2 Left = new(0f, 0.5f);
         private static readonly Vector2 BottomLeft = new(0f, 0f);
         private static readonly Color TextColor = new(0.86f, 0.97f, 0.95f);
@@ -65,7 +65,6 @@ namespace CoOpHorror.UI
         public static readonly Color StaminaGreen = new(0.42f, 1f, 0.38f);
         public static readonly Color TankYellow = new(1f, 0.82f, 0.16f);
         private static readonly Color StageColor = new(0.62f, 0.95f, 1f);
-        private static readonly Color CellOff = new(1f, 1f, 1f, 0.08f);
 
         private void Awake()
         {
@@ -123,23 +122,24 @@ namespace CoOpHorror.UI
 
         // ---------- layout ----------
 
-        // [+] 087 /100 over a row of cells; [bolt] 100 /100 under it. Anchored top-right.
+        // [+] 087 /100, [bolt] 100 /100 under it: big, thick digits only, no bars. Anchored top-left
+        // (2026-12-09 응태: moved from the right, bars removed, digits thicker).
         private void BuildVitals()
         {
-            healthHome = new Vector2(-30f, -24f);
-            healthGroup = Group("Health", TopRight, healthHome, new Vector2(250, 74), TopRight);
-            healthIcon = CrossIcon(healthGroup, new Vector2(4, -6), 30f);
-            healthNumber = new RollingNumber(healthGroup, "HealthNumber", 3, 44, new Vector2(0, 1), new Vector2(48, 0), new Vector2(0, 1));
-            healthMax = MakeText("HealthMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(54 + healthNumber.Width, -healthNumber.Height + 4), new Vector2(80, 24), new Vector2(0, 0), healthGroup);
+            healthHome = new Vector2(30f, -24f);
+            healthGroup = Group("Health", TopLeft, healthHome, new Vector2(260, 64), TopLeft);
+            healthIcon = CrossIcon(healthGroup, new Vector2(2, -12), 38f);
+            healthNumber = new RollingNumber(healthGroup, "HealthNumber", 3, 52, new Vector2(0, 1), new Vector2(52, 0), new Vector2(0, 1));
+            healthMax = MakeText("HealthMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(60 + healthNumber.Width, -healthNumber.Height + 6), new Vector2(80, 24), new Vector2(0, 0), healthGroup);
             healthMax.text = "/" + PlayerHealth.MaxHealth;
-            healthCells = CellRow(healthGroup, new Vector2(4, -healthNumber.Height - 6), 232f, 8f);
+            healthMax.gameObject.AddComponent<Outline>().effectColor = Dim(HealthRed, 0.7f);
 
-            staminaGroup = Group("Stamina", TopRight, new Vector2(-30f, -24f - 82f), new Vector2(250, 56), TopRight);
-            staminaIcon = BoltIcon(staminaGroup, new Vector2(8, -4), 24f);
-            staminaNumber = new RollingNumber(staminaGroup, "StaminaNumber", 3, 32, new Vector2(0, 1), new Vector2(48, 0), new Vector2(0, 1));
-            staminaMax = MakeText("StaminaMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(54 + staminaNumber.Width, -staminaNumber.Height + 3), new Vector2(80, 24), new Vector2(0, 0), staminaGroup);
+            staminaGroup = Group("Stamina", TopLeft, new Vector2(30f, -24f - 72f), new Vector2(260, 52), TopLeft);
+            staminaIcon = BoltIcon(staminaGroup, new Vector2(6, -6), 32f);
+            staminaNumber = new RollingNumber(staminaGroup, "StaminaNumber", 3, 40, new Vector2(0, 1), new Vector2(52, 0), new Vector2(0, 1));
+            staminaMax = MakeText("StaminaMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(60 + staminaNumber.Width, -staminaNumber.Height + 5), new Vector2(80, 24), new Vector2(0, 0), staminaGroup);
             staminaMax.text = "/100";
-            staminaCells = CellRow(staminaGroup, new Vector2(4, -staminaNumber.Height - 5), 232f, 5f);
+            staminaMax.gameObject.AddComponent<Outline>().effectColor = Dim(StaminaGreen, 0.7f);
             healthNumber.Color = HealthRed;
             staminaNumber.Color = StaminaGreen;
             healthMax.color = Dim(HealthRed, 0.7f);
@@ -257,7 +257,6 @@ namespace CoOpHorror.UI
             healthNumber.Color = red;
             healthMax.color = Dim(red, 0.7f);
             foreach (var part in healthIcon) part.color = red;
-            Fill(healthCells, healthShown / PlayerHealth.MaxHealth, red);
 
             var stamina = motor != null ? motor.Stamina : 1f;
             var tired = motor != null && motor.Exhausted;
@@ -266,7 +265,6 @@ namespace CoOpHorror.UI
             staminaNumber.Show(stamina * 100f);
             staminaMax.color = Dim(green, 0.7f);
             foreach (var part in staminaIcon) part.color = green;
-            Fill(staminaCells, stamina, green);
         }
 
         private void UpdateBattery(PlayerNose tank)
@@ -424,26 +422,6 @@ namespace CoOpHorror.UI
         // ---------- building blocks ----------
 
         private static Color Dim(Color c, float alpha) => new(c.r, c.g, c.b, c.a * alpha);
-
-        // Lights the first fraction of the cells (the last one partly).
-        private static void Fill(Image[] cells, float fraction, Color color)
-        {
-            var lit = Mathf.Clamp01(fraction) * cells.Length;
-            for (var i = 0; i < cells.Length; i++)
-            {
-                var amount = Mathf.Clamp01(lit - i);
-                cells[i].color = amount <= 0f ? CellOff : Color.Lerp(CellOff, color, 0.25f + 0.75f * amount);
-            }
-        }
-
-        private Image[] CellRow(RectTransform parent, Vector2 position, float width, float height)
-        {
-            var cells = new Image[Cells];
-            var step = width / Cells;
-            for (var i = 0; i < Cells; i++)
-                cells[i] = MakeImage("Cell" + i, parent, CellOff, new Vector2(0, 1), position + new Vector2(i * step, 0), new Vector2(step - 3f, height), new Vector2(0, 1));
-            return cells;
-        }
 
         // A medical plus made of two bars.
         private Image[] CrossIcon(RectTransform parent, Vector2 position, float size)

@@ -62,6 +62,10 @@ namespace CoOpHorror.UI
                 for (var d = 0; d <= 10; d++)
                 {
                     var face = Face(strip, "N" + d, (d % 10).ToString(), font, size, cellWidth);
+                    // thicker strokes (2026-12-09 응태): the digit drawn again around itself in its own colour
+                    var fat = face.gameObject.AddComponent<Outline>();
+                    fat.effectDistance = new Vector2(1f, -1f) * Mathf.Max(1f, size * 0.035f);
+                    fat.useGraphicAlpha = true;
                     face.rectTransform.anchorMin = face.rectTransform.anchorMax = new Vector2(0.5f, 1f);
                     face.rectTransform.pivot = new Vector2(0.5f, 1f);
                     face.rectTransform.anchoredPosition = new Vector2(0f, -d * cellHeight);
@@ -116,7 +120,11 @@ namespace CoOpHorror.UI
                 // leading zeros stay dark: only the unlit "8" shows there
                 var lit = place <= 1f || value >= place - 0.0001f ? 1f : 0f;
                 var c = new Color(color.r, color.g, color.b, color.a * lit);
-                foreach (var face in faces[i]) face.color = c;
+                foreach (var face in faces[i])
+                {
+                    face.color = c;
+                    if (face.TryGetComponent<Outline>(out var fat)) fat.effectColor = new Color(c.r, c.g, c.b, 1f);
+                }
             }
         }
     }
