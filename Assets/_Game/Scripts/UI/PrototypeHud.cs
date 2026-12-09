@@ -7,39 +7,65 @@ using UnityEngine.UI;
 namespace CoOpHorror.UI
 {
     // Runtime-built HUD for the ElecMole stage prototype. Reads replicated state only.
-    // Top-left: health and stamina. Left: the nose's energy tank (W) and the team's money. Top: objective.
-    // Centre: interaction prompt, skill-check ring, monster warning and stage banners.
+    // Only numbers and colour (2026-12-09 응태): top-right health (red) and stamina (green) as seven-segment
+    // odometers, left the nose's energy tank as a yellow battery with a thermometer scale beside it, bottom-left
+    // the power this stage still needs (it ticks up, digit by digit, whenever anyone feeds the transmitter).
+    // No explanations on screen: the controls list lives behind Esc (CombatHud). Centre: key prompt, skill-check
+    // ring, stage banners. Getting hit makes the health readout jump, shake and roll down.
     public sealed class PrototypeHud : MonoBehaviour
     {
         private const float MapBannerTime = 7f;
-        private const float BatteryHeight = 220f;
-        private const float BarWidth = 260f;
         private const float RingSize = 150f;
+        private const float BatteryHeight = 270f, BatteryWidth = 40f, BatteryPad = 4f;
+        private const int Cells = 10;
 
         public static bool Visible { get; private set; }
 
         private Canvas canvas;
-        private RectTransform healthFill, staminaFill, batteryFill;
-        private Image staminaImage, batteryImage;
-        private Text healthText, batteryText, flashlightText, inventoryText, radioText;
-        private Text healthNumber, batteryNumber;
-        private Text objectiveText, hintText, promptText, warningText, bannerText, reviveText;
+        private Text promptText, warningText, bannerText, reviveText, radioText;
         private GameObject ring;
         private Image ringBack, zone, great, needle;
         private Text skillText;
         private RectTransform promptRect;
-        private CanvasGroup promptGroup, infoGroup;
-        private Text infoText;
-        private string shownPrompt = string.Empty, shownInfo = string.Empty;
+        private CanvasGroup promptGroup;
+        private string shownPrompt = string.Empty;
         private Sprite ringSprite;
+
+        // health / stamina (top-right)
+        private RectTransform healthGroup, staminaGroup;
+        private RollingNumber healthNumber, staminaNumber;
+        private Text healthMax, staminaMax;
+        private Image[] healthIcon, staminaIcon, healthCells, staminaCells;
+        private float healthShown = -1f, hurt, hurtAge, lastHp = -1f;
+        private Vector2 healthHome;
+
+        // energy tank (left)
+        private Image batteryFill, batteryCap, markerLine;
+        private Image[] batteryFrame;
+        private RectTransform markerRect;
+        private Text markerNumber;
+        private float tankShown;
+
+        // stage power (bottom-left)
+        private RectTransform stageGroup;
+        private RollingNumber stageNumber;
+        private Text stageGoal;
+        private int stageTicked = -1;
+        private float stageRolled, stagePop, nextStageTick;
+        private bool stageTickHigh;
 
         private static readonly Vector2 Center = new(0.5f, 0.5f);
         private static readonly Vector2 Top = new(0.5f, 1f);
-        private static readonly Vector2 TopLeft = new(0f, 1f);
+        private static readonly Vector2 TopRight = new(1f, 1f);
         private static readonly Vector2 Left = new(0f, 0.5f);
+        private static readonly Vector2 BottomLeft = new(0f, 0f);
         private static readonly Color TextColor = new(0.86f, 0.97f, 0.95f);
         private static readonly Color Electric = new(0.35f, 0.95f, 1f);
-        private static readonly Color TankColor = new(1f, 0.78f, 0.3f);
+        public static readonly Color HealthRed = new(1f, 0.24f, 0.2f);
+        public static readonly Color StaminaGreen = new(0.42f, 1f, 0.38f);
+        public static readonly Color TankYellow = new(1f, 0.82f, 0.16f);
+        private static readonly Color StageColor = new(0.62f, 0.95f, 1f);
+        private static readonly Color CellOff = new(1f, 1f, 1f, 0.08f);
 
         private void Awake()
         {
@@ -54,28 +80,12 @@ namespace CoOpHorror.UI
             scaler.matchWidthOrHeight = 0.5f;
             ringSprite = MakeRingSprite(128, 0.74f, 0.98f);
 
-            // Framed panels (CCTV-terminal look) behind the corner clusters.
+            BuildVitals();
+            BuildBattery();
+            BuildStagePower();
 
-            // Top-left: health and stamina.
-            healthText = MakeText("HealthText", 12, TextAnchor.LowerLeft, TopLeft, new Vector2(24, -20), new Vector2(300, 20), new Vector2(0, 1));
-            healthNumber = MakeNumber("HealthNumber", 24, TopLeft, new Vector2(BarWidth + 34, -36), new Vector2(0, 1));
-            healthFill = MakeBar("Health", TopLeft, new Vector2(24, -44), new Vector2(BarWidth, 14), new Color(0.95f, 0.25f, 0.22f), out _);
-            staminaFill = MakeBar("Stamina", TopLeft, new Vector2(24, -64), new Vector2(BarWidth, 8), new Color(0.75f, 0.95f, 0.35f), out staminaImage);
-
-            // Left: the nose's energy tank (where the shared-power gauge used to be), money under it.
-            batteryFill = MakeVerticalBar("Battery", Left, new Vector2(30, 20), new Vector2(28, BatteryHeight), TankColor, out batteryImage);
-            batteryText = MakeText("BatteryText", 12, TextAnchor.UpperLeft, Left, new Vector2(24, 20 - BatteryHeight / 2f - 8), new Vector2(200, 24), new Vector2(0, 1));
-            batteryNumber = MakeNumber("BatteryNumber", 24, Left, new Vector2(66, 20 + BatteryHeight / 2f - 4), new Vector2(0, 1));
-            flashlightText = MakeText("FlashlightText", 14, TextAnchor.UpperLeft, Left, new Vector2(24, 20 - BatteryHeight / 2f - 30), new Vector2(240, 22), new Vector2(0, 1));
-            inventoryText = MakeText("InventoryText", 15, TextAnchor.UpperLeft, Left, new Vector2(24, 20 - BatteryHeight / 2f - 56), new Vector2(320, 60), new Vector2(0, 1));
-            radioText = MakeText("RadioText", 18, TextAnchor.UpperCenter, Top, new Vector2(0, -86), new Vector2(1000, 50), new Vector2(0.5f, 1));
-            radioText.color = new Color(1f, 0.82f, 0.4f);
-
-            // Top: objective and flow hint.
-            objectiveText = MakeText("Objective", 21, TextAnchor.MiddleCenter, Top, new Vector2(0, -30), new Vector2(1000, 30), new Vector2(0.5f, 1));
-            hintText = MakeText("Hint", 14, TextAnchor.MiddleCenter, Top, new Vector2(0, -60), new Vector2(1000, 22), new Vector2(0.5f, 1));
-            hintText.color = new Color(0.75f, 0.85f, 0.88f, 0.7f);
-            hintText.text = string.Empty; // no guide text
+            radioText = MakeText("RadioText", 12, TextAnchor.UpperCenter, Top, new Vector2(0, -22), new Vector2(1000, 50), new Vector2(0.5f, 1));
+            radioText.color = new Color(1f, 0.82f, 0.4f, 0.85f);
 
             // Centre.
             promptText = MakeText("Prompt", 21, TextAnchor.UpperCenter, Center, new Vector2(0, -44), new Vector2(1000, 70), Center);
@@ -85,12 +95,6 @@ namespace CoOpHorror.UI
             promptText.fontStyle = FontStyle.Bold;
             promptGroup = promptText.gameObject.AddComponent<CanvasGroup>();
             promptGroup.alpha = 0f;
-            // What the aimed-at thing is and what it is worth, small, under the key prompt.
-            infoText = MakeText("HoverInfo", 15, TextAnchor.UpperCenter, Center, new Vector2(0, -84), new Vector2(1000, 70), Center);
-            infoText.color = new Color(0.86f, 0.97f, 0.95f, 0.85f);
-            infoText.lineSpacing = 1.1f;
-            infoGroup = infoText.gameObject.AddComponent<CanvasGroup>();
-            infoGroup.alpha = 0f;
             warningText = MakeText("MonsterWarning", 24, TextAnchor.MiddleCenter, Center, new Vector2(0, 160), new Vector2(900, 40), Center);
             warningText.color = new Color(1f, 0.3f, 0.25f);
             warningText.text = GameText.Get("proto.monsterNear");
@@ -117,6 +121,79 @@ namespace CoOpHorror.UI
             canvas.enabled = false;
         }
 
+        // ---------- layout ----------
+
+        // [+] 087 /100 over a row of cells; [bolt] 100 /100 under it. Anchored top-right.
+        private void BuildVitals()
+        {
+            healthHome = new Vector2(-30f, -24f);
+            healthGroup = Group("Health", TopRight, healthHome, new Vector2(250, 74), TopRight);
+            healthIcon = CrossIcon(healthGroup, new Vector2(4, -6), 30f);
+            healthNumber = new RollingNumber(healthGroup, "HealthNumber", 3, 44, new Vector2(0, 1), new Vector2(48, 0), new Vector2(0, 1));
+            healthMax = MakeText("HealthMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(54 + healthNumber.Width, -healthNumber.Height + 4), new Vector2(80, 24), new Vector2(0, 0), healthGroup);
+            healthMax.text = "/" + PlayerHealth.MaxHealth;
+            healthCells = CellRow(healthGroup, new Vector2(4, -healthNumber.Height - 6), 232f, 8f);
+
+            staminaGroup = Group("Stamina", TopRight, new Vector2(-30f, -24f - 82f), new Vector2(250, 56), TopRight);
+            staminaIcon = BoltIcon(staminaGroup, new Vector2(8, -4), 24f);
+            staminaNumber = new RollingNumber(staminaGroup, "StaminaNumber", 3, 32, new Vector2(0, 1), new Vector2(48, 0), new Vector2(0, 1));
+            staminaMax = MakeText("StaminaMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(54 + staminaNumber.Width, -staminaNumber.Height + 3), new Vector2(80, 24), new Vector2(0, 0), staminaGroup);
+            staminaMax.text = "/100";
+            staminaCells = CellRow(staminaGroup, new Vector2(4, -staminaNumber.Height - 5), 232f, 5f);
+            healthNumber.Color = HealthRed;
+            staminaNumber.Color = StaminaGreen;
+            healthMax.color = Dim(HealthRed, 0.7f);
+            staminaMax.color = Dim(StaminaGreen, 0.7f);
+        }
+
+        // A battery standing on the left edge, its fill rising with the tank, a thermometer scale beside it and
+        // a marker with the current watts that climbs with the fill.
+        private void BuildBattery()
+        {
+            var body = Group("Battery", Left, new Vector2(34, 30), new Vector2(BatteryWidth, BatteryHeight), new Vector2(0, 0.5f));
+            MakeImage("Back", body, new Color(0f, 0f, 0f, 0.55f), Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, stretch: true);
+            batteryFill = MakeImage("Fill", body, TankYellow, new Vector2(0.5f, 0f), new Vector2(0, BatteryPad), new Vector2(BatteryWidth - BatteryPad * 2, 0), new Vector2(0.5f, 0f));
+            // the cells inside the battery: a dark line every 50 W
+            for (var i = 1; i < Cells; i++)
+                MakeImage("Seam" + i, body, new Color(0f, 0f, 0f, 0.55f), new Vector2(0.5f, 0f),
+                    new Vector2(0, BatteryPad + (BatteryHeight - BatteryPad * 2) * i / Cells), new Vector2(BatteryWidth - BatteryPad * 2, 2), new Vector2(0.5f, 0.5f));
+            batteryFrame = Frame(body, Dim(TankYellow, 0.75f), 2f);
+            batteryCap = MakeImage("Cap", body, Dim(TankYellow, 0.75f), new Vector2(0.5f, 1f), new Vector2(0, 2), new Vector2(BatteryWidth * 0.45f, 8), new Vector2(0.5f, 0f));
+
+            // thermometer scale: a tick every 50 W, longer every 100 W; only the ends are labelled
+            var scaleX = BatteryWidth + 6f;
+            var inner = BatteryHeight - BatteryPad * 2;
+            for (var i = 0; i <= Cells; i++)
+            {
+                var major = i % 2 == 0;
+                MakeImage("Tick" + i, body, Dim(TankYellow, major ? 0.6f : 0.35f), new Vector2(0f, 0f),
+                    new Vector2(scaleX, BatteryPad + inner * i / Cells), new Vector2(major ? 12 : 6, 2), new Vector2(0f, 0.5f));
+            }
+            foreach (var end in new[] { Cells }) // the top (the cap); the marker shows the rest
+            {
+                var label = MakeNumberText("Scale" + end, 12, new Vector2(0f, 0f), new Vector2(scaleX + 16, BatteryPad + inner * end / Cells), new Vector2(0f, 0.5f), body);
+                label.text = Mathf.RoundToInt(PlayerNose.TankCapacity * end / Cells).ToString();
+                label.color = Dim(TankYellow, 0.4f);
+            }
+
+            var marker = new GameObject("Marker", typeof(RectTransform));
+            markerRect = Place(marker, body, new Vector2(0f, 0f), new Vector2(BatteryWidth + 2, BatteryPad), new Vector2(120, 30));
+            markerRect.pivot = new Vector2(0f, 0.5f);
+            markerLine = MakeImage("Line", markerRect, TankYellow, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(20, 4), new Vector2(0f, 0.5f));
+            markerNumber = MakeNumberText("Watts", 22, new Vector2(0f, 0.5f), new Vector2(24, 0), new Vector2(0f, 0.5f), markerRect);
+            markerNumber.color = TankYellow;
+        }
+
+        // Bottom-left: what the transmitter holds / what this stage needs.
+        private void BuildStagePower()
+        {
+            stageGroup = Group("StagePower", BottomLeft, new Vector2(30, 30), new Vector2(300, 48), BottomLeft);
+            stageNumber = new RollingNumber(stageGroup, "Stored", 4, 34, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0));
+            stageNumber.Color = StageColor;
+            stageGoal = MakeText("Goal", 24, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(stageNumber.Width + 8, 2), new Vector2(160, 30), new Vector2(0, 0), stageGroup);
+            stageGoal.color = Dim(StageColor, 0.6f);
+        }
+
         private void OnDestroy() => Visible = false;
 
         private void Update()
@@ -128,29 +205,9 @@ namespace CoOpHorror.UI
             if (!canvas.enabled) return;
 
             var health = PlayerHealth.Local;
-            var motor = FirstPersonController.Local;
-            var hp = health != null ? health.Health.Value : 0;
-            healthText.text = GameText.Get("hud.healthLabel");
-            healthNumber.text = hp.ToString("000");
-            healthNumber.color = hp <= 30 ? new Color(1f, 0.35f, 0.3f) : TextColor;
-            SetWidth(healthFill, BarWidth, hp / (float)PlayerHealth.MaxHealth);
-            var stamina = motor != null ? motor.Stamina : 1f;
-            SetWidth(staminaFill, BarWidth, stamina);
-            staminaImage.color = motor != null && motor.Exhausted ? new Color(0.9f, 0.45f, 0.2f) : new Color(0.75f, 0.95f, 0.35f);
-
-            var tank = me.GetComponent<PlayerNose>();
-            var fraction = tank != null ? tank.Fraction : 0f;
-            batteryFill.sizeDelta = new Vector2(batteryFill.sizeDelta.x, (BatteryHeight - 6) * fraction);
-            var flow = tank != null && tank.IsSpawned ? tank.Flow.Value : PlayerNose.FlowNone;
-            batteryImage.color = flow != PlayerNose.FlowNone ? Color.Lerp(TankColor, Color.white, Mathf.PingPong(Time.time * 4f, 0.5f))
-                : tank != null && tank.Fraction >= 1f ? new Color(0.45f, 1f, 0.6f) : TankColor;
-            batteryText.text = GameText.Get(tank != null && tank.IsFull ? "hud.tankLabelFull" : "hud.tankLabel");
-            batteryNumber.text = (tank != null && tank.IsSpawned ? Mathf.FloorToInt(tank.Energy.Value) : 0).ToString("000"); // seven-segment digits only (the label says W)
-            batteryNumber.color = batteryImage.color;
-            var stage = StageDirector.Instance;
-            flashlightText.text = GameText.Format("hud.money", stage != null && stage.IsSpawned ? stage.Money.Value : 0);
-            flashlightText.color = new Color(1f, 0.85f, 0.4f);
-
+            UpdateVitals(health, FirstPersonController.Local);
+            UpdateBattery(me.GetComponent<PlayerNose>());
+            UpdateStagePower();
             UpdateObjective(health);
             UpdateSkillCheck(me.Check);
             UpdateRadio(me);
@@ -162,14 +219,6 @@ namespace CoOpHorror.UI
             promptText.color = me.HoldingUse ? new Color(1f, 0.85f, 0.35f) : TextColor;
             promptRect.anchoredPosition = new Vector2(0, ring.activeSelf ? -RingSize / 2f - 30f : -44f);
 
-            var info = FirstPersonController.CursorCaptured && !FirstPersonController.ViewLocked && me.Target != null && !ring.activeSelf
-                ? me.Target.HoverInfo(me) : string.Empty;
-            if (!string.IsNullOrEmpty(info)) shownInfo = info;
-            infoGroup.alpha = Mathf.MoveTowards(infoGroup.alpha, string.IsNullOrEmpty(info) ? 0f : 1f, Time.deltaTime * (string.IsNullOrEmpty(info) ? 6f : 10f));
-            infoText.text = infoGroup.alpha > 0f ? shownInfo : string.Empty;
-            infoText.rectTransform.anchoredPosition = new Vector2(0, string.IsNullOrEmpty(wanted) ? -44f : -84f);
-
-
             var dead = health != null && health.IsDead.Value;
             reviveText.enabled = dead;
             if (dead)
@@ -178,12 +227,101 @@ namespace CoOpHorror.UI
                 var spectate = watching.HasValue ? GameText.Format("proto.spectating", watching.Value) : GameText.Get("proto.spectatingNobody");
                 reviveText.text = spectate + "\n" + GameText.Format("proto.reviveProgress", health.RevivePercent);
             }
-
-            var near = false;
-            foreach (var monster in TempMonster.All)
-                if (monster != null && monster.IsSpawned && monster.Chasing.Value
-                    && (monster.transform.position - me.transform.position).sqrMagnitude < 16f * 16f) near = true;
             warningText.enabled = false; // no "monster near" text: you hear it
+        }
+
+        // Health rolls toward its value; a hit makes the whole readout jump, flash and shake (hurt decays).
+        private void UpdateVitals(PlayerHealth health, FirstPersonController motor)
+        {
+            var hp = health != null && health.IsSpawned ? health.Health.Value : 0;
+            if (lastHp >= 0f && hp < lastHp)
+            {
+                hurt = Mathf.Clamp01(Mathf.Max(hurt, 0.55f + (lastHp - hp) / 40f));
+                hurtAge = 0f;
+            }
+            lastHp = hp;
+            if (healthShown < 0f) healthShown = hp;
+            healthShown = Mathf.MoveTowards(healthShown, hp, Time.deltaTime * (hp < healthShown ? 38f : 60f));
+            healthNumber.Show(healthShown);
+
+            hurtAge += Time.deltaTime;
+            hurt = Mathf.MoveTowards(hurt, 0f, Time.deltaTime * 1.1f);
+            var low = hp > 0 && hp <= 30;
+            var beat = low ? Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Time.time * 7.5f)), 8f) : 0f; // low health: a heartbeat
+            var throb = hurt * (0.55f + 0.45f * Mathf.Sin(hurtAge * 26f));
+            healthGroup.localScale = Vector3.one * (1f + 0.42f * throb + 0.06f * beat);
+            healthGroup.anchoredPosition = healthHome + Random.insideUnitCircle * (18f * hurt * hurt);
+            healthGroup.localEulerAngles = new Vector3(0f, 0f, Mathf.Sin(hurtAge * 31f) * 6f * hurt);
+            var flash = hurt > 0.05f && Mathf.Repeat(hurtAge * 12f, 1f) < 0.5f ? hurt : 0f;
+            var red = Color.Lerp(HealthRed, Color.white, flash * 0.8f);
+            healthNumber.Color = red;
+            healthMax.color = Dim(red, 0.7f);
+            foreach (var part in healthIcon) part.color = red;
+            Fill(healthCells, healthShown / PlayerHealth.MaxHealth, red);
+
+            var stamina = motor != null ? motor.Stamina : 1f;
+            var tired = motor != null && motor.Exhausted;
+            var green = tired ? Color.Lerp(StaminaGreen, new Color(1f, 0.5f, 0.2f), 0.6f + 0.4f * Mathf.PingPong(Time.time * 3f, 1f)) : StaminaGreen;
+            staminaNumber.Color = green;
+            staminaNumber.Show(stamina * 100f);
+            staminaMax.color = Dim(green, 0.7f);
+            foreach (var part in staminaIcon) part.color = green;
+            Fill(staminaCells, stamina, green);
+        }
+
+        private void UpdateBattery(PlayerNose tank)
+        {
+            var energy = tank != null && tank.IsSpawned ? tank.Energy.Value : 0f;
+            tankShown = Mathf.Lerp(tankShown, energy, 1f - Mathf.Exp(-Time.deltaTime * 10f));
+            if (Mathf.Abs(tankShown - energy) < 0.5f) tankShown = energy;
+            var fraction = Mathf.Clamp01(tankShown / PlayerNose.TankCapacity);
+            var inner = BatteryHeight - BatteryPad * 2;
+            batteryFill.rectTransform.sizeDelta = new Vector2(BatteryWidth - BatteryPad * 2, inner * fraction);
+            var flow = tank != null && tank.IsSpawned ? tank.Flow.Value : PlayerNose.FlowNone;
+            var full = tank != null && tank.IsFull;
+            var color = full ? Color.Lerp(TankYellow, Color.white, 0.25f + 0.25f * Mathf.PingPong(Time.time * 3f, 1f))
+                : flow != PlayerNose.FlowNone ? Color.Lerp(TankYellow, Color.white, Mathf.PingPong(Time.time * 4f, 0.45f))
+                : TankYellow;
+            batteryFill.color = color;
+            markerRect.anchoredPosition = new Vector2(BatteryWidth + 2, BatteryPad + inner * fraction);
+            markerLine.color = color;
+            markerNumber.color = color;
+            markerNumber.text = Mathf.RoundToInt(tankShown).ToString();
+            var frame = full ? color : Dim(TankYellow, 0.75f);
+            foreach (var side in batteryFrame) side.color = frame;
+            batteryCap.color = frame;
+        }
+
+        // The transmitter's stored power. Rises in small digital ticks (a blip and a pop each), rolling the digits;
+        // falls by rolling straight down.
+        private void UpdateStagePower()
+        {
+            var tx = Transmitter.Instance;
+            var on = tx != null && tx.IsSpawned;
+            stageGroup.gameObject.SetActive(on);
+            if (!on) { stageTicked = -1; return; }
+            var target = tx.StoredWatts;
+            if (stageTicked < 0) { stageTicked = target; stageRolled = target; }
+            if (target < stageTicked) stageTicked = target;
+            else if (target > stageTicked && Time.time >= nextStageTick)
+            {
+                stageTicked += Mathf.Clamp(Mathf.CeilToInt((target - stageTicked) * 0.25f), 1, 250);
+                nextStageTick = Time.time + 0.08f;
+                stagePop = 1f;
+                stageTickHigh = !stageTickHigh;
+                var cam = Camera.main;
+                if (cam != null) ProtoAudio.PlayPitched(ProtoSound.Pop, cam.transform.position, 0.14f, stageTickHigh ? 1.55f : 1.3f);
+            }
+            stageRolled = Mathf.Lerp(stageRolled, stageTicked, 1f - Mathf.Exp(-Time.deltaTime * 16f));
+            if (Mathf.Abs(stageRolled - stageTicked) < 0.02f) stageRolled = stageTicked;
+            stagePop = Mathf.MoveTowards(stagePop, 0f, Time.deltaTime * 7f);
+            stageGroup.localScale = Vector3.one * (1f + 0.12f * stagePop);
+            var done = tx.IsFull;
+            var baseColor = done ? new Color(0.45f, 1f, 0.6f) : StageColor;
+            stageNumber.Color = Color.Lerp(baseColor, Color.white, stagePop * 0.7f);
+            stageNumber.Show(stageRolled);
+            stageGoal.text = "/" + tx.RequiredWatts + "W";
+            stageGoal.color = Dim(baseColor, 0.6f);
         }
 
         private void UpdateObjective(PlayerHealth health)
@@ -191,32 +329,23 @@ namespace CoOpHorror.UI
             var stage = StageDirector.Instance;
             var transmitter = Transmitter.Instance;
             var phase = stage != null && stage.IsSpawned ? stage.Phase.Value : StagePhase.Exploring;
-            var objective = string.Empty;
             var banner = string.Empty;
             var bannerColor = new Color(0.45f, 1f, 0.6f);
 
             switch (phase)
             {
                 case StagePhase.Exploring:
-                    var door = stage != null ? stage.ShipDoor : null;
-                    if (door != null && door.IsSpawned && !door.Open.Value) objective = GameText.Get("proto.objectiveDoor");
-                    else if (transmitter == null || !transmitter.IsSpawned) objective = string.Empty;
-                    else if (transmitter.Phase.Value == TransmitterPhase.Charging) objective = GameText.Format("proto.objective", transmitter.StoredWatts, transmitter.RequiredWatts);
-                    else
+                    if (transmitter != null && transmitter.IsSpawned && transmitter.Phase.Value != TransmitterPhase.Charging)
                     {
-                        objective = GameText.Get("proto.settling");
                         banner = GameText.Get("proto.settlingBanner");
                         bannerColor = Electric;
                     }
                     break;
                 case StagePhase.Blackout:
-                    objective = GameText.Get("proto.objectiveReturn");
-                    if (stage.InShip(PlayerInteractor.Local.transform.position)) objective = GameText.Get("proto.objectiveLaunch");
                     banner = Mathf.PingPong(Time.unscaledTime, 1f) > 0.3f ? GameText.Get("proto.blackout") : string.Empty;
                     bannerColor = new Color(1f, 0.35f, 0.25f);
                     break;
                 case StagePhase.Launching:
-                    objective = GameText.Format("proto.launching", Mathf.CeilToInt(stage.LaunchRemaining));
                     // the facility went dark with the transmitter: run back
                     if (!stage.InShip(PlayerInteractor.Local.transform.position))
                     {
@@ -234,7 +363,6 @@ namespace CoOpHorror.UI
                     bannerColor = new Color(1f, 0.3f, 0.25f);
                     break;
             }
-            objectiveText.text = string.Empty; // objectives are learned by playing, not read
             // the new map's country and level, for a few seconds after it is built
             var map = CoOpHorror.Map.StageMap.Instance;
             if (string.IsNullOrEmpty(banner) && phase == StagePhase.Exploring && map != null && map.IsSpawned && map.Built != null)
@@ -295,26 +423,77 @@ namespace CoOpHorror.UI
 
         // ---------- building blocks ----------
 
-        private static void SetWidth(RectTransform fill, float width, float fraction) =>
-            fill.sizeDelta = new Vector2((width - 4) * Mathf.Clamp01(fraction), fill.sizeDelta.y);
+        private static Color Dim(Color c, float alpha) => new(c.r, c.g, c.b, c.a * alpha);
 
-        private RectTransform MakeBar(string name, Vector2 anchor, Vector2 position, Vector2 size, Color color, out Image fillImage)
+        // Lights the first fraction of the cells (the last one partly).
+        private static void Fill(Image[] cells, float fraction, Color color)
         {
-            var back = MakeImage(name + "Back", canvas.transform, new Color(0f, 0f, 0f, 0.6f), anchor, position, size, new Vector2(0, 1));
-            var fill = MakeImage(name + "Fill", back.transform, color, new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(size.x - 4, size.y - 4), new Vector2(0, 0.5f));
-            fillImage = fill;
-            return fill.rectTransform;
+            var lit = Mathf.Clamp01(fraction) * cells.Length;
+            for (var i = 0; i < cells.Length; i++)
+            {
+                var amount = Mathf.Clamp01(lit - i);
+                cells[i].color = amount <= 0f ? CellOff : Color.Lerp(CellOff, color, 0.25f + 0.75f * amount);
+            }
         }
 
-        private RectTransform MakeVerticalBar(string name, Vector2 anchor, Vector2 position, Vector2 size, Color color, out Image fillImage)
+        private Image[] CellRow(RectTransform parent, Vector2 position, float width, float height)
         {
-            var back = MakeImage(name + "Back", canvas.transform, new Color(0f, 0f, 0f, 0.6f), anchor, position, size, new Vector2(0, 0.5f));
-            var cap = MakeImage(name + "Cap", back.transform, new Color(0f, 0f, 0f, 0.6f), new Vector2(0.5f, 1f), new Vector2(0, 6), new Vector2(size.x * 0.45f, 6), new Vector2(0.5f, 1f));
-            cap.rectTransform.pivot = new Vector2(0.5f, 0f);
-            cap.rectTransform.anchoredPosition = Vector2.zero;
-            var fill = MakeImage(name + "Fill", back.transform, color, new Vector2(0.5f, 0f), new Vector2(0, 3), new Vector2(size.x - 6, size.y - 6), new Vector2(0.5f, 0f));
-            fillImage = fill;
-            return fill.rectTransform;
+            var cells = new Image[Cells];
+            var step = width / Cells;
+            for (var i = 0; i < Cells; i++)
+                cells[i] = MakeImage("Cell" + i, parent, CellOff, new Vector2(0, 1), position + new Vector2(i * step, 0), new Vector2(step - 3f, height), new Vector2(0, 1));
+            return cells;
+        }
+
+        // A medical plus made of two bars.
+        private Image[] CrossIcon(RectTransform parent, Vector2 position, float size)
+        {
+            var bar = size * 0.32f;
+            return new[]
+            {
+                MakeImage("CrossH", parent, HealthRed, new Vector2(0, 1), position + new Vector2(0, -(size - bar) / 2f), new Vector2(size, bar), new Vector2(0, 1)),
+                MakeImage("CrossV", parent, HealthRed, new Vector2(0, 1), position + new Vector2((size - bar) / 2f, 0), new Vector2(bar, size), new Vector2(0, 1)),
+            };
+        }
+
+        // A lightning bolt made of three slanted bars.
+        private Image[] BoltIcon(RectTransform parent, Vector2 position, float size)
+        {
+            var w = size * 0.26f;
+            var a = MakeImage("BoltA", parent, StaminaGreen, new Vector2(0, 1), position + new Vector2(size * 0.42f, -size * 0.25f), new Vector2(w, size * 0.6f), new Vector2(0.5f, 0.5f));
+            a.rectTransform.localEulerAngles = new Vector3(0, 0, -25f);
+            var b = MakeImage("BoltB", parent, StaminaGreen, new Vector2(0, 1), position + new Vector2(size * 0.4f, -size * 0.5f), new Vector2(size * 0.62f, w), new Vector2(0.5f, 0.5f));
+            var c = MakeImage("BoltC", parent, StaminaGreen, new Vector2(0, 1), position + new Vector2(size * 0.38f, -size * 0.75f), new Vector2(w, size * 0.6f), new Vector2(0.5f, 0.5f));
+            c.rectTransform.localEulerAngles = new Vector3(0, 0, -25f);
+            return new[] { a, b, c };
+        }
+
+        // Four thin sides around `parent`.
+        private Image[] Frame(RectTransform parent, Color color, float thickness)
+        {
+            Image Side(string name, Vector2 min, Vector2 max, Vector2 size)
+            {
+                var image = MakeImage(name, parent, color, Vector2.zero, Vector2.zero, size, new Vector2(0.5f, 0.5f));
+                var rect = image.rectTransform;
+                rect.anchorMin = min; rect.anchorMax = max;
+                rect.pivot = new Vector2((min.x + max.x) / 2f, (min.y + max.y) / 2f);
+                rect.anchoredPosition = Vector2.zero;
+                return image;
+            }
+            return new[]
+            {
+                Side("FrameTop", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, thickness)),
+                Side("FrameBottom", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, thickness)),
+                Side("FrameLeft", new Vector2(0, 0), new Vector2(0, 1), new Vector2(thickness, 0)),
+                Side("FrameRight", new Vector2(1, 0), new Vector2(1, 1), new Vector2(thickness, 0)),
+            };
+        }
+
+        private RectTransform Group(string name, Vector2 anchor, Vector2 position, Vector2 size, Vector2 pivot)
+        {
+            var rect = Place(new GameObject(name, typeof(RectTransform)), canvas.transform, anchor, position, size);
+            rect.pivot = pivot;
+            return rect;
         }
 
         private Image MakeRingImage(string name, Transform parent, Color color, bool filled)
@@ -336,21 +515,22 @@ namespace CoOpHorror.UI
             return image;
         }
 
-        private Image MakeImage(string name, Transform parent, Color color, Vector2 anchor, Vector2 position, Vector2 size, Vector2 pivot)
+        private static Image MakeImage(string name, Transform parent, Color color, Vector2 anchor, Vector2 position, Vector2 size, Vector2 pivot, bool stretch = false)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             var rect = Place(go, parent, anchor, position, size);
             rect.pivot = pivot;
+            if (stretch) { rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero; }
             var image = go.GetComponent<Image>();
             image.color = color;
             image.raycastTarget = false;
             return image;
         }
 
-        private Text MakeText(string name, int size, TextAnchor alignment, Vector2 anchor, Vector2 position, Vector2 box, Vector2 pivot)
+        private Text MakeText(string name, int size, TextAnchor alignment, Vector2 anchor, Vector2 position, Vector2 box, Vector2 pivot, Transform parent = null)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Text), typeof(Outline));
-            var rect = Place(go, canvas.transform, anchor, position, box);
+            var rect = Place(go, parent != null ? parent : canvas.transform, anchor, position, box);
             rect.pivot = pivot;
             var text = go.GetComponent<Text>();
             text.font = GameText.UiFont;
@@ -364,6 +544,15 @@ namespace CoOpHorror.UI
             return text;
         }
 
+        // Seven-segment digits (DSEG7) for plain numbers.
+        private Text MakeNumberText(string name, int size, Vector2 anchor, Vector2 position, Vector2 pivot, Transform parent)
+        {
+            var text = MakeText(name, size, TextAnchor.MiddleLeft, anchor, position, new Vector2(120, size + 8), pivot, parent);
+            if (GameText.NumberFont != null) text.font = GameText.NumberFont;
+            text.fontSize = size;
+            return text;
+        }
+
         // Only the key, no explanation: [ LEFT MOUSE ], [ HOLD LEFT MOUSE ], [ HOLD E ].
         private static string KeyPrompt(PlayerInteractor me)
         {
@@ -371,8 +560,8 @@ namespace CoOpHorror.UI
             if (TempMonster.LocalPinned) return "[ A ]  [ D ]"; // shake the clock spider off your back
             if (PlayerReviver.LocalLookingAtBody) keys.Add("[ HOLD E ]");
             if (me.Target is ShipMic) keys.Add("[ HOLD V ]");
-            // an appliance (or the fan crawler posing as one) shows only its watts and an outline
-            if (me.Target is Appliance || me.Target is TempMonster { Mode: { Value: CreatureMode.Disguised } })
+            // anything the nose drinks from (or the fan crawler posing as one) only gets the yellow outline
+            if (me.Target is IChargeGauge || me.Target is Transmitter)
                 return string.Join("   ", keys);
             switch (me.TargetKind)
             {
@@ -383,29 +572,6 @@ namespace CoOpHorror.UI
             if (me.TargetKindRight == InteractKind.Hold) keys.Add("[ HOLD RIGHT MOUSE ]");
             if (keys.Count == 0 && me.HoldingUse) keys.Add("[ HOLD MOUSE ]");
             return string.Join("   ", keys);
-        }
-
-        // Seven-segment digits (DSEG7) for plain numbers.
-        private Text MakeNumber(string name, int size, Vector2 anchor, Vector2 position, Vector2 pivot)
-        {
-            var text = MakeText(name, size, TextAnchor.UpperLeft, anchor, position, new Vector2(160, size + 8), pivot);
-            if (GameText.NumberFont != null) text.font = GameText.NumberFont;
-            text.fontSize = size;
-            return text;
-        }
-
-        private void MakePanel(string name, Vector2 anchor, Vector2 position, Vector2 size, Vector2 pivot)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline));
-            var rect = Place(go, canvas.transform, anchor, position, size);
-            rect.pivot = pivot;
-            go.transform.SetAsFirstSibling();
-            var image = go.GetComponent<Image>();
-            image.color = new Color(0.02f, 0.05f, 0.05f, 0.55f);
-            image.raycastTarget = false;
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.35f, 0.95f, 1f, 0.35f);
-            outline.effectDistance = new Vector2(2f, -2f);
         }
 
         private static RectTransform Place(GameObject go, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)

@@ -17,6 +17,9 @@ namespace CoOpHorror.Gameplay
     public sealed class ChargeGauge : MonoBehaviour
     {
         public const int Segments = 10;
+        // Switched off (2026-12-09 응태): the unlit teal cells floated above things in the dark and showed through
+        // fridge doors and shelves. Only lamps, which have light of their own, glow now.
+        public static bool ShowInWorld = false;
         public static readonly Color FullColor = new(0.35f, 1f, 0.75f);
         public static readonly Color EmptyColor = new(0.08f, 0.12f, 0.12f, 0.85f);
 
@@ -71,7 +74,7 @@ namespace CoOpHorror.Gameplay
             if (source == null) return;
             var fraction = Mathf.Clamp01(source.GaugeFraction);
             if (!Mathf.Approximately(fraction, lastFraction)) { lastChange = Time.time; lastFraction = fraction; }
-            var show = source.GaugeCharging || (fraction > 0f && Time.time - lastChange < (fraction >= 1f ? 1.2f : 2.5f));
+            var show = ShowInWorld && (source.GaugeCharging || (fraction > 0f && Time.time - lastChange < (fraction >= 1f ? 1.2f : 2.5f)));
             visible = Mathf.MoveTowards(visible, show ? 1f : 0f, Time.deltaTime * 4f);
             row.gameObject.SetActive(visible > 0.01f);
             if (visible <= 0.01f) { filled = FilledCells(fraction); return; }

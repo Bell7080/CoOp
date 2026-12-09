@@ -202,37 +202,43 @@ namespace CoOpHorror.UI
             ProtoAudio.Play(ProtoSound.Shatter, item.Bounds.center, 0.8f);
             ProtoAudio.Play(ProtoSound.Pop, item.Bounds.center, 0.5f);
         }
-        // White outer outline (2026-12-06 우성): every appliance that still holds power shows a faint one all the
-        // time, and the one you aim at (anything the nose can drink from) a strong one. The fan creature wears the
-        // same faint line while it is disguised, so it never stands out from a real fan.
-        public const float FaintOutline = 0.22f, AimedOutline = 0.9f;
+        // Thin yellow outer outline (2026-12-09 응태): only on the thing you aim at that the nose can drink from (an
+        // appliance or fixture with power left, a creature battery, or the fan crawler posing as an appliance, so it
+        // never stands out from a real one). Nothing glows while nobody looks at it. It snaps on with a short flash
+        // the moment the aim "recognises" the thing, then settles.
+        public const float AimedOutline = 0.95f;
+        public static readonly Color OutlineRgb = new(1f, 0.84f, 0.12f);
         private static readonly int OutlineColor = Shader.PropertyToID("_Color");
-        private static readonly Color OutlineRgb = new(1f, 0.96f, 0.86f);
+        private static readonly int OutlineWidth = Shader.PropertyToID("_Width");
+        private static readonly int OutlineMinPx = Shader.PropertyToID("_MinPx");
+        private Interactable recognised;
+        private float recognisedAt;
         private void UpdateHalo()
         {
             var me = PlayerInteractor.Local;
             var viewing = CctvView.Viewing;
             var target = me != null && !viewing && me.Target is IChargeGauge ? me.Target : null;
             if (target is Appliance app && (app.IsGone || app.IsEmpty)) target = null;
+            if (target is CreatureBattery battery && !battery.NoseDrainable) target = null;
+            if (target != recognised) { recognised = target; recognisedAt = Time.time; }
             if (outline == null || outlineMask == null) return;
             if (target != null) EnsureHalo(target);
-            if (!viewing)
-            {
-                foreach (var a in Appliance.All)
-                    if (a != null && a.IsSpawned && !a.IsGone && !a.IsEmpty) EnsureHalo(a);
-                foreach (var m in TempMonster.All)
-                    if (m != null && m.IsSpawned && m.Mode.Value == CreatureMode.Disguised) EnsureHalo(m);
-            }
+            var age = Time.time - recognisedAt;
+            var aimed = AimedOutline * Mathf.Clamp01(age / 0.06f);
+            var pop = Mathf.Clamp01(1f - age / 0.25f);   // brighter and a touch wider right after it is recognised
             for (var h = halos.Count - 1; h >= 0; h--)
             {
                 var halo = halos[h];
                 if (halo.Target == null) { halos.RemoveAt(h); continue; }
-                var alpha = halo.Target == target ? AimedOutline : !viewing && Faint(halo.Target) ? FaintOutline : 0f;
-                if (!Mathf.Approximately(alpha, halo.Alpha))
+                var alpha = halo.Target == target ? aimed : 0f;
+                if (alpha > 0f || halo.Alpha != 0f)
                 {
                     halo.Alpha = alpha;
                     block.Clear();
-                    block.SetColor(OutlineColor, new Color(OutlineRgb.r, OutlineRgb.g, OutlineRgb.b, alpha));
+                    var rgb = Color.Lerp(OutlineRgb, Color.white, pop * 0.5f);
+                    block.SetColor(OutlineColor, new Color(rgb.r, rgb.g, rgb.b, alpha));
+                    block.SetFloat(OutlineWidth, Mathf.Lerp(0.0035f, 0.007f, pop));
+                    block.SetFloat(OutlineMinPx, Mathf.Lerp(1f, 1.8f, pop));
                     foreach (var pair in halo.Parts) if (pair.glow != null && pair.line) pair.glow.SetPropertyBlock(block);
                 }
                 foreach (var pair in halo.Parts)
@@ -242,14 +248,6 @@ namespace CoOpHorror.UI
                 }
             }
         }
-
-        // Shown faintly while nobody aims at it: an appliance with power left, or the disguised fan creature.
-        private static bool Faint(Interactable target) => target switch
-        {
-            Appliance a => a.IsSpawned && !a.IsGone && !a.IsEmpty,
-            TempMonster m => m.IsSpawned && m.Mode.Value == CreatureMode.Disguised,
-            _ => false,
-        };
 
         private void EnsureHalo(Interactable target)
         {
