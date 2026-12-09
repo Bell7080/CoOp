@@ -6,7 +6,12 @@ namespace CoOpHorror.Player
     // players see it too), into turns first, and in small glances while the mole is calm. They can also grow
     // (Size, e.g. for a scare or a surprised look). Each eyeball sits on a pivot at its centre, carried by the bones exactly as its socket's rim is skinned
     // (tools/blender/make_eyeballs.py, ElecMolePrototypeSetup.AttachEyeballs); a sphere turning or growing in
-    // place never opens a gap with its socket. Purely presentational; never writes gameplay state.
+    // place never opens a gap with its socket.
+    // The eyes are also the mole's bulbs: with the torch on they glow warm white, a small light at them lights
+    // the face around, and everyone else sees the torch beam come out of them. While the nose drinks power in,
+    // they go into a frenzy: rolled up, trembling, swollen and flickering hot red, like someone seized by a
+    // spirit. Everything here is driven by replicated state (torch on, nose flow, aim pitch), so every player
+    // sees the same. Purely presentational; never writes gameplay state.
     public sealed class MoleEyeballs : MonoBehaviour
     {
         public Transform LeftEye;   // pivots; their rest rotation is the model's own frame (+Z forward, +X right)
@@ -52,6 +57,28 @@ namespace CoOpHorror.Player
         [Range(0.5f, 2f)] public float Size = 1f;
         public float SizeSmoothing = 0.08f;
 
+        // Bulb: the eyes' glow with the torch on, and the small light they shed on the face.
+        public Color TorchGlow = new(1f, 0.93f, 0.78f);
+        public float TorchGlowIntensity = 1.6f;
+        public float BulbRange = 2.2f;
+        public float BulbIntensity = 0.35f;
+        // Frenzy while drinking power in.
+        public Color FrenzyGlow = new(1f, 0.02f, 0.01f);
+        public float FrenzyGlowIntensity = 3f;
+        public float FrenzyLookUp = -24f;     // degrees (negative = up)
+        public float FrenzyShake = 4f;        // degrees of tremble
+        public float FrenzySize = 1.25f;
+        public float FrenzyRamp = 0.25f;      // seconds to go in or out
+
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private PlayerFlashlight torch;
+        private PlayerNose nose;
+        private PlayerHealth health;
+        private Renderer[] eyeRenderers;
+        private MaterialPropertyBlock glowBlock;
+        private Light bulb;
+        private float frenzy, frenzyVelocity, torchGlow, torchVelocity;
+
         private FirstPersonController motor;
         private Quaternion leftRest, rightRest;
         private Vector3 leftScale, rightScale;
@@ -62,6 +89,23 @@ namespace CoOpHorror.Player
         private void Awake()
         {
             motor = GetComponent<FirstPersonController>();
+            torch = GetComponent<PlayerFlashlight>();
+            nose = GetComponent<PlayerNose>();
+            health = GetComponent<PlayerHealth>();
+            var list = new System.Collections.Generic.List<Renderer>();
+            if (LeftEye != null) list.AddRange(LeftEye.GetComponentsInChildren<Renderer>(true));
+            if (RightEye != null) list.AddRange(RightEye.GetComponentsInChildren<Renderer>(true));
+            eyeRenderers = list.ToArray();
+            glowBlock ??= new MaterialPropertyBlock();
+            if (bulb == null && (LeftEye != null || RightEye != null) && Application.isPlaying)
+            {
+                var go = new GameObject("EyeBulb");
+                go.transform.SetParent(transform, false);
+                bulb = go.AddComponent<Light>();
+                bulb.type = LightType.Point;
+                bulb.shadows = LightShadows.None;
+                bulb.enabled = false;
+            }
             if (LeftEye != null) { leftRest = LeftEye.localRotation; leftScale = LeftEye.localScale; }
             if (RightEye != null) { rightRest = RightEye.localRotation; rightScale = RightEye.localScale; }
             lastYaw = transform.eulerAngles.y;
@@ -98,7 +142,61 @@ namespace CoOpHorror.Player
                 Mathf.Clamp(turnRate * TurnLead + glance.y * calm, -MaxYaw, MaxYaw));
             look = Vector2.SmoothDamp(look, target, ref lookVelocity, Smoothing, 2000f, dt);
             size = Mathf.SmoothDamp(size, Size, ref sizeVelocity, SizeSmoothing, 20f, dt);
-            Apply(look, size);
+
+            // bulb and frenzy (replicated: torch on, nose drinking in)
+            var alive = health == null || !health.IsDead.Value;
+            var torchOn = alive && torch != null && torch.IsSpawned && torch.On.Value;
+            var drinking = alive && nose != null && nose.IsSpawned && nose.Flow.Value == PlayerNose.FlowIn;
+            torchGlow = Mathf.SmoothDamp(torchGlow, torchOn ? 1f : 0f, ref torchVelocity, 0.06f, 100f, dt);
+            frenzy = Mathf.SmoothDamp(frenzy, drinking ? 1f : 0f, ref frenzyVelocity, FrenzyRamp, 100f, dt);
+
+            var shownLook = look;
+            var shownSize = size;
+            if (frenzy > 0.001f)
+            {
+                // rolled up, trembling fast and unevenly, swelling with the gulps
+                var t = Time.time;
+                var shake = new Vector2(
+                    Mathf.PerlinNoise(t * 23f, 0.3f) - 0.5f + 0.4f * Mathf.Sin(t * 61f),
+                    Mathf.PerlinNoise(0.7f, t * 27f) - 0.5f + 0.4f * Mathf.Sin(t * 53f + 1f)) * (2f * FrenzyShake);
+                shownLook = Vector2.Lerp(look, new Vector2(FrenzyLookUp, 0f) + shake, frenzy);
+                shownSize = size * Mathf.Lerp(1f, FrenzySize + 0.08f * Mathf.Sin(t * 14f), frenzy);
+            }
+            Apply(shownLook, shownSize);
+            Glow(torchGlow, frenzy);
+        }
+
+        private void Glow(float torchAmount, float frenzyAmount)
+        {
+            var flicker = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 31f, 0.5f) + 0.15f * Mathf.Sin(Time.time * 47f);
+            var torchColor = TorchGlow * (TorchGlowIntensity * torchAmount);
+            var frenzyColor = FrenzyGlow * (FrenzyGlowIntensity * frenzyAmount * flicker);
+            var emission = Color.Lerp(torchColor, frenzyColor, frenzyAmount);
+            glowBlock.SetColor(EmissionId, emission);
+            foreach (var r in eyeRenderers) if (r != null) r.SetPropertyBlock(glowBlock);
+
+            var lit = Mathf.Max(torchAmount, frenzyAmount);
+            if (bulb != null)
+            {
+                bulb.enabled = lit > 0.01f;
+                if (bulb.enabled)
+                {
+                    bulb.transform.position = EyesMiddle() + transform.forward * 0.3f + transform.up * 0.12f;   // ahead of the face, over the nose
+                    bulb.color = Color.Lerp(TorchGlow, FrenzyGlow, frenzyAmount);
+                    bulb.range = BulbRange * Mathf.Lerp(1f, 1.5f, frenzyAmount);
+                    bulb.intensity = BulbIntensity * Mathf.Max(torchAmount, frenzyAmount * 2.2f * flicker);
+                }
+            }
+
+            // everyone else sees the torch beam come out of the eyes (your own stays by your view, for its shadows)
+            if (torch != null && torch.IsSpawned && !torch.IsOwner && torch.Beam != null && torch.Beam.enabled)
+                torch.Beam.transform.position = EyesMiddle();
+        }
+
+        private Vector3 EyesMiddle()
+        {
+            if (LeftEye != null && RightEye != null) return (LeftEye.position + RightEye.position) * 0.5f;
+            return LeftEye != null ? LeftEye.position : RightEye != null ? RightEye.position : transform.position;
         }
 
         // Puts the eyes in their sockets for the current pose, rolled by look (degrees: x down, y right) and

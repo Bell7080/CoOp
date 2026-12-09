@@ -16,6 +16,7 @@ namespace CoOpHorror.Player
         private PlayerHealth health;
         private FirstPersonController motor;
         private Light beam;
+        public Light Beam => beam;   // MoleEyeballs moves it to the eyes for everyone else
 
         private void Awake()
         {

@@ -337,6 +337,12 @@ namespace CoOpHorror.Editor
             }
             var material = Mat("MoleEyeWhite", Color.white, tex: AssetDatabase.LoadAssetAtPath<Texture2D>(EyeTexture));
             material.SetFloat("_Smoothness", 0.55f);   // a wet glint
+            // lit up by MoleEyeballs (torch on, drinking power): the white glows, the pupil (dark in the map) stays dark
+            material.EnableKeyword("_EMISSION");
+            material.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(EyeTexture));
+            material.SetColor("_EmissionColor", new Color(0.02f, 0.02f, 0.02f));   // not black: URP would switch emission off (as the lamp glow materials)
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            EditorUtility.SetDirty(material);
             return material;
         }
     }
