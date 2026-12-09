@@ -104,7 +104,7 @@ namespace CoOpHorror.Gameplay
             for (var k = 0; k < count; k++)
             {
                 var c = Hits[k].collider;
-                if (c == null || (ignore != null && c.transform.IsChildOf(ignore)) || c is CharacterController) continue;
+                if (c == null || (ignore != null && c.transform.IsChildOf(ignore)) || SkinnedHitboxes.IsPlayerBody(c)) continue;
                 if (!found || Hits[k].distance < best.distance) { best = Hits[k]; found = true; }
             }
             return found;

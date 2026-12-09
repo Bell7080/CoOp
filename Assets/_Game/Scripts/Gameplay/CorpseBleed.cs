@@ -93,7 +93,7 @@ namespace CoOpHorror.Gameplay
             var found = false;
             foreach (var h in hits)
             {
-                if (h.collider.transform.IsChildOf(transform) || h.collider is CharacterController) continue;
+                if (h.collider.transform.IsChildOf(transform) || SkinnedHitboxes.IsPlayerBody(h.collider)) continue;
                 var body = h.collider.attachedRigidbody;
                 if (body != null && !body.isKinematic) continue;
                 if (h.distance < best) { best = h.distance; point = h.point; found = true; }

@@ -175,6 +175,7 @@ namespace CoOpHorror.Editor
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             }
+            ElecMoleHitboxes.Fit(root, false); // HIGHEST RULE (AGENTS.md): what is seen is solid, exactly
             return PrefabUtility.SaveAsPrefabAsset(root, $"{KitDecorDir}/{id}.prefab");
         }
 

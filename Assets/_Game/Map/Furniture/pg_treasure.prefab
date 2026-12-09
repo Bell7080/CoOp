@@ -75,7 +75,7 @@ GameObject:
   - component: {fileID: 4024555661214818087}
   - component: {fileID: 3042742027486456028}
   - component: {fileID: 6631011476418965326}
-  - component: {fileID: 4958323947508743313}
+  - component: {fileID: 1966070245913086976}
   m_Layer: 0
   m_Name: Carcass
   m_TagString: Untagged
@@ -156,7 +156,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &4958323947508743313
+--- !u!64 &1966070245913086976
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -366,7 +366,7 @@ GameObject:
   - component: {fileID: 2533867829551423593}
   - component: {fileID: 8831245580693211171}
   - component: {fileID: 2519220435718610236}
-  - component: {fileID: 32222231815736783}
+  - component: {fileID: 7316531471955911923}
   m_Layer: 0
   m_Name: lid
   m_TagString: Untagged
@@ -446,8 +446,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &32222231815736783
-BoxCollider:
+--- !u!64 &7316531471955911923
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -464,6 +464,7 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.8977775, y: 0.5287312, z: 0.1986744}
-  m_Center: {x: 1.1641532e-10, y: 0.0011289282, z: 0.5239875}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -7699666271181864620, guid: 98d76041915c20148954f5cfb2f3b69b, type: 3}

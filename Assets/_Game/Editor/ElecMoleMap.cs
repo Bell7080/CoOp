@@ -478,6 +478,7 @@ namespace CoOpHorror.Editor
             if (room == null) throw new System.InvalidOperationException("Room_Ship not found");
             ShipDetail(room.transform);
             SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
+            ElecMoleHitboxes.FitShip();
             AssetDatabase.SaveAssets();
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(room.scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(room.scene);

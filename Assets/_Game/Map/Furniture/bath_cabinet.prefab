@@ -61,7 +61,7 @@ GameObject:
   - component: {fileID: 75133356525398798}
   - component: {fileID: 8057774417095920945}
   - component: {fileID: 6363183162653014120}
-  - component: {fileID: 8382956644471185710}
+  - component: {fileID: 8227351307025990391}
   m_Layer: 0
   m_Name: door
   m_TagString: Untagged
@@ -143,8 +143,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &8382956644471185710
-BoxCollider:
+--- !u!64 &8227351307025990391
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -161,9 +161,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1.7631162, y: 3.3631165, z: 0.2}
-  m_Center: {x: 0.8815581, y: 1.6815583, z: 0}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 5779197439840542771, guid: f8c83aaf199a114418fc42802af821d0, type: 3}
 --- !u!1 &2987220416029227859
 GameObject:
   m_ObjectHideFlags: 0
@@ -175,7 +176,7 @@ GameObject:
   - component: {fileID: 2467811554549506537}
   - component: {fileID: 1553942111131807308}
   - component: {fileID: 3635602628321794694}
-  - component: {fileID: 3244305052297994779}
+  - component: {fileID: 1622104312458425865}
   m_Layer: 0
   m_Name: bathroomCabinet
   m_TagString: Untagged
@@ -255,7 +256,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &3244305052297994779
+--- !u!64 &1622104312458425865
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

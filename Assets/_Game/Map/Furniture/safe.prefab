@@ -156,7 +156,7 @@ GameObject:
   - component: {fileID: 8916938006725278766}
   - component: {fileID: 3816575667225784700}
   - component: {fileID: 2757610230609697870}
-  - component: {fileID: 9014470204774856109}
+  - component: {fileID: 3766099570880776472}
   m_Layer: 0
   m_Name: door_hingeR
   m_TagString: Untagged
@@ -236,8 +236,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &9014470204774856109
-BoxCollider:
+--- !u!64 &3766099570880776472
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -254,9 +254,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.57012963, y: 0.03918418, z: 0.378}
-  m_Center: {x: 0, y: -0.19582604, z: 0.21}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -8941686998651476242, guid: 57ebd8cd271aca042b3e26f69de4488c, type: 3}
 --- !u!1 &2058834017005790581
 GameObject:
   m_ObjectHideFlags: 0
@@ -268,7 +269,7 @@ GameObject:
   - component: {fileID: 9188565389263640817}
   - component: {fileID: 6452110129844395251}
   - component: {fileID: 2915576941592831400}
-  - component: {fileID: 7208611689578847957}
+  - component: {fileID: 6303909035114294286}
   m_Layer: 0
   m_Name: Carcass
   m_TagString: Untagged
@@ -349,7 +350,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &7208611689578847957
+--- !u!64 &6303909035114294286
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

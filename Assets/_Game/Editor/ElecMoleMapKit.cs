@@ -123,6 +123,7 @@ namespace CoOpHorror.Editor
             go.name = name;
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             AddGauge(go);
+            ElecMoleHitboxes.FitPrefabRoot(go); // HIGHEST RULE (AGENTS.md): colliders cut from the model
             if (placed && go.GetComponent<MapPlaced>() == null) go.AddComponent<MapPlaced>();
             var path = $"{KitNetDir}/{name}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -786,6 +787,7 @@ namespace CoOpHorror.Editor
                                 if (z.Kind == ZoneKind.Inside) Object.DestroyImmediate(z.gameObject);
                     }
                 }
+                ElecMoleHitboxes.Fit(root, false); // HIGHEST RULE (AGENTS.md): its own meshes, panels included
                 var path = $"{KitFurnitureDir}/{def.Id}.prefab";
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
                 if (piece.Openable && netPrefabs != null)

@@ -61,6 +61,7 @@ namespace CoOpHorror.Editor
             BakeNavMesh(map);
             BuildGameplay(sun, Array.Empty<Light>());
             BuildMapKit(prefabs, map);
+            ElecMoleHitboxes.FitShip(); // HIGHEST RULE (AGENTS.md): the cabin's colliders are its own meshes
             Ensure<PrototypeHud>("PrototypeHud");
             Ensure<ChargeGaugeHud>("ChargeGaugeHud");
             Ensure<CrashIntro>("CrashIntro");
@@ -733,6 +734,7 @@ namespace CoOpHorror.Editor
                 ShipDetail(room.transform);
                 SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
             }
+            ElecMoleHitboxes.FitShip();
             AssetDatabase.SaveAssets();
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);

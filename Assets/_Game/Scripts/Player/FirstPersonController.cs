@@ -138,7 +138,21 @@ namespace CoOpHorror.Player
             interactor = GetComponent<PlayerInteractor>();
             signal = GetComponent<ConnectionAvatar>();
             if (AimPivot == null) AimPivot = transform.Find("AimPivot");
+            // HIGHEST RULE (AGENTS.md): the body is hit and bumped through its bone hulls (nose, arms, head). The
+            // movement capsule is the one allowed approximation: it only walks the world. It is on Ignore Raycast,
+            // so rays and overlaps find the exact hulls, and it never meets another player's capsule (players
+            // touch through their hulls) or its own hulls.
+            var visual = GetComponent<PlayerAvatarVisual>();
+            hitboxes = SkinnedHitboxes.Ensure(gameObject, visual != null && visual.BodyRoot != null ? visual.BodyRoot : transform);
+            hitboxes.IgnoreWith(controller);
+            gameObject.layer = 2;
+            foreach (var other in Movers) if (other != null) Physics.IgnoreCollision(controller, other);
+            Movers.Add(controller);
         }
+
+        private static readonly List<CharacterController> Movers = new();
+        private SkinnedHitboxes hitboxes;
+        public SkinnedHitboxes Hitboxes => hitboxes;
 
         public override void OnNetworkSpawn()
         {
@@ -171,6 +185,7 @@ namespace CoOpHorror.Player
         public override void OnDestroy()
         {
             DetachCamera();
+            Movers.Remove(controller);
             if (Local == this) { Local = null; SetCaptured(false); }
             base.OnDestroy();
         }
@@ -213,7 +228,7 @@ namespace CoOpHorror.Player
             // never pushed into a wall or furniture in front (pressed against one, or crouched under a table)
             var reach = FaceOffset * squash;
             var flatForward = transform.forward;
-            if (Physics.SphereCast(AimPivot.position, 0.06f, flatForward, out var wall, reach + 0.04f, ~0, QueryTriggerInteraction.Ignore)
+            if (SkinnedHitboxes.Cast(AimPivot.position, flatForward, reach + 0.04f, transform, null, out var wall, 0.06f)
                 && !wall.collider.transform.IsChildOf(transform))
                 reach = Mathf.Max(0f, wall.distance - 0.04f);
             faceApplied = Quaternion.Inverse(AimPivot.localRotation) * (Vector3.forward * reach);
@@ -307,8 +322,15 @@ namespace CoOpHorror.Player
             if (crouch || ViewLocked || typing || (interactor != null && interactor.HoldingUse))
                 jumpPressedAt = float.NegativeInfinity;
             if (grounded && verticalVelocity < 0f) verticalVelocity = -2f;
-            if (!jumpConsumed && Time.time - lastGroundedAt <= CoyoteTime && Time.time - jumpPressedAt <= JumpBufferTime)
+            var wedgedJump = squeeze > 0.5f && Time.time >= nextWedgeJumpAt && Time.time - jumpPressedAt <= JumpBufferTime;
+            if (wedgedJump || !jumpConsumed && Time.time - lastGroundedAt <= CoyoteTime && Time.time - jumpPressedAt <= JumpBufferTime)
             {
+                if (wedgedJump)
+                {
+                    // wedged and off the floor: the squeezed body still kicks off whatever pins it
+                    nextWedgeJumpAt = Time.time + 0.35f;
+                    if (Wedged()) Unwedge();
+                }
                 verticalVelocity = Mathf.Sqrt(2f * JumpHeight * -Gravity);
                 jumpConsumed = true;
                 jumpPressedAt = lastGroundedAt = float.NegativeInfinity;
@@ -318,9 +340,86 @@ namespace CoOpHorror.Player
             impulse = Vector3.MoveTowards(impulse, Vector3.zero, (grounded ? 14f : 4f) * dt);
             if (controller.enabled)
             {
+                var before = transform.position;
                 var collisions = controller.Move((move + impulse + Vector3.up * verticalVelocity) * dt);
                 if ((collisions & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
+                UpdateWedge(dt, move, before, grounded);
             }
+        }
+
+        // ---------- wedged ----------
+        // Squishy when wedged (2026-12-09 응태): a player who squeezed into a gap between furniture and got stuck
+        // there - pinned off the floor, or overlapping what is around them - gets a softer, thinner body, can jump
+        // even without a floor under them, and a jump (or staying stuck) slips them out to the nearest free spot
+        // they can see. Owner-local; the stance capsule comes back as soon as they are free.
+        public const float SqueezeShrink = 0.4f;     // the capsule's radius gives this much when fully squeezed
+        public const float UnwedgeAfter = 1.2f;      // stuck this long and still overlapping: slip out on its own
+        public const float UnwedgeReach = 0.6f;
+        private float squeeze;
+        private float wedgedFor;
+        private float nextWedgeJumpAt;
+
+        private float StanceRadius(bool crouched, bool flat) => flat ? FlatRadius : crouched ? CrouchRadius : standingRadius;
+
+        private void UpdateWedge(float dt, Vector3 move, Vector3 before, bool grounded)
+        {
+            var wanted = new Vector3(move.x, 0f, move.z).magnitude * dt;
+            var moved = transform.position - before;
+            moved.y = 0f;
+            var pinned = !grounded && wanted > 0.002f && moved.magnitude < wanted * 0.3f && Mathf.Abs(transform.position.y - before.y) < 0.002f;
+            var overlapping = Wedged();
+            wedgedFor = pinned || overlapping ? wedgedFor + dt : Mathf.Max(0f, wedgedFor - dt * 2f);
+            var target = wedgedFor > 0.25f ? 1f : 0f;
+            squeeze = Mathf.MoveTowards(squeeze, target, dt * (target > squeeze ? 3f : 1.5f));
+            if (overlapping && wedgedFor > UnwedgeAfter) Unwedge();
+        }
+
+        // The stance body (not squeezed) overlaps something solid that is not this player.
+        private bool Wedged()
+        {
+            var crouched = Crouched.Value;
+            var flat = crouched && Flat.Value;
+            return !FitsCapsule(transform.position, flat ? FlatCenterY : crouched ? CrouchCenterY : StandCenterY,
+                flat ? FlatHeight : crouched ? CrouchHeight : StandHeight, StanceRadius(crouched, flat) * 0.85f);
+        }
+
+        // Slip out to the nearest spot where the body fits and that the middle of the body can see (never through
+        // a wall), within UnwedgeReach: straight up first, then around.
+        private void Unwedge()
+        {
+            var crouched = Crouched.Value;
+            var flat = crouched && Flat.Value;
+            var centerY = flat ? FlatCenterY : crouched ? CrouchCenterY : StandCenterY;
+            var height = flat ? FlatHeight : crouched ? CrouchHeight : StandHeight;
+            var radius = StanceRadius(crouched, flat);
+            var here = transform.position;
+            var middle = here + Vector3.up * centerY;
+            var best = here;
+            var bestDistance = float.MaxValue;
+            for (var ring = 0; ring <= 4; ring++)
+            {
+                var r = ring * UnwedgeReach / 4f;
+                var steps = ring == 0 ? 1 : 12;
+                for (var s = 0; s < steps; s++)
+                for (var lift = 0f; lift <= UnwedgeReach + 0.001f; lift += UnwedgeReach / 4f)
+                {
+                    if (ring == 0 && lift == 0f) continue;
+                    var angle = s * Mathf.PI * 2f / steps;
+                    var spot = here + new Vector3(Mathf.Cos(angle) * r, lift, Mathf.Sin(angle) * r);
+                    var distance = (spot - here).magnitude;
+                    if (distance >= bestDistance || distance > UnwedgeReach * 1.2f) continue;
+                    if (!FitsCapsule(spot, centerY, height, radius)) continue;
+                    if (SkinnedHitboxes.Linecast(middle, spot + Vector3.up * centerY, transform, null, out _)) continue;
+                    best = spot;
+                    bestDistance = distance;
+                }
+            }
+            if (bestDistance == float.MaxValue) return;
+            controller.enabled = false;
+            transform.position = best;
+            controller.enabled = true;
+            wedgedFor = 0f;
+            verticalVelocity = Mathf.Max(verticalVelocity, 0f);
         }
 
         private void ResetJumpGrace()
@@ -337,7 +436,7 @@ namespace CoOpHorror.Player
             var crouched = Crouched.Value;
             var flat = crouched && Flat.Value;
             var height = flat ? FlatHeight : crouched ? CrouchHeight : StandHeight;
-            controller.radius = flat ? FlatRadius : crouched ? CrouchRadius : standingRadius;
+            controller.radius = StanceRadius(crouched, flat) * (1f - SqueezeShrink * squeeze);
             controller.stepOffset = flat ? 0.08f : crouched ? 0.12f : 0.3f;
             if (!Mathf.Approximately(controller.height, height))
             {
@@ -398,7 +497,7 @@ namespace CoOpHorror.Player
         private bool LowOverhead(Vector3 root)
         {
             var from = root + Vector3.up * (FlatCenterY + FlatHeight / 2f - 0.02f);
-            return Physics.Raycast(from, Vector3.up, out var hit, CrouchHeight - FlatHeight + 0.15f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            return SkinnedHitboxes.Cast(from, Vector3.up, CrouchHeight - FlatHeight + 0.15f, transform, null, out var hit)
                 && !hit.collider.transform.IsChildOf(transform);
         }
 

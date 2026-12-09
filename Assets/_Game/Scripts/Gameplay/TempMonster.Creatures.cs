@@ -172,6 +172,7 @@ namespace CoOpHorror.Gameplay
                 body.height = disguised && DisguiseVisual != null ? DisguiseHeight : bodyHeight;
                 body.center = disguised && DisguiseVisual != null ? new Vector3(0f, DisguiseHeight / 2f, 0f) : bodyCenter;
             }
+            if (hitboxes != null) hitboxes.SetTrigger(current == CreatureMode.Latched); // clinging: does not shove its victim
             if (DisguiseVisual != null) DisguiseVisual.SetActive(disguised);
             if (CreatureVisual != null && current != CreatureMode.Dead) CreatureVisual.SetActive(!disguised || DisguiseVisual == null);
             if (previous == CreatureMode.Disguised && !disguised && IsSpawned)
@@ -347,7 +348,7 @@ namespace CoOpHorror.Gameplay
                 if (p == null || !p.IsSpawned || p.IsDead.Value) continue;
                 var offset = Flat(p.transform.position - transform.position);
                 if (offset.magnitude > GustRange || (offset.sqrMagnitude > 0.01f && Vector3.Angle(forward, offset) > GustHalfAngle)) continue;
-                if (Physics.Linecast(origin, p.transform.position, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                if (SkinnedHitboxes.Linecast(origin, p.transform.position, transform, null, out var hit)
                     && hit.collider.GetComponentInParent<PlayerHealth>() != p && !hit.collider.transform.IsChildOf(transform)) continue;
                 var away = offset.sqrMagnitude > 0.01f ? offset.normalized : forward;
                 p.ServerPush(away * GustPush + Vector3.up * 1.2f);
@@ -410,7 +411,7 @@ namespace CoOpHorror.Gameplay
                 var eye = aim.EyePosition;
                 var toMe = me - eye;
                 if (toMe.magnitude > BeamNoticeRange || Vector3.Angle(aim.AimForward, toMe) > BeamHalfAngle) continue;
-                if (Physics.Linecast(eye, me, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                if (SkinnedHitboxes.Linecast(eye, me, transform, p.transform, out var hit)
                     && !hit.collider.transform.IsChildOf(transform) && !hit.collider.transform.IsChildOf(p.transform)) continue;
                 investigating = true;
                 noisePosition = p.transform.position;

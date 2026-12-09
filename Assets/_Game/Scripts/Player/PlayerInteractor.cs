@@ -324,7 +324,7 @@ namespace CoOpHorror.Player
                 if (distance > NoseAssistRange || distance >= blockedAt + 0.3f || distance < 0.01f) return;
                 var angle = Vector3.Angle(ray.direction, offset);
                 if (angle > NoseAssistAngle) return;
-                if (Physics.Raycast(ray.origin, offset / distance, out var hit, distance - 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                if (SkinnedHitboxes.Cast(ray.origin, offset / distance, distance - 0.05f, target.transform, transform, out var hit)
                     && !hit.collider.transform.IsChildOf(target.transform) && !hit.collider.transform.IsChildOf(transform)) return;
                 var score = angle + distance * 4f;
                 if (score < bestScore) { bestScore = score; best = target; }

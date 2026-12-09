@@ -83,7 +83,8 @@ namespace CoOpHorror.Gameplay
 
         private NavMeshAgent agent;
         private NetworkTransform sync;
-        private CapsuleCollider body;
+        private CapsuleCollider body;          // (older builds only; the body is its hulls now)
+        private SkinnedHitboxes hitboxes;
         private float bodyRadius, bodyHeight;
         private Vector3 bodyCenter;
         private Vector3 homePosition;
@@ -108,6 +109,11 @@ namespace CoOpHorror.Gameplay
 
         protected override void Awake()
         {
+            // HIGHEST RULE (AGENTS.md): the body is its bone hulls, not a capsule around it. A capsule from an older
+            // build is dropped before Interactable caches the colliders.
+            var legacy = GetComponent<CapsuleCollider>();
+            if (legacy != null) { bodyRadius = legacy.radius; bodyHeight = legacy.height; bodyCenter = legacy.center; DestroyImmediate(legacy); }
+            hitboxes = SkinnedHitboxes.Ensure(gameObject);
             base.Awake();
             All.Add(this);
             if (Kind == CreatureKind.Generic) Kind = KindFromName(name);
@@ -375,8 +381,8 @@ namespace CoOpHorror.Gameplay
                 // A persistent hunter (the fan) keeps its target beyond its sight range until they really hide.
                 var tracking = isTarget && senses.Persistent && distance < senses.TrackRange * senses.TrackRange;
                 if (distance > bestDistance && !tracking) continue;
-                // The ray starts inside the monster's own capsule, which raycasts ignore.
-                if (Physics.Linecast(eye, look, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                // (its own hulls do not hide anyone)
+                if (SkinnedHitboxes.Linecast(eye, look, transform, null, out var hit)
                     && hit.collider.GetComponentInParent<PlayerHealth>() != p)
                 {
                     if (isTarget) hidden = true; // behind cover

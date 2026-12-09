@@ -169,7 +169,7 @@ GameObject:
   - component: {fileID: 484721284475021080}
   - component: {fileID: 2327781901523383469}
   - component: {fileID: 4587348357966731910}
-  - component: {fileID: 1797378888117626978}
+  - component: {fileID: 478291725119244818}
   m_Layer: 0
   m_Name: doorLeft
   m_TagString: Untagged
@@ -250,8 +250,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &1797378888117626978
-BoxCollider:
+--- !u!64 &478291725119244818
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -268,9 +268,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1.6, y: 7.05, z: 0.4}
-  m_Center: {x: 0.8, y: 3.525, z: -0.00000011920929}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -3932981460893855642, guid: 0bb688da84d4e3047b533cb7a36a32bc, type: 3}
 --- !u!1 &4054593433804577556
 GameObject:
   m_ObjectHideFlags: 0
@@ -396,7 +397,7 @@ GameObject:
   - component: {fileID: 1190558242799396285}
   - component: {fileID: 2949025063692563821}
   - component: {fileID: 1617169088898276937}
-  - component: {fileID: 677303235595156448}
+  - component: {fileID: 7429279219554314240}
   m_Layer: 0
   m_Name: doorRight
   m_TagString: Untagged
@@ -477,8 +478,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &677303235595156448
-BoxCollider:
+--- !u!64 &7429279219554314240
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -495,9 +496,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1.6, y: 7.05, z: 0.4}
-  m_Center: {x: -0.8, y: 3.525, z: 0.00000011920929}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 6309839297837962469, guid: 0bb688da84d4e3047b533cb7a36a32bc, type: 3}
 --- !u!1 &7420301549136015107
 GameObject:
   m_ObjectHideFlags: 0
@@ -509,7 +511,7 @@ GameObject:
   - component: {fileID: 7904349910440883641}
   - component: {fileID: 6493697841313561116}
   - component: {fileID: 9077788459525459670}
-  - component: {fileID: 7929424194273278913}
+  - component: {fileID: 8697920326057611469}
   m_Layer: 0
   m_Name: bookcaseClosedDoors
   m_TagString: Untagged
@@ -589,7 +591,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &7929424194273278913
+--- !u!64 &8697920326057611469
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
