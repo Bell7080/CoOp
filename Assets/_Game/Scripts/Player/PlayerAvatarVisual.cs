@@ -40,7 +40,7 @@ namespace CoOpHorror.Player
         private Vector3 lastPosition;
         private Vector3 squash = Vector3.one;
         private Vector3 squashVelocity;
-        private Vector3 lastVelocity, smoothedAccel, lean, leanVelocity;
+        private Vector3 lastVelocity, smoothedAccel;
 
         private void Awake()
         {
@@ -162,13 +162,8 @@ namespace CoOpHorror.Player
             squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, 0.05f, 40f, dt);
             BodyRoot.localScale = squash;
 
-            // Lean away from the acceleration (start, stop, sidestep, turn), damped spring back; as soft as the
-            // rest of the body (RigAnimator.PlayerSoftness).
-            var localAccel = transform.InverseTransformDirection(new Vector3(smoothedAccel.x, 0f, smoothedAccel.z));
-            var leanTarget = new Vector3(Mathf.Clamp(-localAccel.z * 0.015f, -0.5f, 0.5f), 0f, Mathf.Clamp(localAccel.x * 0.015f, -0.5f, 0.5f))
-                * CoOpHorror.Gameplay.RigAnimator.PlayerSoftness;
-            lean = Vector3.SmoothDamp(lean, leanTarget, ref leanVelocity, 0.08f, 200f, dt);
-            BodyRoot.localRotation = Quaternion.Euler(lean.x, 0f, lean.z);
+            // No lean (2026-12-09): the model stays upright as modelled; only crouching squeezes it.
+            BodyRoot.localRotation = Quaternion.identity;
         }
 
         private void ApplyColors(bool flashing)

@@ -372,20 +372,15 @@ namespace CoOpHorror.Editor
                     (r.name == "MoleEyes" ? details : r.name == "MoleNose" ? nose : skinParts).Add(r);
                 }
                 root.GetComponent<PlayerAvatarVisual>().Nose = nose.ToArray();
-                AttachEyeballs(root, model, details); // separate eyeballs that roll where the player looks
+                AttachEyeballs(root, model, skinParts, details); // round eyes in skin sockets, rolling where the player looks
                 rig.MoveState = "Walk";
                 rig.FastState = "Run";
                 rig.CrouchState = "Crouch";
                 rig.FastSpeed = 5f;
                 rig.ClipSpeedPerMetre = 0.4f;
-                rig.Floppy = new[]
-                {
-                    // firm jelly: springs stiff and well damped (a little lag, no wobbling about)
-                    // viscous: over-damped springs (a slow, thick lag, never a bounce)
-                    new RigAnimator.FloppyChain { Bones = Bones(model, "Nose1", "Nose2", "Nose3"), Stiffness = 220f, Damping = 42f, Gravity = 0f },
-                    new RigAnimator.FloppyChain { Bones = Bones(model, "ArmL1", "ArmL2"), Stiffness = 200f, Damping = 40f, Gravity = 0.3f },
-                    new RigAnimator.FloppyChain { Bones = Bones(model, "ArmR1", "ArmR2"), Stiffness = 200f, Damping = 40f, Gravity = 0.3f },
-                };
+                // The model as it is (2026-12-09): no spring lag or droop on the nose and arms; only the clips
+                // (crouch, run, the walk's steps) move it.
+                rig.Floppy = new RigAnimator.FloppyChain[0];
                 // the nose gets a deep chain of bones so it can really stretch (ElecMoleNoseRig)
                 DeepRigNose(root, model.transform);
             }

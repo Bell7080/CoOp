@@ -13,11 +13,15 @@ do not remove Tripo's embedded AI-generation markers) and rigged/animated in Ble
 
 Re-export: `blender --background --python tools/blender/rig_animate.py -- tools/blender/cfg_mole.py <model.glb> <out.fbx>`.
 The level builder (`Assets/_Game/Editor/ElecMoleCharacters.cs`) sets the importer up, builds the Animator
-Controllers and spawns the models; `RigAnimator` picks clips from movement and adds floppy nose/arm motion.
+Controllers and spawns the models; `RigAnimator` picks clips from movement and can add floppy nose/arm motion (the player mole uses none: it stays as
+modelled).
 The mole's texture is pale so the player colour tints it.
 
-`MoleEyeballs.fbx` holds the mole's two painted eyes as separate meshes (`MoleEyeL`, `MoleEyeR`), each with its
-origin at the centre of its eyeball, so they can roll: `blender --background --python tools/blender/make_eyeballs.py
--- MoleAlien.fbx MoleEyeballs.fbx [preview_dir]` (re-run it whenever MoleAlien.fbx changes). The level builder
-(`ElecMoleEyeballs.cs`) hangs them on the Spine bone, paints the body's own eye patch dark as the socket, and
-`MoleEyeballs.cs` turns them where the player looks.
+`MoleEyeballs.fbx` holds the mole's round eyes and their skin sockets: `blender --background --python
+tools/blender/make_eyeballs.py -- MoleAlien.fbx MoleEyeballs.fbx MoleEyeWhite.png [preview_dir]` (re-run it whenever
+MoleAlien.fbx changes). Each socket (`MoleSocketL`, `MoleSocketR`) fills the body's own eye hole, edge vertex for
+edge vertex, and slopes deep into the head; it is drawn in the player's skin colour from both sides. Each eyeball
+(`MoleEyeL`, `MoleEyeR`) is a white sphere with a black pupil (`MoleEyeWhite.png`), its origin at its centre, half
+of it standing out of the hole. The prefab builder (`ElecMoleEyeballs.cs`) skins the sockets to the face around
+them and `MoleEyeballs.cs` carries each ball with its socket's rim bones, rolls it where the player looks and can
+grow it (`Size`).
