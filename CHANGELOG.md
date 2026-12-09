@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.20.0] - 2026-12-09
+
+Hitboxes match every model exactly; a wedged player can squeeze or jump back out
+
+### 변경
+
+- Top rule in CLAUDE.md/AGENTS.md: every prop, facility, player (nose included) and monster has colliders that match its visible model; no invisible solid space
+- Static props use their own meshes; moving props use convex pieces cut at their waists (ElecMoleHitboxes, CoOp/Hitboxes menus)
+- Players, monsters and corpses use per-bone convex pieces that follow the animated pose, eyes and eye sockets included (SkinnedHitboxes)
+- CoOp/Audit/Hitboxes measures empty and missing volume per object and writes Logs/HitboxAudit.tsv
+- A wedged player gets a smaller, softer body, can jump without ground and is nudged to the nearest free spot
+- Collider meshes are readable so the runtime NavMesh builds from them in a player
+
+### 검증
+
+- CoOp/Audit/Hitboxes: 2 of all props flagged (sewing machine 11%, VCR 13% empty); player 2% empty, 0% missing
+- 2-player play mode: host, join, setup, ship door, CCTV power and view pass; no console errors
+
+### 남은 항목
+
+- Sewing machine and VCR hulls still hold 11-13% empty space
+- Some convex pieces exceed PhysX's 256-face limit and use its partial hull (warning only)
+- tools/e2e-elecmole.ps1 expects an older map (kettle lure, 2500 W transmitter) and stops at the lure step
+- The wedged-player escape was not exercised in play mode
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.20.0.md)
+
 ## [0.19.12] - 2026-12-09
 
 ElecMole: nose gulps back to the original look
