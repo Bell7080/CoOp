@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.19.13] - 2026-12-09
+
+Two-player testing on one PC: frame cap, smoother remote players
+
+### 변경
+
+- In the editor the main player is capped at 60 fps and a Multiplayer Play Mode virtual player at 30, so two editors no longer starve each other (builds unchanged)
+- Remote players are interpolated with NGO's Lerp mode, which keeps a steady delay when frames or packets arrive unevenly
+- Walk/run and idle/walk clip switches have a little hysteresis, so a remote mole no longer flickers between clips
+- The mole's arm cheer reads a smoothed ground speed, so remote arms no longer jerk up and down
+
+### 검증
+
+- Project compiles in batch mode
+- Not yet run with two players: needs a Multiplayer Play Mode session on the test PC
+
+### 남은 항목
+
+- Two editors on a 16 GB PC with a GTX 1060 stay heavy; testing on two PCs or a build plus the editor is lighter
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.13.md)
+
 ## [0.19.12] - 2026-12-09
 
 ElecMole: nose gulps back to the original look

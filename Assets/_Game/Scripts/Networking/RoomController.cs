@@ -28,6 +28,7 @@ namespace CoOpHorror.Networking
         {
             Instance = this;
             Application.runInBackground = true;
+            CapEditorFrameRate();
             manager = GetComponent<NetworkManager>();
             gateway = new RelayRoomGateway();
             manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(Application.version);
@@ -35,6 +36,18 @@ namespace CoOpHorror.Networking
             manager.ConnectionApprovalCallback = Approve;
             manager.OnClientConnectedCallback += OnConnected;
             manager.OnClientDisconnectCallback += OnDisconnected;
+        }
+
+        // Testing two players on one PC (Multiplayer Play Mode) runs two editors at once. Uncapped, each renders as
+        // fast as it can and they starve each other of GPU and CPU: both stutter and remote players jump about. In
+        // the editor the main player is capped at 60 fps and a virtual player (a clone under Library/VP) at 30.
+        // Builds are left alone.
+        private static void CapEditorFrameRate()
+        {
+            if (!Application.isEditor) return;
+            var virtualPlayer = Application.dataPath.Replace('\\', '/').Contains("/Library/VP/");
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = virtualPlayer ? 30 : 60;
         }
 
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)

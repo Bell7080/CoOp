@@ -158,8 +158,10 @@ namespace CoOpHorror.Gameplay
             if (Time.time < forcedUntil) { Animator.speed = 1f; return; }
             if (crouched && !string.IsNullOrEmpty(CrouchState)) next = CrouchState;
             else if (chasing && speed < MoveSpeed && !string.IsNullOrEmpty(AttackState)) next = AttackState;
-            else if (speed < MoveSpeed) next = IdleState;
-            else if (speed > FastSpeed || chasing) next = FastState;
+            // A little hysteresis round each threshold: a remote body's speed (from interpolated network positions)
+            // wobbles, and without it the clips flicker between walk and run (or idle and walk) every few frames.
+            else if (speed < (current == IdleState ? MoveSpeed * 1.5f : MoveSpeed)) next = IdleState;
+            else if (chasing || speed > (current == FastState ? FastSpeed - 0.75f : FastSpeed)) next = FastState;
             else next = MoveState;
 
             if (next != current)

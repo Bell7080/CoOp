@@ -41,6 +41,8 @@ namespace CoOpHorror.Editor
             transformSync.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
             transformSync.SyncScaleX = transformSync.SyncScaleY = transformSync.SyncScaleZ = false;
             transformSync.SyncRotAngleX = transformSync.SyncRotAngleZ = false;
+            // smooth remote players even when frames or packets arrive unevenly
+            transformSync.PositionInterpolationType = transformSync.RotationInterpolationType = NetworkTransform.InterpolationTypes.Lerp;
             avatar.AddComponent<ConnectionAvatar>();
             avatar.GetComponent<Renderer>().sharedMaterial = material;
             ConfigureFirstPersonPlayer(avatar, material);
