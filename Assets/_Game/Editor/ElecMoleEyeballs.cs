@@ -310,7 +310,10 @@ namespace CoOpHorror.Editor
                     var rel = verts[i] - shoulder;
                     var along = Vector3.Dot(rel, dir);
                     var off = (rel - along * dir).magnitude;
-                    var k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-ShoulderIn, ShoulderOut, along))
+                    // above the arm the shoulder starts further out: the skin over the joint would otherwise swing
+                    // out into a point as the arm drops (it sits above the pivot)
+                    var over = Mathf.Clamp01(Vector3.Dot(rel - along * dir, Vector3.forward) / ArmRadius);   // the model's up is +Z
+                    var k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-ShoulderIn + over * 0.06f, ShoulderOut + over * 0.08f, along))
                             * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArmRadius, ArmRadius + ArmBlend, off)));
                     keep = Mathf.Max(keep, k);
                 }

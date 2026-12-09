@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.9] - 2026-12-09
+
+ElecMole: mole arms down when calm, raised and waving when excited
+
+### 변경
+
+- Arms hang down along the body while idle or walking, swinging a little with the steps
+- Running or drinking power raises them bit by bit into a waving woo-hoo, and they drop back when the mole calms down
+- Shoulder skin stays round as the arms drop (the skin above the joint follows the arm only further out)
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered arms down (front, side while walking), half raised and fully raised (front, side, mid-wave)
+
+### 남은 항목
+
+- Character hulls follow the new arm poses only after CoOp/Hitboxes/Bake character hulls runs on main
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.9.md)
+
 ## [0.19.8] - 2026-12-09
 
 ElecMole: mole eyes back to white with a black pupil

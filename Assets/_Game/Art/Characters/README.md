@@ -33,3 +33,7 @@ the ball, folded back into the head while open and swinging shut over it for a b
 (`MoleEyeballs.cs`; each player's own timing, not networked). The cheek blush is not a card any more:
 `ElecMoleBlush.cs` lays it on the face's own triangles under the FBX's blush cards, with the face's bone weights, so
 it bends with the skin and is lit like it.
+
+Arms: `MoleRig.cs` lets them down along the body while idle or walking (swinging with the steps) and raises them bit by
+bit, waving, when the mole runs or drinks power in. The body's arm weights are kept to the arm itself, and above the
+arm the shoulder starts further out, so the skin over the joint stays round as the arm drops.
