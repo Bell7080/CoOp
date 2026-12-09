@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 6169762399441387264}
   - component: {fileID: 7924042814749749200}
   - component: {fileID: 6011046460806481140}
-  - component: {fileID: 128176233975815947}
+  - component: {fileID: 802031413881077373}
   m_Layer: 0
   m_Name: doorRight
   m_TagString: Untagged
@@ -92,8 +92,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &128176233975815947
-BoxCollider:
+--- !u!64 &802031413881077373
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -110,9 +110,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.20000005, y: 9.360293, z: 2.5429018}
-  m_Center: {x: -0.10000026, y: 4.6801467, z: 1.2714509}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 6309839297837962469, guid: e1e750b4a7faa62459b48955c2349eba, type: 3}
 --- !u!1 &2368806543004707490
 GameObject:
   m_ObjectHideFlags: 0
@@ -246,7 +247,7 @@ GameObject:
   - component: {fileID: 2930493165947547396}
   - component: {fileID: 2235174748160811169}
   - component: {fileID: 4098303005371962475}
-  - component: {fileID: 237495298434980050}
+  - component: {fileID: 6432288647938648251}
   m_Layer: 0
   m_Name: shower
   m_TagString: Untagged
@@ -328,7 +329,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &237495298434980050
+--- !u!64 &6432288647938648251
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -393,7 +394,7 @@ GameObject:
   - component: {fileID: 4873109407557172645}
   - component: {fileID: 7302341678639689232}
   - component: {fileID: 8841508734471454779}
-  - component: {fileID: 3874046982028785272}
+  - component: {fileID: 713574948043427571}
   m_Layer: 0
   m_Name: doorLeft
   m_TagString: Untagged
@@ -473,8 +474,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &3874046982028785272
-BoxCollider:
+--- !u!64 &713574948043427571
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -491,9 +492,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 4.33147e-14, y: 9.360293, z: 2.5429018}
-  m_Center: {x: -2.165735e-14, y: 4.6801467, z: 1.2714508}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -3932981460893855642, guid: e1e750b4a7faa62459b48955c2349eba, type: 3}
 --- !u!1 &7188867451933836962
 GameObject:
   m_ObjectHideFlags: 0

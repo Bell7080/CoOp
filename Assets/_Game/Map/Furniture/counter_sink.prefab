@@ -208,7 +208,7 @@ GameObject:
   - component: {fileID: 1674217849534453128}
   - component: {fileID: 2347465944228534829}
   - component: {fileID: 537943344563711719}
-  - component: {fileID: 4373475867028522200}
+  - component: {fileID: 6564109755711173944}
   m_Layer: 0
   m_Name: kitchenSink
   m_TagString: Untagged
@@ -292,7 +292,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &4373475867028522200
+--- !u!64 &6564109755711173944
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -325,7 +325,7 @@ GameObject:
   - component: {fileID: 3749674025843105647}
   - component: {fileID: 6544186456517261648}
   - component: {fileID: 7876224639443422217}
-  - component: {fileID: 4247171942047810565}
+  - component: {fileID: 7668888215413341782}
   m_Layer: 0
   m_Name: door
   m_TagString: Untagged
@@ -407,8 +407,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &4247171942047810565
-BoxCollider:
+--- !u!64 &7668888215413341782
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -425,9 +425,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 3.763116, y: 2.780698, z: 0.4}
-  m_Center: {x: 1.881558, y: 1.390349, z: -0.10000001}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 5779197439840542771, guid: 154bdc4f53278d74299bc8b1ba78fe4e, type: 3}
 --- !u!1 &4918109799014112861
 GameObject:
   m_ObjectHideFlags: 0

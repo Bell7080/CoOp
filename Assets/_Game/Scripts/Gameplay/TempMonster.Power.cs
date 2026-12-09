@@ -121,6 +121,17 @@ namespace CoOpHorror.Gameplay
 
         public Vector3 NosePoint(Vector3 from)
         {
+            var onBody = hitboxes != null ? hitboxes.ClosestPoint(from) : null; // the nearest point of its real body
+            if (onBody.HasValue) return onBody.Value;
+            // disguised: its desk-fan pieces
+            Vector3? piece = null;
+            foreach (var c in GetComponentsInChildren<Collider>(false))
+            {
+                if (!c.enabled || c.isTrigger) continue;
+                var p = c.ClosestPoint(from);
+                if (piece == null || (p - from).sqrMagnitude < (piece.Value - from).sqrMagnitude) piece = p;
+            }
+            if (piece.HasValue) return piece.Value;
             if (noseCollider == null) noseCollider = body != null ? body : GetComponent<Collider>();
             if (noseCollider == null || !noseCollider.enabled) return transform.position + Vector3.up * EyeHeight;
             return Vector3.Lerp(noseCollider.ClosestPoint(from), noseCollider.bounds.center, 0.15f);

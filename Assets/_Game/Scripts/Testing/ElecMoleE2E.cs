@@ -253,15 +253,29 @@ namespace CoOpHorror.Testing
             message = "closed";
         }
 
-        // Drink an appliance dry with the nose (or until the tank is full). arg = the appliance name's end, e.g. "Kettle".
+        // The appliance a step means. arg = the name's end ("Kettle"), or ">500": the full appliance of at least that
+        // many watts nearest the ship's door. The map is random per run; host and client pick the same one.
+        private static Appliance FindAppliance(string arg)
+        {
+            if (!arg.StartsWith(">")) return Appliance.All.First(a => a.name.EndsWith(arg, StringComparison.OrdinalIgnoreCase));
+            var min = int.Parse(arg.Substring(1));
+            var door = StageDirector.Instance.ShipDoor.transform.position;
+            var pick = Appliance.All.Where(a => a != null && a.IsSpawned && !a.IsEmpty && !a.IsGone && a.Watts >= min)
+                .OrderBy(a => Mathf.Round((a.transform.position - door).magnitude * 10f)).ThenBy(a => a.NetworkObjectId).FirstOrDefault();
+            if (pick == null) throw new InvalidOperationException($"no full appliance of {min} W or more");
+            return pick;
+        }
+
+        // Drink an appliance dry with the nose (or until the tank is full). arg: see FindAppliance.
         private IEnumerator Suck(string name)
         {
-            var appliance = Appliance.All.First(a => a.name.EndsWith(name, StringComparison.OrdinalIgnoreCase));
+            var appliance = FindAppliance(name);
             var nose = Me.GetComponent<PlayerNose>();
             var before = nose.Energy.Value;
             yield return WalkNear(appliance, 0.9f);
             yield return Face(appliance.NosePoint(Me.EyePosition));
-            yield return HoldUntil(appliance, () => appliance.IsEmpty, 60f, appliance.name + " drained");
+            // the tank holds PlayerNose.TankCapacity: a big appliance is only drunk until the tank is full
+            yield return HoldUntil(appliance, () => appliance.IsEmpty || nose.IsFull, 60f, appliance.name + " drained or tank full");
             yield return new WaitForSeconds(0.3f);
             message = $"{appliance.name}: {appliance.Remaining}/{appliance.Watts}W left, tank {before:0} -> {nose.Energy.Value:0}W";
         }
@@ -282,7 +296,7 @@ namespace CoOpHorror.Testing
         private static Vector3 TransmitterStand()
         {
             var tx = Transmitter.Instance.transform;
-            return tx.position + tx.forward * 1.4f;
+            return tx.position + tx.forward * 2.2f; // in front of the energy tank's socket
         }
 
         // Just outside the ship's door.
@@ -352,7 +366,7 @@ namespace CoOpHorror.Testing
         private IEnumerator LureSetup(string name)
         {
             if (!NetworkManager.Singleton.IsServer) { Fail("host only"); yield break; }
-            var appliance = Appliance.All.First(a => a.name.EndsWith(name, StringComparison.OrdinalIgnoreCase));
+            var appliance = FindAppliance(name);
             var monster = TempMonster.All.FirstOrDefault(m => m != null && m.IsSpawned);
             if (monster == null) { Fail("no monster"); yield break; }
             var radius = appliance.DrainRadius;
@@ -382,10 +396,15 @@ namespace CoOpHorror.Testing
             message = "monster back home";
         }
 
+        private static readonly System.Collections.Generic.HashSet<string> HideIds = new() { "desk", "office_desk", "school_desk", "laptop_desk", "work_table", "table", "long_table" };
+
         // Squeeze under the nearest desk (Ctrl): the host must see the player as tucked.
         private IEnumerator Hide()
         {
-            var desk = GameObject.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name == "Desk" && t.parent != null && t.parent.name.StartsWith("Room_")) // not the ship's CCTV desk
+            // the hand-built rooms have "Desk" groups; the generated map places desk and table pieces
+            var desk = GameObject.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+                .Where(t => (t.name == "Desk" && t.parent != null && t.parent.name.StartsWith("Room_")) // not the ship's CCTV desk
+                    || (HideIds.Contains(t.name) && t.GetComponent<CoOpHorror.Map.FurniturePiece>() != null))
                 .OrderBy(t => (t.position - Me.transform.position).sqrMagnitude).First();
             var behind = desk.position + desk.forward * 1.3f;
             yield return WalkTo(behind, 0.25f);
@@ -466,11 +485,12 @@ namespace CoOpHorror.Testing
             walkPitch = 20f;
             var stage = StageDirector.Instance;
             yield return WalkTo((stage.ShipMin + stage.ShipMax) * 0.5f + new Vector3(2f, 0f, 2f), 0.5f);
+            var heldOnArrival = body.HeldBy(Me);
             Me.AutomationHold = false;
             walkPitch = 5f;
             yield return new WaitForSeconds(1.5f);
             var inShip = StageDirector.Instance.InShip(body.transform.position);
-            if (!inShip) { Fail("body not in the ship: " + body.transform.position.ToString("F1")); yield break; }
+            if (!inShip) { Fail($"body not in the ship: {body.transform.position:F1}, carrier at {Me.transform.position:F1}, still held on arrival={heldOnArrival}"); yield break; }
             message = "body carried into the ship";
         }
 

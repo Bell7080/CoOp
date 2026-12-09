@@ -456,7 +456,11 @@ namespace CoOpHorror.Map
                             if (library.Hazard != null && random.NextDouble() < 0.75)
                             {
                                 var mid = (pa + pb) / 2f + outward * 0.05f;
-                                Box(build.Root, "PitRim", new Vector3(mid.x, 0.006f, mid.z), new Vector3(0.18f, 0.012f, len), library.Hazard, false, Quaternion.LookRotation(dir));
+                                var rim = Box(build.Root, "PitRim", new Vector3(mid.x, 0.006f, mid.z), new Vector3(0.18f, 0.012f, len), library.Hazard, false, Quaternion.LookRotation(dir));
+                                // stripes repeat along the rim at their own width, not squashed to the box
+                                var block = new MaterialPropertyBlock();
+                                block.SetVector("_BaseMap_ST", new Vector4(1f, Mathf.Max(1f, Mathf.Round(len / 0.18f)), 0f, 0f));
+                                rim.GetComponent<Renderer>().SetPropertyBlock(block);
                             }
                             // a broken guard rail along some edges (it stops short: the rest is open)
                             if (library.Railing != null && random.NextDouble() < 0.35 && len > 1.5f)

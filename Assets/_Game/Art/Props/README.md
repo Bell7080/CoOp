@@ -19,5 +19,7 @@ embedded AI-generation markers) from text prompts, H3.1 smart low-poly, and conv
 | `SettleLift` | the old outdoor settlement lift (not used since the 2026-11-26 nose/energy-tank redesign; kept for later) |
 | `Door_KR`, `Door_JP`, `Door_CN`, `Door_US` | per-country door leaves fitted over swing doors and wardrobes (Tripo API, H3.1 smart low-poly, 2026-11-29) |
 | `Appliances/ap_*` | 30 collectable appliances no free library had, made in Blender by `tools/blender/make_appliances.py` (shapes) and `grime_bake.py` (texture), not Tripo |
+| `ShipPorthole`, `ShipPillar`, `ShipRiser` | ship cabin dressing: sealed portholes, corner pillars, riser pipes (Blender, `tools/blender/make_ship_dressing.py`, not Tripo) |
+| `ShipEnergyTank` | the main energy tank on the rear hull: caged core, red nose socket, transformer units, ceiling cables (Blender, `tools/blender/make_energy_tank.py`) |
 
 `glb_to_prop.py` also strips stray floating pieces that Tripo sometimes leaves around a model.

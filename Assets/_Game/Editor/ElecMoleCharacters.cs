@@ -133,26 +133,36 @@ namespace CoOpHorror.Editor
         private static Material BlushMaterial()
         {
             const string texPath = CharacterDir + "/MoleAlien/Blush.asset";
+            // a soft oval, a bit wider than tall, fading out smoothly into the skin (painted on it: ElecMoleBlush)
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
-            if (tex == null)
+            var created = tex == null || tex.width != 64;
+            if (created) tex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "Blush" };
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            for (var y = 0; y < 64; y++)
+            for (var x = 0; x < 64; x++)
             {
-                tex = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = "Blush", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-                for (var y = 0; y < 32; y++)
-                for (var x = 0; x < 32; x++)
-                {
-                    var d = new Vector2((x - 15.5f) / 15.5f, (y - 15.5f) / 10f).magnitude; // a bit wider than tall
-                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d) * 0.85f));
-                }
-                tex.Apply();
+                var d = new Vector2((x - 31.5f) / 31.5f, (y - 31.5f) / 22f).magnitude;
+                var a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 1f, d));
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * 0.8f));
+            }
+            tex.Apply();
+            if (created)
+            {
+                if (AssetDatabase.LoadAssetAtPath<Texture2D>(texPath) != null) AssetDatabase.DeleteAsset(texPath);
                 AssetDatabase.CreateAsset(tex, texPath);
             }
+            EditorUtility.SetDirty(tex);
             var path = MaterialDir + "/MoleBlush.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 AssetDatabase.CreateAsset(material, path);
             }
+            // lit like the skin it is painted on, not a flat sticker
+            if (material.shader.name != "Universal Render Pipeline/Lit") material.shader = Shader.Find("Universal Render Pipeline/Lit");
+            material.SetFloat("_Smoothness", 0.15f);
             material.SetFloat("_Surface", 1f); // transparent
             material.SetFloat("_Blend", 0f);
             material.SetFloat("_ZWrite", 0f);

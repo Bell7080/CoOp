@@ -160,7 +160,21 @@ namespace CoOpHorror.Gameplay
             fit.localScale = scale;
             fit.localPosition = -Vector3.Scale(bounds.center, scale);
             foreach (var r in leaf.GetComponentsInChildren<Renderer>(true))
-                if (!r.transform.IsChildOf(holder)) r.enabled = false; // the box panel, inset and handles
+            {
+                if (r.transform.IsChildOf(holder)) continue;
+                r.enabled = false; // the box panel, inset and handles
+                // HIGHEST RULE (AGENTS.md): what is not shown is not solid
+                foreach (var c in r.GetComponents<Collider>()) if (!c.isTrigger) c.enabled = false;
+                foreach (Transform child in r.transform)
+                    if (child.name.StartsWith("Hitbox", System.StringComparison.Ordinal)) child.gameObject.SetActive(false);
+            }
+            // ...and the leaf is solid exactly where its model is (still: concave meshes are exact)
+            foreach (var f in instance.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (f.sharedMesh == null) continue;
+                var mc = f.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = f.sharedMesh;
+            }
         }
 
         // Host: someone standing inside a wardrobe with its door shut (muffles the clock spider's alarm).

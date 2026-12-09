@@ -189,7 +189,7 @@ GameObject:
   - component: {fileID: 4579882672481197294}
   - component: {fileID: 585706078373303115}
   - component: {fileID: 3441928632093288321}
-  - component: {fileID: 1170218784772102607}
+  - component: {fileID: 6075930758063105912}
   m_Layer: 0
   m_Name: washer
   m_TagString: Untagged
@@ -271,7 +271,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &1170218784772102607
+--- !u!64 &6075930758063105912
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -386,7 +386,7 @@ GameObject:
   - component: {fileID: 949934950809655773}
   - component: {fileID: 1852875755616859920}
   - component: {fileID: 2434589877575319194}
-  - component: {fileID: 4392376601566397843}
+  - component: {fileID: 9081228070719335949}
   m_Layer: 0
   m_Name: washerDoor
   m_TagString: Untagged
@@ -468,8 +468,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &4392376601566397843
-BoxCollider:
+--- !u!64 &9081228070719335949
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -486,6 +486,7 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 2.600001, y: 0.60000074, z: 2.6000009}
-  m_Center: {x: 1.3000005, y: -9.237055e-15, z: 0.00000023841856}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -7543395641732109251, guid: 606bff96ff295084cad59dc2fc0a17ec, type: 3}

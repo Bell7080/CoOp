@@ -49,7 +49,8 @@ namespace CoOpHorror.Editor
             }
             material.SetFloat("_Levels", 22f);
             material.SetFloat("_Dither", 0.6f);
-            material.SetFloat("_Vignette", 1.1f);
+            material.SetFloat("_Vignette", 1.8f);
+            material.SetFloat("_Barrel", 0.12f);
             material.SetFloat("_Lift", 0.75f);
             material.SetFloat("_Outline", 0.55f);
             material.SetFloat("_OutlineThreshold", 0.12f);
@@ -109,7 +110,9 @@ namespace CoOpHorror.Editor
             if (!AssetDatabase.CopyAsset(RendererPath, CctvRendererPath)) return;
             var cctv = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(CctvRendererPath);
             foreach (var f in cctv.rendererFeatures)
-                if (f != null && f.name == FeatureName) { f.SetActive(false); EditorUtility.SetDirty(f); }
+                // no PS1 pass (it crushes dark rooms) and no SSAO: a grainy security feed shows none of it, and
+                // the depth-normals pass SSAO needs doubled the cost of every camera tile
+                if (f != null && (f.name == FeatureName || f.name == "ScreenSpaceAmbientOcclusion")) { f.SetActive(false); EditorUtility.SetDirty(f); }
             EditorUtility.SetDirty(cctv);
             var so = new SerializedObject(pipeline);
             var list = so.FindProperty("m_RendererDataList");

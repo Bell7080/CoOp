@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 69401507278115863}
   - component: {fileID: 1055239375683232566}
   - component: {fileID: 1473920592746700685}
-  - component: {fileID: 8183735811099906818}
+  - component: {fileID: 5005149356242936189}
   m_Layer: 0
   m_Name: dryerDoor
   m_TagString: Untagged
@@ -91,8 +91,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &8183735811099906818
-BoxCollider:
+--- !u!64 &5005149356242936189
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -109,9 +109,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 2.7, y: 2.6, z: 0.70000005}
-  m_Center: {x: 1.35, y: 0, z: 0.049999997}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 1526909582131534175, guid: de84e3d58bab41545bfab32e1c255cfb, type: 3}
 --- !u!1 &1681567769206915742
 GameObject:
   m_ObjectHideFlags: 0
@@ -333,7 +334,7 @@ GameObject:
   - component: {fileID: 6226945677204034166}
   - component: {fileID: 7045131265890688467}
   - component: {fileID: 5053499231016937753}
-  - component: {fileID: 1545760262939044616}
+  - component: {fileID: 6460076947904576422}
   m_Layer: 0
   m_Name: dryer
   m_TagString: Untagged
@@ -415,7 +416,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &1545760262939044616
+--- !u!64 &6460076947904576422
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

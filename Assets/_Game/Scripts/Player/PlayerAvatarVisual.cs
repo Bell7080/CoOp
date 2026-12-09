@@ -40,7 +40,7 @@ namespace CoOpHorror.Player
         private Vector3 lastPosition;
         private Vector3 squash = Vector3.one;
         private Vector3 squashVelocity;
-        private Vector3 lastVelocity, smoothedAccel, lean, leanVelocity;
+        private Vector3 lastVelocity, smoothedAccel;
 
         private void Awake()
         {
@@ -104,6 +104,10 @@ namespace CoOpHorror.Player
         // While power flows through the nose (PlayerNose) it glows in this colour, pulsing.
         public Color? NoseFlowTint { get; set; }
 
+        // 0..1: how blissed out on power the mole is (MoleEyeballs, while the nose drinks in). The skin keeps the
+        // player's own colour; MoleRig raises the arms with it, and the power shows as yellow gulps up the nose.
+        public float Bliss { get; set; }
+
         // Crouched, the camera sits low (FirstPersonController.CrouchEyeY) inside the squashed body and under the
         // snout, which then filled the owner's whole view. While crouched (and until the eye is back up) the owner
         // sees only the body's shadow; the nose stays drawn while it reaches out (2026-12-06).
@@ -162,13 +166,8 @@ namespace CoOpHorror.Player
             squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, 0.05f, 40f, dt);
             BodyRoot.localScale = squash;
 
-            // Lean away from the acceleration (start, stop, sidestep, turn), damped spring back; as soft as the
-            // rest of the body (RigAnimator.PlayerSoftness).
-            var localAccel = transform.InverseTransformDirection(new Vector3(smoothedAccel.x, 0f, smoothedAccel.z));
-            var leanTarget = new Vector3(Mathf.Clamp(-localAccel.z * 0.015f, -0.5f, 0.5f), 0f, Mathf.Clamp(localAccel.x * 0.015f, -0.5f, 0.5f))
-                * CoOpHorror.Gameplay.RigAnimator.PlayerSoftness;
-            lean = Vector3.SmoothDamp(lean, leanTarget, ref leanVelocity, 0.08f, 200f, dt);
-            BodyRoot.localRotation = Quaternion.Euler(lean.x, 0f, lean.z);
+            // No lean (2026-12-09): the model stays upright as modelled; only crouching squeezes it.
+            BodyRoot.localRotation = Quaternion.identity;
         }
 
         private void ApplyColors(bool flashing)

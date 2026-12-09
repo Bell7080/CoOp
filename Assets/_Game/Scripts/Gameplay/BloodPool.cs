@@ -153,7 +153,7 @@ namespace CoOpHorror.Gameplay
         {
             if (c == null || c.isTrigger) return true;
             if (ignore != null && c.transform.IsChildOf(ignore)) return true;
-            if (c is CharacterController) return true;
+            if (SkinnedHitboxes.IsPlayerBody(c)) return true; // (a living player's hulls are not ground)
             var body = c.attachedRigidbody;
             return body != null && !body.isKinematic; // loose things (bodies, props) are not ground
         }

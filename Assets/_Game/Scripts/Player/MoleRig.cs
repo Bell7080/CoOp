@@ -7,7 +7,9 @@ namespace CoOpHorror.Player
     // - the nose: the deep-rigged segment bones (ElecMoleNoseRig) are laid along a curve from the face to
     //   whatever the nose reaches for, stretching the real nose mesh (thinner the longer it gets), with bulges
     //   running along it while power flows;
-    // - the arms: while lifting a body with telekinesis, both arms reach toward it.
+    // - the arms: hanging down by the body while idle or walking (swinging a little with the steps), and raised
+    //   bit by bit, waving like "woo-hoo!", when the mole gets excited: running, or drinking power in (bliss);
+    //   while lifting a body with telekinesis, both arms reach toward it.
     // Runs after the clips and RigAnimator's spring chains. Purely presentational; never writes gameplay state.
     [DefaultExecutionOrder(200)]
     public sealed class MoleRig : MonoBehaviour
@@ -16,6 +18,12 @@ namespace CoOpHorror.Player
         public Transform NoseTip;           // end of the nose (the bulb's front)
         public Transform ArmR1, ArmR2, ArmL1, ArmL2;
 
+        // Arm poses, as directions in the mole's own frame (x out to that arm's side, y up, z forward).
+        public Vector3 ArmsDown = new(0.75f, -0.55f, 0.3f);    // let down along the body, a little out and forward
+        public Vector3 ArmsUp = new(0.5f, 0.85f, 0.15f);       // up in the air
+        public float ElbowBend = 25f;                          // the forearm bends forward from the upper arm
+        public float ExcitedFrom = 3.5f, ExcitedAt = 5.5f;     // m/s: from walking pace to a full run
+        public float CheerTime = 0.35f;                        // seconds to raise or drop the arms
         // Set every frame by PlayerNose.
         [HideInInspector] public float NoseOut;        // 0 = resting, 1 = fully on its goal
         [HideInInspector] public Vector3 NoseGoal;     // where the tip should touch
@@ -27,13 +35,17 @@ namespace CoOpHorror.Player
         private Vector3[] rest, curve;
         private Quaternion[] restRotation;
         private PlayerInteractor interactor;
-        private float armReach;
+        private float armReach, cheer, cheerVelocity, stride, groundSpeed;
+        private Vector3 lastPosition;
+        private PlayerAvatarVisual avatar;
 
         public Vector3 NoseRoot => NoseSegments != null && NoseSegments.Length > 0 && NoseSegments[0] != null ? NoseSegments[0].position : transform.position;
 
         private void Awake()
         {
             interactor = GetComponent<PlayerInteractor>();
+            avatar = GetComponent<PlayerAvatarVisual>();
+            lastPosition = transform.position;
             if (NoseSegments == null) return;
             var n = NoseSegments.Length;
             homePosition = new Vector3[n];
@@ -52,6 +64,7 @@ namespace CoOpHorror.Player
         private void LateUpdate()
         {
             StretchNose();
+            PoseArms();
             ReachArms();
         }
 
@@ -131,6 +144,56 @@ namespace CoOpHorror.Player
                 }
                 s.localScale = new Vector3(thickness, 1f, thickness);
             }
+        }
+
+        // Arms down when calm, raised and waving when excited (running or in bliss), from replicated movement
+        // and nose flow, so every player sees the same.
+        private void PoseArms()
+        {
+            if (ArmR1 == null && ArmL1 == null) return;
+            var dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            var moved = transform.position - lastPosition;
+            lastPosition = transform.position;
+            var raw = new Vector2(moved.x, moved.z).magnitude / dt;
+            if (raw > 30f) raw = 0f;   // a teleport or respawn, not a run
+            // smoothed: a remote mole's interpolated positions arrive unevenly, and the raw speed would jerk the arms
+            groundSpeed = Mathf.Lerp(groundSpeed, raw, 1f - Mathf.Exp(-6f * dt));
+            var speed = groundSpeed;
+            stride += speed * dt * 2.2f;
+            var running = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ExcitedFrom, ExcitedAt, speed));
+            var bliss = avatar != null ? avatar.Bliss : 0f;
+            cheer = Mathf.SmoothDamp(cheer, Mathf.Max(running, bliss), ref cheerVelocity, CheerTime, 10f, dt);
+            var walking = Mathf.Clamp01(speed / ExcitedFrom) * (1f - cheer);
+            var t = Time.time;
+            Pose(ArmR1, ArmR2, 1f, t, walking);
+            Pose(ArmL1, ArmL2, -1f, t + 0.37f, walking);
+        }
+
+        private void Pose(Transform upper, Transform lower, float side, float t, float walking)
+        {
+            if (upper == null) return;
+            var down = new Vector3(ArmsDown.x * side, ArmsDown.y, ArmsDown.z).normalized;
+            var up = new Vector3(ArmsUp.x * side, ArmsUp.y, ArmsUp.z).normalized;
+            var dir = Vector3.Slerp(down, up, cheer);
+            // walking: swing forward and back against the steps; excited: wave side to side, woo-hoo
+            var swing = Quaternion.AngleAxis(Mathf.Sin(stride + (side > 0f ? 0f : Mathf.PI)) * 18f * walking, Vector3.right);
+            var wave = Quaternion.AngleAxis(Mathf.Sin(t * 9f) * 16f * cheer, Vector3.forward);
+            dir = wave * swing * dir;
+            var world = transform.TransformDirection(dir);
+            Point(upper, lower, world);
+            if (lower == null) return;
+            // the forearm bends forward from the upper arm (and flaps a little when waving)
+            var bend = ElbowBend + (0.5f + 0.5f * Mathf.Sin(t * 9f + 1f)) * 25f * cheer;
+            Point(lower, lower.childCount > 0 ? lower.GetChild(0) : null, Vector3.RotateTowards(world, transform.forward, bend * Mathf.Deg2Rad, 0f));
+        }
+
+        // Turns a bone so its child (or its own up) points along dir.
+        private static void Point(Transform bone, Transform child, Vector3 dir)
+        {
+            var tip = child != null ? child.position : bone.childCount > 0 ? bone.GetChild(0).position : bone.position + bone.up * 0.15f;
+            var from = tip - bone.position;
+            if (from.sqrMagnitude < 1e-8f || dir.sqrMagnitude < 1e-8f) return;
+            bone.rotation = Quaternion.FromToRotation(from, dir) * bone.rotation;
         }
 
         // Both arms reach toward a body being lifted with telekinesis (every peer sees the holders list).

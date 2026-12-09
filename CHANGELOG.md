@@ -1,5 +1,408 @@
 # Changelog
 
+## [0.20.2] - 2026-12-09
+
+Walking no longer snaps back every 1.2 s
+
+### 변경
+
+- Cause: the wedged check (v0.20.0) read a full 32-slot overlap buffer as "blocked". The player's own ~270 body hulls (dozens on the nose) filled it, so walking in the open counted as wedged, the capsule shrank and Unwedge teleported the player about 15 cm (usually backwards) every 1.2 s
+- FirstPersonController: the stand-up, flat and wedged capsule checks share one query whose buffer grows until it holds every overlap; only colliders that are not this player count
+- SkinnedHitboxes.Cast grows its buffer the same way, so a ray out of a body never loses a wall behind its own hulls (camera face offset)
+- Not a network problem: player movement is owner-authoritative (no server correction); the other player only mirrored the jumps
+- The automatic slip-out (Unwedge) is removed (응태: it caused glitches). A wedged player still gets the thinner, squishy body and can jump without a floor, but the game never moves them by itself
+
+### 검증
+
+- Unity Editor Play Mode, host alone: before the fix, walking forward jumped back 102-150 mm every ~72 frames (1.2 s) with wedged=true and squeeze=1 in open space
+- After the fix: 240 frames walking forward, no backward step, wedged=false and squeeze=0 the whole time, also pressed against a wall
+- Crouch then release in the open: stands back up (height 1.5); no new console errors, compile clean
+- After removing Unwedge: walk 240 frames with no backward step and no wedged state, jump peaks at 1.03 m and lands, crouch and stand up work, compile clean
+
+### 남은 항목
+
+- Two-player (MPPM) run not repeated for this fix; the cause is owner-local, so the remote view follows from the host test
+- A genuinely wedged player (between furniture) was not re-tested by hand: they now get out only by jumping or walking with the squeezed body
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.20.2.md)
+
+## [0.20.1] - 2026-12-09
+
+2-player auto test follows the generated map; sewing machine and VCR hitboxes tightened
+
+### 변경
+
+- tools/e2e-elecmole.ps1 reads the run's transmitter target, picks appliances by power near the ship door, and finds the nearest desk or table to hide under, instead of fixed names and numbers
+- The test stops drinking when the nose tank (500 W) is full, and waits for a clone editor that is still recompiling
+- Sewing machine (11% to 6% empty) and VCR (13% to 0%) are cut on a finer grid with more pieces
+- CoOp/Audit/Hitboxes measures prefabs in a scratch scene, so it no longer leaves the open scene modified
+
+### 검증
+
+- tools/e2e-elecmole.ps1: 47/47 passed twice
+- CoOp/Audit/Hitboxes: clean (0 flagged)
+
+### 남은 항목
+
+- Carrying a body into the ship failed once in three test runs (dropped near where it died); passed the other two
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.20.1.md)
+
+## [0.20.0] - 2026-12-09
+
+Hitboxes match every model exactly; a wedged player can squeeze or jump back out
+
+### 변경
+
+- Top rule in CLAUDE.md/AGENTS.md: every prop, facility, player (nose included) and monster has colliders that match its visible model; no invisible solid space
+- Static props use their own meshes; moving props use convex pieces cut at their waists (ElecMoleHitboxes, CoOp/Hitboxes menus)
+- Players, monsters and corpses use per-bone convex pieces that follow the animated pose, eyes and eye sockets included (SkinnedHitboxes)
+- CoOp/Audit/Hitboxes measures empty and missing volume per object and writes Logs/HitboxAudit.tsv
+- A wedged player gets a smaller, softer body, can jump without ground and is nudged to the nearest free spot
+- Collider meshes are readable so the runtime NavMesh builds from them in a player
+
+### 검증
+
+- CoOp/Audit/Hitboxes: 2 of all props flagged (sewing machine 11%, VCR 13% empty); player 2% empty, 0% missing
+- 2-player play mode: host, join, setup, ship door, CCTV power and view pass; no console errors
+
+### 남은 항목
+
+- Sewing machine and VCR hulls still hold 11-13% empty space
+- Some convex pieces exceed PhysX's 256-face limit and use its partial hull (warning only)
+- tools/e2e-elecmole.ps1 expects an older map (kettle lure, 2500 W transmitter) and stops at the lure step
+- The wedged-player escape was not exercised in play mode
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.20.0.md)
+
+## [0.19.14] - 2026-12-09
+
+Performance: CCTV feeds no longer re-render the map every frame
+
+### 변경
+
+- The ship's CCTV wall redraws one camera tile 12 times a second instead of every frame
+- The desk monitor feed redraws 15 times a second while nobody sits at it (live every frame while viewing)
+- The CCTV renderer no longer runs SSAO and its depth-normals pass
+
+### 검증
+
+- Profiled a hosted play session in the ship (batch mode, PC quality): main thread 15.3 ms -> 4.7 ms per frame; CctvWall.Update 5.2 ms -> 0.3 ms, desk monitor camera 3.7 ms -> 0.1 ms
+
+### 남은 항목
+
+- The main game camera is not in the batch-mode measurement; its own render was measured separately at 2-9 ms on this PC
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.14.md)
+
+## [0.19.13] - 2026-12-09
+
+Two-player testing on one PC: frame cap, smoother remote players
+
+### 변경
+
+- In the editor the main player is capped at 60 fps and a Multiplayer Play Mode virtual player at 30, so two editors no longer starve each other (builds unchanged)
+- Remote players are interpolated with NGO's Lerp mode, which keeps a steady delay when frames or packets arrive unevenly
+- Walk/run and idle/walk clip switches have a little hysteresis, so a remote mole no longer flickers between clips
+- The mole's arm cheer reads a smoothed ground speed, so remote arms no longer jerk up and down
+
+### 검증
+
+- Project compiles in batch mode
+- Not yet run with two players: needs a Multiplayer Play Mode session on the test PC
+
+### 남은 항목
+
+- Two editors on a 16 GB PC with a GTX 1060 stay heavy; testing on two PCs or a build plus the editor is lighter
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.13.md)
+
+## [0.19.12] - 2026-12-09
+
+ElecMole: nose gulps back to the original look
+
+### 변경
+
+- Removed the yellow liquid lumps from the nose
+- Drinking uses the original nose tint and gulping bulges again; the face still keeps the player's own colour
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors and no juice objects left in it
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.12.md)
+
+## [0.19.11] - 2026-12-09
+
+ElecMole: mole's back no longer dents in when running
+
+### 변경
+
+- The round bottom and back no longer follow the leg bones, so running strides stop denting the back as if kicked
+- Legs and feet still move with their bones
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered the run cycle at four points from the side and two from behind, plus walk and idle
+
+### 남은 항목
+
+- Character hulls follow the new weights only after CoOp/Hitboxes/Bake character hulls runs on main
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.11.md)
+
+## [0.19.10] - 2026-12-09
+
+ElecMole: power gulps go up the nose as yellow lumps; face keeps its colour
+
+### 변경
+
+- Drinking power no longer turns the face bulb yellow: every player keeps their own colour
+- Each gulp bulge travelling up the nose now shows as a yellow lump of liquid going into the head
+- Eyes still glow and droop happily and the arms still cheer while drinking
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered the nose at rest (no yellow) and mid-gulp, resting and stretched to a target
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.10.md)
+
+## [0.19.9] - 2026-12-09
+
+ElecMole: mole arms down when calm, raised and waving when excited
+
+### 변경
+
+- Arms hang down along the body while idle or walking, swinging a little with the steps
+- Running or drinking power raises them bit by bit into a waving woo-hoo, and they drop back when the mole calms down
+- Shoulder skin stays round as the arms drop (the skin above the joint follows the arm only further out)
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered arms down (front, side while walking), half raised and fully raised (front, side, mid-wave)
+
+### 남은 항목
+
+- Character hulls follow the new arm poses only after CoOp/Hitboxes/Bake character hulls runs on main
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.9.md)
+
+## [0.19.8] - 2026-12-09
+
+ElecMole: mole eyes back to white with a black pupil
+
+### 변경
+
+- Eyeballs white with a round black pupil again (the reversed black eyes are rolled back); lids, skin blush and the yellow bliss stay
+- With the torch on or in bliss the whites glow and the pupil stays dark, like a lit bulb with a dot
+
+### 검증
+
+- Eye texture restored from v0.19.5; the material and its emission map are unchanged
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.8.md)
+
+## [0.19.7] - 2026-12-09
+
+ElecMole: drinking power is bliss, not a frenzy: the mole flushes bulb yellow
+
+### 변경
+
+- While the nose drinks power in, the eyes roll up blissfully, lids droop and flutter, the eyes sway slowly and swell with each gulp, glowing bulb yellow instead of red
+- The whole face and nose flush bulb yellow while drinking (PlayerAvatarVisual.Bliss), pulsing with the gulps
+- Power flowing in through the nose now shows yellow, like the liquid it is
+
+### 검증
+
+- Compiled in batch mode; no errors
+- Rendered the mole calm and in bliss from the front and side
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.7.md)
+
+## [0.19.6] - 2026-12-09
+
+ElecMole: mole eyelids that blink, reversed eyes, blush on the skin
+
+### 변경
+
+- Upper and lower eyelids: skin half shells over each eyeball, folded into the head while open, blinking every few seconds (sometimes twice); no blinking in the power frenzy
+- Eyes reversed: black eyeballs with a round white pupil
+- Cheek blush is laid on the face's own triangles with the face's bone weights, lit like the skin, instead of a flat card in front of it; on the corpse too
+
+### 검증
+
+- Rebuilt the player prefabs in batch mode; no compile errors
+- Rendered open, half and shut lids from the front, side, above and in crouch, a swollen eye half shut, and the cheek close up
+
+### 남은 항목
+
+- Blinks are not synced between players (each client blinks on its own timing)
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.6.md)
+
+## [0.19.5] - 2026-12-09
+
+ElecMole: mole head no longer cinched at the eyes
+
+### 변경
+
+- The body follows the arm bones only inside the arms themselves; the model's automatic weights had hung the whole side of the body, hips to above the eyes, on the arms, so arm poses pulled the head's sides in and out
+- First-person arms are now cut at the shoulder, without the body side that came with them
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered the body at rest and in idle, crouch and run: the head keeps its rest shape, with eyes, sockets and nose in place
+
+### 남은 항목
+
+- Character hulls follow the new weights only after CoOp/Hitboxes/Bake character hulls runs on main
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.5.md)
+
+## [0.19.4] - 2026-12-09
+
+ElecMole: mole eyes set into the face, skin wraps them like eyelids
+
+### 변경
+
+- Eyeballs fill the body's eye holes (smallest ball holding each hole's rim, radius 0.094 m), so the face's edge meets the ball all round
+- Sockets slope from the hole's rim onto the ball like eyelids and close behind it; rim vertices take the face's own normals
+- Eye size never goes under 1, so the hole always stays filled
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered front, rolled, high, low, side, crouch, frenzy and enlarged eyes; no socket vertex lies outside the ball in any of them
+
+### 남은 항목
+
+- Eye hitboxes are left to the hitbox pass after merge
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.4.md)
+
+## [0.19.3] - 2026-12-09
+
+ElecMole: 두더지 눈알이 전구 역할, 전력 흡수 때 빨갛게 광분
+
+### 변경
+
+- 손전등을 켜면 눈알이 따뜻한 흰빛으로 빛나고 얼굴 앞에 작은 빛을 냄. 다른 플레이어에게는 손전등 빛줄기가 눈에서 나옴(내 화면은 그림자 때문에 기존 위치 유지)
+- 코로 전력을 빨아들이는 동안 눈이 위로 뒤집히고 떨리며 부풀고, 빨갛게 깜빡이며 빛남. 들어갈 때와 나올 때 0.25초에 걸쳐 바뀜
+- 모두 손전등 켜짐과 코 흐름 같은 동기화된 값으로 움직여 모든 플레이어에게 같게 보임
+
+### 검증
+
+- Unity 6000.3.29f1 배치 모드에서 컴파일 오류 없이 플레이어 프리팹 재생성
+- 눈 재질의 발광 키워드가 저장되는 것을 확인하고, 꺼짐·손전등·광분 상태를 프리팹 렌더로 확인
+
+### 남은 항목
+
+- 실제 플레이 중 손전등과 전력 흡수 상태로는 아직 직접 확인하지 않음
+- 전구 빛 세기는 어두운 맵에서 보고 조정이 필요할 수 있음
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.3.md)
+
+## [0.19.2] - 2026-12-09
+
+ElecMole: 플레이어 두더지를 원본 모델 그대로, 고릴라 태그식 흰 눈알로
+
+### 변경
+
+- 플레이어 두더지의 코·팔 스프링 흔들림과 처짐, 몸 기울기를 뺌. 앉기 눌림과 걷기·달리기 동작만 남김
+- 눈: 몸의 눈 구멍을 정확히 메우는 피부색 소켓(MoleSocketL/R, 플레이어 색으로 칠해짐)과 흰 공 눈알에 검은 동공(MoleEyeWhite.png). tools/blender/make_eyeballs.py로 생성
+- 눈알은 소켓 테두리와 같은 뼈 계산으로 따라가고, 바라보는 방향으로 굴러가며 MoleEyeballs.Size로 커질 수 있음
+- 눈 주변 얼굴 정점은 팔 뼈에 끌려가지 않게 해 앉을 때 소켓이 늘어나지 않음
+
+### 검증
+
+- Unity 6000.3.29f1 배치 모드에서 컴파일 오류 없이 플레이어 프리팹 재생성
+- 프리팹 렌더로 정면·측면·옆얼굴·위·아래·걷기·달리기·앉기·눈 굴리기·눈 키우기에서 눈과 피부 사이 틈이 없음을 확인
+
+### 남은 항목
+
+- 실제 멀티플레이 접속 상태(다른 플레이어 화면)에서는 아직 직접 확인하지 않음
+- Size를 바꾸는 게임플레이 연결은 아직 없음
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.2.md)
+
+## [0.19.1] - 2026-12-09
+
+ElecMole: 플레이어 두더지 눈 분리, 시선 따라 눈동자가 굴러감
+
+### 변경
+
+- tools/blender/make_eyeballs.py: MoleAlien.fbx의 눈 패치를 좌우 별도 메시(MoleEyeballs.fbx)로 분리하고 눈 전용 UV와 텍스처(MoleEye.png: 홍채, 동공, 하이라이트)를 만든다
+- ElecMoleEyeballs.cs: 분리한 눈을 원래 눈 정점의 본 가중치로 스키닝해 플레이어 프리팹에 붙인다(눈 외곽과 얼굴 경계는 원본과 같다)
+- MoleEyeballs.cs: 동기화되는 조준 피치(위아래)와 몸 회전 방향(좌우), 가만히 있을 때의 짧은 시선 이동에 따라 눈 텍스처를 밀어 눈동자가 굴러가게 한다
+
+### 검증
+
+- v0.19.0 main 위에서 Unity 배치 모드로 플레이어 프리팹 재생성, 컴파일 오류 없음
+- 정면·측면·위·아래 시점과 Idle/Walk/Run 자세에서 눈 렌더 확인: 눈 경계 틈이나 깨짐 없음, 원래 눈과 같은 정점 위치
+
+### 남은 항목
+
+- 실제 2인 멀티 프로세스 플레이 테스트는 하지 않음
+- 시체 프리팹은 기존 그려진 눈을 유지
+- 눈 가장자리의 움푹한 단차는 원래 모델(Tripo) 형상 그대로
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.1.md)
+
+## [0.19.0] - 2026-12-09
+
+HUD를 수치와 색만 남기고 정리, 피격 연출, 이동 밸런스, 조준 시 노란 외곽선
+
+### 변경
+
+- 화면 설명 텍스트 제거: 조준한 물건의 이름·예상 가치, 전력 대상의 키 안내, 충전 % 게이지(화면·물건 위), 팀 돈, 플레이어 목록, 하단 조작 설명을 게임 화면에서 뺌. 조작 설명·팀 돈·플레이어 목록은 Esc(커서 해제) 화면 오른쪽에만 표시
+- 화면 모서리에 약한 비네트
+- 좌상단 체력(빨강)·스테미나(초록): 꺼진 8 세그먼트가 비치는 굵은 7세그먼트 롤링 숫자만 (막대 없음)
+- 화면에 눈의 굴곡 같은 약한 배럴 왜곡, 좌우가 더 진한 비네트
+- 벽·천장·문·콘솔(콘크리트, 금속)과 경고 줄무늬 텍스처를 32px 픽셀 노이즈에서 128px 부드러운 페인트 질감으로 교체해 가구와 톤을 맞춤. 바닥 줄무늬는 길이에 맞춰 반복
+- 우주선 내부를 상자 느낌 없게 꾸밈: 천장 모서리 경사, 코너 기둥과 배관(블렌더 모델), 막힌 둥근 창문 5개(블렌더 모델), 걸레받이·몰딩, 문 둘레 철판 마감
+- 메인 에너지통을 우주선 맨 뒤 벽으로 옮겨 거대한 철창형 탱크로 새로 디자인(블렌더 모델): 안쪽 빛나는 코어가 저장 전력만큼 차오르고, 가운데 붉은 코 소켓, 양옆 변압기, 천장으로 이어지는 굵은 전선. 보급 단말기는 북쪽 벽으로 이동
+- 우주선 벽·천장·바닥·문의 평평한 바둑판 무늬를 바깥 맵과 같은 사진 질감 재질(노멀·AO 포함)로 교체: 벽은 낡은 청색 강판, 바닥은 무늬 강판, 문은 붉은 셔터. 큰 면마다 실제 크기에 맞춰 무늬 간격 유지
+- 왼쪽 노란 배터리 게이지: 50W마다 칸, 온도계식 눈금, 현재 수치 표시가 채워진 높이를 따라 올라감. 통 상한 500W 유지(가득 차면 더 빨리지 않음)
+- 좌하단에 이번 스테이지 송신기 전력 / 필요 전력. 누가 송신기에 넣으면 틱 소리와 함께 작게 튀며 숫자가 자릿수별로 롤링하며 올라감
+- 송신기 시작 전력 300W -> 0W. 손전등은 원래 전력을 쓰지 않음(변경 없음)
+- 피격 연출: 화면 가장자리가 붉어지고 카메라가 흔들리며, 체력 숫자가 크게 맥동·흔들림·깜빡임 후 새 값으로 롤링. 체력 30 이하에서는 심장박동처럼 맥동
+- 이동: 걷기 4 -> 2.8, 달리기 7 -> 4.1, 웅크리기 1.8 -> 1.0, 납작 1.2 -> 0.7 m/s. 스테미나 소모 0.2 -> 0.3/s, 회복 0.16 -> 0.07/s, 회복 대기 0.8 -> 1.6s. 발소리 크기·소음 반경과 달리기 애니메이션 기준을 새 속도에 맞춤
+- 물건 위에 떠 있던 청록 충전 칸(어둠에서 빛나 냉장고 문·선반 밖으로 비침)과 모든 가전에 상시 보이던 흐린 흰 테두리 제거. 대신 전력을 빨 수 있는 대상을 조준할 때만 얇은 노란 외곽선이 짧게 번쩍이며 나타남
+
+### 검증
+
+- Unity 6000.3.29f1 에디터 재컴파일 오류 없음
+- ElecMolePrototype 플레이 모드, 인터넷 방 만들기(Relay)로 방장 1인 접속 후 화면 캡처: 기본 HUD, 탱크 180W, 송신기 +400W 틱·롤링, 35 피해(슬로모션) 붉은 화면·흔들림·체력 맥동, 가전 조준 노란 외곽선, Esc 화면 배치
+
+### 남은 항목
+
+- 참가자 포함 2인 별도 프로세스 테스트와 자동 E2E(tools/e2e-elecmole.ps1)는 돌리지 않음. 이동 속도 하향으로 E2E 걷기 시간 제한이 빠듯할 수 있음
+- 괴물 이동 속도는 그대로라 상대적으로 더 쉽게 따라잡힘. 실제 플레이 후 재조정 필요
+- 괴물 배터리(CreatureBattery)의 청록 조명은 배터리 자체 발광으로 보고 남김
+- NetworkSandbox 씬 화면은 확인하지 않음
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.0.md)
+
 ## [0.18.0] - 2026-12-06
 
 ElecMole: 두더지 몸·1인칭 손질, 피 흐름, 복도 전등 교체, 열리는 가구와 가전 숨기, 가전 이름 표시, 시계거미 벽타기, 아날로그 셰이더 샘플

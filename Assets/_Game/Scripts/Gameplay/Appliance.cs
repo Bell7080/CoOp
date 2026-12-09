@@ -159,10 +159,10 @@ namespace CoOpHorror.Gameplay
 
         public Vector3 NosePoint(Vector3 from)
         {
-            if (mainCollider == null || !mainCollider.enabled) return transform.position + Vector3.up * 0.2f;
-            var center = mainCollider.bounds.center;
-            var surface = mainCollider.ClosestPoint(from);
-            return Vector3.Lerp(surface, center, 0.08f);
+            // the nearest of its real pieces (its hulls), a little into it
+            var piece = SkinnedHitboxes.Nearest(allColliders, from, out var surface);
+            if (piece == null) return transform.position + Vector3.up * 0.2f;
+            return Vector3.Lerp(surface, piece.bounds.center, 0.08f);
         }
 
         private void Update()

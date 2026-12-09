@@ -82,6 +82,12 @@ function Step([string]$Who, [string]$Name, [string]$Arg = '', [int]$Timeout = 15
     }
 }
 
+# One number from a snapshot, e.g. Snap-Number 'drained=(\d+)'.
+function Snap-Number([string]$Pattern, [string]$Who = 'host') {
+    if ((Snapshot $Who) -match $Pattern) { return [int]$Matches[1] }
+    return -1
+}
+
 function Snapshot([string]$Who = 'host') {
     $instance = if ($Who -eq 'client') { $Client } else { $null }
     return Invoke-Eval 'return CoOpHorror.Testing.ElecMoleE2E.Snapshot();' $instance
@@ -126,7 +132,8 @@ try {
         Start-Sleep -Seconds 4
     }
     Invoke-Cli @('editor.playmode', 'set_active_scenario', '--', '--path', $Scenario) | Out-Null
-    Invoke-Cli @('editor.playmode', 'start_scenario') | Out-Null
+    # Starting the clones can take minutes after an asset change; the status poll below does the waiting.
+    try { Invoke-Cli @('editor.playmode', 'start_scenario', '--timeout', '600') | Out-Null } catch { Write-Host "start_scenario: $($_.Exception.Message)" }
     $ready = Wait-Until {
         try {
             $s = Invoke-Cli @('editor.playmode', 'get_scenario_status', '--result-only') | ConvertFrom-Json
@@ -136,7 +143,8 @@ try {
     } 240 'scenario players'
     if (-not $ready) { throw 'Scenario did not start.' }
     Start-Sleep -Seconds 3
-    $clientPlaying = Wait-Until { (Invoke-Eval 'return UnityEngine.Application.isPlaying.ToString();' $Client) -eq 'True' } 120 'client play mode'
+    # A clone that just recompiled drops off the instance list for a while: keep asking instead of failing.
+    $clientPlaying = Wait-Until { try { (Invoke-Eval 'return UnityEngine.Application.isPlaying.ToString();' $Client) -eq 'True' } catch { $false } } 180 'client play mode'
     if (-not $clientPlaying) { throw 'Client did not enter play mode.' }
 
     Invoke-Eval 'return CoOpHorror.Testing.ElecMoleE2E.HostRoom();' | Out-Null
@@ -158,7 +166,9 @@ try {
     # ---------- gameplay ----------
     Step host setup | Out-Null
     Step client setup | Out-Null
-    Check 'start state' @('money=0', 'stage=Exploring', 'door=closed', 'tx=Charging', 'stored=300/2500', 'p0=hp100', 'p1=hp100', 'cctv=\d+,\d+;')
+    # The map, its appliances and the transmitter's target are generated per run: read them, do not assume them.
+    Check 'start state' @('money=0', 'stage=Exploring', 'door=closed', 'tx=Charging', 'stored=\d+/\d+', 'p0=hp100', 'p1=hp100', 'cctv=\d')
+    $required = Snap-Number 'stored=\d+/(\d+)'
 
     Step host door | Out-Null
     Check 'door open' @('door=open')
@@ -172,35 +182,36 @@ try {
     Check 'cctv view' @('cam1=on', 'cctvView=True', 'map[1-9]')
     Step host cctv-exit | Out-Null
 
-    Step host lure-setup 'Kettle' | Out-Null
-    Step client suck 'Kettle' 240 | Out-Null
-    Check 'tank filled from the kettle' @('kettle=0/1500W', 'p1=[^;]*tank1500')
-    Check 'draining the kettle drew the monster' @('monster=investigating', 'lure=[^;]*kettle')
+    # the full appliance of 500 W or more nearest the ship's door (ElecMoleE2E.FindAppliance)
+    Step host lure-setup '>500' | Out-Null
+    Step client suck '>500' 240 | Out-Null
+    Check 'tank filled from an appliance' @('p1=[^;]*tank[1-9]')
+    Check 'draining it drew the monster' @('monster=investigating', 'lure=[a-z]')
     Step host lure-reset | Out-Null
     Shot '04-client-kettle' 'client'
     Step client inject 180 | Out-Null
-    Check 'tank pumped into the transmitter' @('tx=Charging', 'stored=1(799|800)/2500', 'p1=[^;]*tank0')
+    Check 'tank pumped into the transmitter' @('tx=Charging', 'stored=[1-9]\d*/', 'p1=[^;]*tank0')
+    $dark = Snap-Number 'drained=(\d+)'
     Step client drain-lamp | Out-Null
-    Check 'lamp drained' @('drained=1', 'p1=[^;]*tank60')
+    Check 'lamp drained' @("drained=$($dark + 1);", 'p1=[^;]*tank[1-9]')
     Shot '03b-client-lamp-dark' 'client'
     Step client relight-lamp | Out-Null
-    Check 'lamp relit with the right button' @('drained=0', 'p1=[^;]*tank0')
-    Step client walk '-24,12' | Out-Null   # office B, next to its desks
-    Step client hide | Out-Null
+    Check 'lamp relit with the right button' @("drained=$dark;", 'p1=[^;]*tank0')
+    Step client hide | Out-Null   # walks to the nearest desk or table itself
     Check 'tucked under a desk' @('p1=hp\d+,rv\d+,tucked')
     Shot '05a-client-hiding' 'client'
     if (-not $script:failed) { Invoke-Eval 'return CoOpHorror.Testing.ElecMoleE2E.StandUp();' $Client | Out-Null; Start-Sleep -Seconds 1 }
     Step client drain-cctv 1 | Out-Null
-    Check 'camera drained' @('cam1=off', 'p1=[^;]*tank40')
-    Step host tx-cheat 2450 | Out-Null
-    Step client suck 'Microwave' 240 | Out-Null
+    Check 'camera drained' @('cam1=off', 'p1=[^;]*tank[1-9]')
+    Step host tx-cheat 999999 | Out-Null   # one watt short of full
+    Step client suck '>100' 240 | Out-Null
     Step client inject 180 | Out-Null
     if (-not $script:failed) {
         Start-Sleep -Milliseconds 1200
         Shot '05-client-transmitter-full' 'client'
     }
     # Full: no blackout yet - the launch button is armed and the surplus became money.
-    Check 'transmitter full, surplus exchanged' @('money=9\d', 'stage=Exploring', 'tx=Charging', 'stored=2500/2500', 'microwave=0/1000W')
+    Check 'transmitter full, surplus exchanged' @('money=[1-9]', 'stage=Exploring', 'tx=Charging', "stored=$required/$required;", 'p1=[^;]*tank0')
 
     # Radio: walkie outside is heard in the ship.
     Step client radio on | Out-Null
@@ -222,7 +233,7 @@ try {
     Check 'launch fired the transmitter and blacked out' @('stage=Launching', 'tx=Transmitting', 'lamps=0')
     Shot '06-host-launch-blackout'
     Step host wait-escape | Out-Null
-    Check 'escaped with revived client' @('stage=Escaped', 'earned=2500', 'tx=Done', 'aboard=(0,1|1,0);', 'p1=hp50', 'corpses=0')
+    Check 'escaped with revived client' @('stage=Escaped', "earned=$required", 'tx=Done', 'aboard=(0,1|1,0);', 'p1=hp50', 'corpses=0')
     Shot '08-host-escaped'
     Shot '09-client-escaped' 'client'
 }

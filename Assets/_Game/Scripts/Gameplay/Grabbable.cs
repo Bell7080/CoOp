@@ -40,7 +40,7 @@ namespace CoOpHorror.Gameplay
         private bool resetPending;
         private float nextImpactFx;
         private readonly List<PlayerInteractor> holders = new();
-        private readonly HashSet<CharacterController> ignored = new();
+        private readonly HashSet<Collider> ignored = new();
 
         public bool IsHeld => IsSpawned && Holders.Count > 0;
         public float Lift => Mathf.Clamp01(Holders.Count / (float)Mathf.Max(1, Weight));
@@ -222,7 +222,7 @@ namespace CoOpHorror.Gameplay
         // rigidbodies on their own), monsters barging past knock things over.
         private void ServerBump()
         {
-            var bounds = Body.GetComponent<Collider>() != null ? Body.GetComponent<Collider>().bounds : new Bounds(Body.worldCenterOfMass, Vector3.one * 0.5f);
+            var bounds = SolidBounds();
             var reach = Mathf.Max(bounds.extents.x, bounds.extents.z) + 0.5f;
             void Shove(Vector3 position, Vector3 velocity, float strength)
             {
@@ -279,23 +279,41 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void ImpactFxRpc(float strength) => ProtoAudio.Play(ProtoSound.Clunk, transform.position, 0.4f + strength * 0.6f);
 
-        // Every peer: holders' own bodies must not collide with what they float in front of them.
+        // Every peer: holders' own bodies (their capsule and their bone hulls) must not collide with what they
+        // float in front of them.
         private void OnHoldersChanged(NetworkListEvent<ulong> change)
         {
             RestoreCollisions();
             foreach (var p in ResolveHolders())
             {
-                if (!p.TryGetComponent<CharacterController>(out var cc)) continue;
-                foreach (var c in solid) if (c != null) Physics.IgnoreCollision(cc, c, true);
-                ignored.Add(cc);
+                if (p == null) continue;
+                foreach (var own in p.GetComponentsInChildren<Collider>(true))
+                {
+                    if (own == null || own.isTrigger) continue;
+                    foreach (var c in solid) if (c != null) Physics.IgnoreCollision(own, c, true);
+                    ignored.Add(own);
+                }
             }
         }
 
         private void RestoreCollisions()
         {
-            foreach (var cc in ignored)
-                if (cc != null) foreach (var c in solid) if (c != null) Physics.IgnoreCollision(cc, c, false);
+            foreach (var own in ignored)
+                if (own != null) foreach (var c in solid) if (c != null) Physics.IgnoreCollision(own, c, false);
             ignored.Clear();
+        }
+
+        // the space its real pieces fill (its hulls; no single box stands for the model any more)
+        private Bounds SolidBounds()
+        {
+            var any = false;
+            var b = new Bounds(Body.worldCenterOfMass, Vector3.one * 0.5f);
+            foreach (var c in solid)
+            {
+                if (c == null || !c.enabled) continue;
+                if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds);
+            }
+            return b;
         }
 
         protected string GrabPrompt(PlayerInteractor who)

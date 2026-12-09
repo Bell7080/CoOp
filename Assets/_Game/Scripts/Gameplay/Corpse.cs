@@ -50,6 +50,10 @@ namespace CoOpHorror.Gameplay
 
         protected override void Awake()
         {
+            // HIGHEST RULE (AGENTS.md): the body lies there as its bone hulls (convex, so the rigidbody can move
+            // them), not as the old flat box around it. Before Grabbable collects its solid colliders.
+            foreach (var box in GetComponents<BoxCollider>()) DestroyImmediate(box);
+            SkinnedHitboxes.Ensure(gameObject, Model != null ? Model : transform);
             base.Awake();
             Bodies.Add(this);
             block = new MaterialPropertyBlock();

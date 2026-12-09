@@ -43,7 +43,7 @@ GameObject:
   - component: {fileID: 3541444285760763131}
   - component: {fileID: 8005179264907416735}
   - component: {fileID: 8721865220326610093}
-  - component: {fileID: 3291659113589832669}
+  - component: {fileID: 3684216934977191471}
   m_Layer: 0
   m_Name: doorFridge
   m_TagString: Untagged
@@ -125,8 +125,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &3291659113589832669
-BoxCollider:
+--- !u!64 &3684216934977191471
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -143,9 +143,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 3.763116, y: 4.865779, z: 1}
-  m_Center: {x: 1.881558, y: 2.4328895, z: 0.14999999}
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4284682529156075725, guid: 6ad46969c37573d4bbfdc9f702ba0873, type: 3}
 --- !u!1 &2131111057453297187
 GameObject:
   m_ObjectHideFlags: 0
@@ -157,7 +158,7 @@ GameObject:
   - component: {fileID: 1646323618178233497}
   - component: {fileID: 2411450065585863484}
   - component: {fileID: 473940394095579126}
-  - component: {fileID: 954939415278582295}
+  - component: {fileID: 7070259551501688569}
   m_Layer: 0
   m_Name: kitchenFridgeSmall
   m_TagString: Untagged
@@ -238,7 +239,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &954939415278582295
+--- !u!64 &7070259551501688569
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

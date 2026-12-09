@@ -9,7 +9,7 @@ namespace CoOpHorror.Gameplay
     // facility's power dies). Done: the ship has left.
     public enum TransmitterPhase : byte { Charging, Transmitting, Done }
 
-    // The ship's final power transmitter (the power store). It starts with a little power in it. Every round
+    // The ship's final power transmitter (the power store). It starts empty. Every round
     // needs RequiredWatts in it before the ship may leave.
     // RIGHT mouse held: your nose latches onto its intake and pumps your tank in; beyond the cap the surplus is
     // exchanged for the team's money (StageDirector.Money).
@@ -24,7 +24,7 @@ namespace CoOpHorror.Gameplay
         public static Transmitter Instance { get; private set; }
 
         public int RequiredWatts = 2500;
-        public int StartWatts = 300;               // what is already in it when the stage starts
+        public int StartWatts = 0;                 // what is already in it when the stage starts (2026-12-09 응태: empty)
         public Transform Intake;                   // where noses latch on
         public Transform Fill;                     // a glowing column scaled 0..1 on local Y with the stored power
         public Renderer FillRenderer;

@@ -10,8 +10,12 @@ namespace CoOpHorror.UI
 {
     // While you charge something, the same segmented gauge as on the object appears big under the crosshair:
     // cells fill one by one with a pop. Local presentation only.
+    // Switched off (2026-12-09 응태): the screen shows only health, stamina and the tank; the battery on the left
+    // already climbs while you drink.
     public sealed class ChargeGaugeHud : MonoBehaviour
     {
+        public static bool Enabled = false;
+
         private readonly List<Image> cells = new();
         private readonly float[] pop = new float[ChargeGauge.Segments];
         private CanvasGroup group;
@@ -75,7 +79,7 @@ namespace CoOpHorror.UI
             var fraction = target != null ? Mathf.Clamp01(target.GaugeFraction) : 0f;
             if (!ReferenceEquals(target, last)) { last = target; filled = -1; lastFraction = fraction; lastChange = -10f; }
             if (!Mathf.Approximately(fraction, lastFraction)) { lastFraction = fraction; lastChange = Time.time; }
-            var show = target != null && holding && (fraction < 1f || Time.time - lastChange < 0.8f) && Time.time - lastChange < 1.5f;
+            var show = Enabled && target != null && holding && (fraction < 1f || Time.time - lastChange < 0.8f) && Time.time - lastChange < 1.5f;
             visible = Mathf.MoveTowards(visible, show ? 1f : 0f, Time.deltaTime * 5f);
             group.alpha = visible;
             if (visible <= 0f) return;
