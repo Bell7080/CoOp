@@ -316,7 +316,7 @@ namespace CoOpHorror.Editor
 
         private static void FurnishShip(Transform root)
         {
-            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var hull = ShipHullMat();
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             float w = Ship.Min.x, e = Ship.Max.x, so = Ship.Min.z, n = Ship.Max.z;
             float cx = (w + e) / 2f, cz = (so + n) / 2f, depth = n - so, width = e - w;
@@ -357,7 +357,7 @@ namespace CoOpHorror.Editor
             var old = room.Find("ShipDetail");
             if (old != null) Object.DestroyImmediate(old.gameObject);
             var root = Group(room, "ShipDetail", room.InverseTransformPoint(Vector3.zero), 0f);
-            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var hull = ShipHullMat();
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             var glass = Mat("PortholeGlass", new Color(0.04f, 0.06f, 0.08f));
             float w = Ship.Min.x, e = Ship.Max.x, so = Ship.Min.z, n = Ship.Max.z;
@@ -477,6 +477,7 @@ namespace CoOpHorror.Editor
             var room = GameObject.Find("Room_Ship");
             if (room == null) throw new System.InvalidOperationException("Room_Ship not found");
             ShipDetail(room.transform);
+            SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
             AssetDatabase.SaveAssets();
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(room.scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(room.scene);
@@ -668,6 +669,67 @@ namespace CoOpHorror.Editor
             return go;
         }
 
+
+        // ---------------- ship surfaces (2026-12-09 응태) ----------------
+        // The cabin used the flat procedural plate grid; the maps outside use 1024 px photo surfaces with
+        // normal and AO maps (Materials/Surfaces). The ship now does too: blue painted hull plates on walls,
+        // roof and trims, a treadplate floor and a painted shutter on the door. Big boxes get their own copy
+        // with the tiling of their real size so the plates keep a constant scale in metres.
+        private const string ShipSurfaceDir = MaterialDir + "/ShipSurfaces";
+
+        private static Material ShipHullMat() => ShipSurface("Surface_MetalDark", 1f, 1f, "ShipHull");
+
+        private static Material ShipSurface(string surface, float u, float v, string name = null)
+        {
+            name ??= $"{surface.Replace("Surface_", "Ship")}_{u:0.#}x{v:0.#}";
+            if (Materials.TryGetValue(name, out var cached) && cached != null) return cached;
+            var source = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Materials/Surfaces/{surface}.mat");
+            Directory.CreateDirectory(ShipSurfaceDir);
+            var path = name == "ShipHull" ? $"{MaterialDir}/ShipHull.mat" : $"{ShipSurfaceDir}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(source);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else
+            {
+                material.shader = source.shader;
+                material.CopyPropertiesFromMaterial(source);
+            }
+            var perMetre = source.GetTextureScale("_BaseMap");
+            material.SetTextureScale("_BaseMap", new Vector2(perMetre.x * u, perMetre.y * v));
+            // the hull plates read too dark under the cabin lamps: lift the tint so seams and scratches show
+            if (surface == "Surface_MetalDark") material.SetColor("_BaseColor", new Color(0.62f, 0.65f, 0.7f));
+            EditorUtility.SetDirty(material);
+            Materials[name] = material;
+            return material;
+        }
+
+        // Gives every big plain box of the cabin (walls, roof, floor, linings, the door leaf) a surface sized to it.
+        private static void SkinShip(Transform room, Transform map)
+        {
+            var targets = new List<Renderer>(room.GetComponentsInChildren<Renderer>(true));
+            var floor = map != null ? map.Find("Floor_Ship") : null;
+            if (floor != null) targets.Add(floor.GetComponent<Renderer>());
+            var door = Object.FindFirstObjectByType<PoweredDoor>();
+            if (door != null)
+                foreach (var r in door.GetComponentsInChildren<Renderer>(true))
+                    if (r.name == "Panel") targets.Add(r);
+            foreach (var r in targets)
+            {
+                if (r == null || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null || mf.sharedMesh.name != "Cube") continue;
+                var s = r.transform.lossyScale;
+                string surface;
+                if (r.name == "Panel") surface = "Surface_MetalShutter";
+                else if (r.name == "Floor_Ship") surface = "Surface_FloorMetal";
+                else if (r.sharedMaterial != null && r.sharedMaterial.name == "ShipHull" && Mathf.Max(s.x, Mathf.Max(s.y, s.z)) >= 1.5f) surface = "Surface_MetalDark";
+                else continue;
+                // the big face spans the two larger sides (cube UVs: x-faces run z by y, z-faces x by y, y-faces x by z)
+                var (u, v) = s.x <= s.y && s.x <= s.z ? (s.z, s.y) : s.z <= s.x && s.z <= s.y ? (s.x, s.y) : (s.x, s.z);
+                r.sharedMaterial = ShipSurface(surface, Mathf.Max(0.5f, Mathf.Round(u * 2f) / 2f), Mathf.Max(0.5f, Mathf.Round(v * 2f) / 2f));
+            }
+        }
         // ---------------- generated low-res textures ----------------
 
         private static readonly Dictionary<string, Texture2D> Textures = new();

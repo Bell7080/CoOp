@@ -280,6 +280,8 @@ namespace CoOpHorror.Editor
             BuildCctvPanel(Ship.Panel, 0f);
             BuildShipMic(Ship.Panel + new Vector3(-0.35f, 0.86f, 0.32f)); // on the desk top, front right of the monitor
             BuildTransmitter(Ship.Transmitter, Ship.TransmitterYaw);
+            var shipRoom = GameObject.Find("Room_Ship");
+            if (shipRoom != null) SkinShip(shipRoom.transform, GameObject.Find(Prefix + "Map")?.transform);
 
             // appliances, CCTV cameras, lamps, creatures, swing doors, wardrobes, the supply station and the
             // crank are spawned by the stage map (ElecMoleMapKit makes their prefabs)
@@ -636,7 +638,7 @@ namespace CoOpHorror.Editor
         {
             var root = NetRoot("Transmitter", position, yaw);
             var steel = Mat("Transmitter", new Color(0.3f, 0.36f, 0.45f), tex: Texture("Metal"), tiling: 2f);
-            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var hull = ShipHullMat();
             var lampMat = Mat("Indicator", Color.white, unlit: true);
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             var glassMat = Mat("PortholeGlass", new Color(0.04f, 0.06f, 0.08f));
@@ -728,6 +730,7 @@ namespace CoOpHorror.Editor
                 foreach (Transform child in room.transform)
                     if (child.name == "Pipe" && child.position.x < -25.5f) { Object.DestroyImmediate(child.gameObject); break; } // the old rear pipe
                 ShipDetail(room.transform);
+                SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
             }
             AssetDatabase.SaveAssets();
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -995,7 +998,7 @@ namespace CoOpHorror.Editor
             }
             var root = Group(map, "ShipImpactBreach", Ship.Door, 0f);
             var concrete = Mat("WallConcrete", new Color(0.5f, 0.5f, 0.5f), tex: Texture("Concrete"), tiling: 8f, tilingY: 1.5f);
-            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var hull = ShipHullMat();
             var charred = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             // The cabin nose has punched through the building plane. Folded plates bridge the seam;
             // masonry is thrown into the hallway along the direction of impact (+X).
