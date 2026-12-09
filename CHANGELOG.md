@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.19.8] - 2026-12-09
+
+ElecMole: mole eyes back to white with a black pupil
+
+### 변경
+
+- Eyeballs white with a round black pupil again (the reversed black eyes are rolled back); lids, skin blush and the yellow bliss stay
+- With the torch on or in bliss the whites glow and the pupil stays dark, like a lit bulb with a dot
+
+### 검증
+
+- Eye texture restored from v0.19.5; the material and its emission map are unchanged
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.8.md)
+
 ## [0.19.7] - 2026-12-09
 
 ElecMole: drinking power is bliss, not a frenzy: the mole flushes bulb yellow

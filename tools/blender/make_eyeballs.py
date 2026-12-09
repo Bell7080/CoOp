@@ -5,9 +5,9 @@
 #   seam from any side, in any pose), its skin sloping in like an eyelid onto the ball and closing behind it, and every UV on one
 #   plain skin texel taken just above the eye, so Unity draws it in the player's skin colour. Unity skins it to
 #   the face around it (ElecMoleEyeballs).
-# - MoleEyeL / MoleEyeR: a black eyeball sphere filling that hole: the smallest ball that holds the whole
+# - MoleEyeL / MoleEyeR: a white eyeball sphere filling that hole: the smallest ball that holds the whole
 #   rim, so the face's edge lies on the ball all round and the eye looks set into the face. Its origin is at the
-#   sphere's centre and its pupil (the sphere's pole, painted white on black in MoleEyeWhite.png) looking straight ahead.
+#   sphere's centre and its pupil (the sphere's pole, painted black in MoleEyeWhite.png) looking straight ahead.
 #   Spheres can roll and grow (never shrink) without the face coming apart from them. Unity carries them with their
 #   sockets' rims and MoleEyeballs.cs rolls them where the player looks.
 #
@@ -156,11 +156,11 @@ for side, sname, ename in ((1, "MoleSocketL", "MoleEyeL"), (-1, "MoleSocketR", "
                    "socket": [round(float(x), 4) for x in (hi - lo)], "skin_uv": [round(float(x), 4) for x in skin_uv]}
     print("EYE", ename, meta[ename])
 
-# ---------- the eyeball texture, reversed: black all over, a round white pupil around the front pole (v = 0) ----------
+# ---------- the eyeball texture: white, a round black pupil around the front pole (v = 0) ----------
 y, x = (np.mgrid[0:TEX, 0:TEX] + 0.5) / TEX
 pupil = np.clip((PUPIL - y) / 0.012 + 0.5, 0.0, 1.0)
-col = np.ones((TEX, TEX, 3)) * np.array([0.02, 0.02, 0.025])
-col = col * (1 - pupil[..., None]) + np.array([0.96, 0.96, 0.94]) * pupil[..., None]
+col = np.ones((TEX, TEX, 3)) * np.array([0.96, 0.96, 0.94])
+col = col * (1 - pupil[..., None]) + np.array([0.02, 0.02, 0.02]) * pupil[..., None]
 img = bpy.data.images.new("MoleEyeWhite", TEX, TEX)
 img.pixels[:] = np.concatenate([col, np.ones((TEX, TEX, 1))], axis=2).ravel().tolist()
 img.filepath_raw = out_png
