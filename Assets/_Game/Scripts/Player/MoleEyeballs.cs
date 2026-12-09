@@ -12,6 +12,9 @@ namespace CoOpHorror.Player
     // they go into a frenzy: rolled up, trembling, swollen and flickering hot red, like someone seized by a
     // spirit. Everything here is driven by replicated state (torch on, nose flow, aim pitch), so every player
     // sees the same. Purely presentational; never writes gameplay state.
+    // Each eye has an upper and a lower lid: skin-coloured half shells just over the ball, folded back into the
+    // head while open, swinging shut over the ball now and then for a blink (each player's own timing: a blink is
+    // too short to be worth sending). They follow the socket, not the eye's roll, and grow with the eye.
     public sealed class MoleEyeballs : MonoBehaviour
     {
         public Transform LeftEye;   // pivots; their rest rotation is the model's own frame (+Z forward, +X right)
@@ -43,6 +46,14 @@ namespace CoOpHorror.Player
         public Skin LeftSkin, RightSkin;
         public Vector3 LeftCentre, RightCentre;
         public Quaternion RestRotation = Quaternion.identity;
+
+        // Lids: pivots at the eye centres, their shells in the model's frame (closed: the upper one over the
+        // ball's top half, the lower one over its bottom half).
+        public Transform LeftLidUp, LeftLidDown, RightLidUp, RightLidDown;
+        public float LidOpen = 100f;                        // degrees a lid folds back into the head when open
+        public Vector2 BlinkEvery = new(2.5f, 6.5f);        // seconds between blinks
+        public float BlinkTime = 0.16f;                     // one blink, shut and open again
+        [Range(0f, 1f)] public float DoubleBlink = 0.2f;    // share of blinks that come twice
 
         // How far the eyes may roll (degrees).
         public float MaxPitch = 30f;
@@ -81,7 +92,9 @@ namespace CoOpHorror.Player
 
         private FirstPersonController motor;
         private Quaternion leftRest, rightRest;
-        private Vector3 leftScale, rightScale;
+        private Vector3 leftScale, rightScale, lidScale = Vector3.one;
+        private float nextBlink, blinkStart = -10f;
+        private bool blinkAgain;
         private Vector2 look, lookVelocity, glance;
         private float lastYaw, nextGlance, size = 1f, sizeVelocity;
         private bool ready;
@@ -108,6 +121,8 @@ namespace CoOpHorror.Player
             }
             if (LeftEye != null) { leftRest = LeftEye.localRotation; leftScale = LeftEye.localScale; }
             if (RightEye != null) { rightRest = RightEye.localRotation; rightScale = RightEye.localScale; }
+            if (LeftLidUp != null) lidScale = LeftLidUp.localScale;
+            nextBlink = Time.time + Random.Range(BlinkEvery.x, BlinkEvery.y);
             lastYaw = transform.eulerAngles.y;
             ready = LeftEye != null || RightEye != null;
         }
@@ -162,8 +177,23 @@ namespace CoOpHorror.Player
                 shownLook = Vector2.Lerp(look, new Vector2(FrenzyLookUp, 0f) + shake, frenzy);
                 shownSize = size * Mathf.Lerp(1f, FrenzySize + 0.08f * Mathf.Sin(t * 14f), frenzy);
             }
-            Apply(shownLook, shownSize);
+            Apply(shownLook, shownSize, Blink() * (1f - frenzy));   // a seized mole stares, wide open
             Glow(torchGlow, frenzy);
+        }
+
+        // 0 open .. 1 shut: quick down, a little slower up; now and then twice in a row.
+        private float Blink()
+        {
+            var now = Time.time;
+            if (now >= nextBlink)
+            {
+                blinkStart = now;
+                blinkAgain = !blinkAgain && Random.value < DoubleBlink;
+                nextBlink = now + (blinkAgain ? BlinkTime * 1.6f : Random.Range(BlinkEvery.x, BlinkEvery.y));
+            }
+            var t = (now - blinkStart) / Mathf.Max(BlinkTime, 0.01f);
+            if (t >= 1f) return 0f;
+            return t < 0.4f ? Mathf.SmoothStep(0f, 1f, t / 0.4f) : Mathf.SmoothStep(1f, 0f, (t - 0.4f) / 0.6f);
         }
 
         private void Glow(float torchAmount, float frenzyAmount)
@@ -200,17 +230,18 @@ namespace CoOpHorror.Player
         }
 
         // Puts the eyes in their sockets for the current pose, rolled by look (degrees: x down, y right) and
-        // scaled by scale. Public so editor tools can pose them.
-        public void Apply(Vector2 look, float scale)
+        // scaled by scale, the lids shut by blink (0 open, 1 shut). Public so editor tools can pose them.
+        public void Apply(Vector2 look, float scale, float blink = 0f)
         {
             if (!ready) Awake();
             scale = Mathf.Max(1f, scale);   // the ball is the hole's size: smaller, the face would come apart from it
             var roll = Quaternion.Euler(look.x, look.y, 0f);
+            var fold = LidOpen * (1f - Mathf.Clamp01(blink));
             if (LeftSkin.Valid && RightSkin.Valid)
             {
                 // where the sockets' openings are this frame (as the skinning puts them)
-                Place(LeftEye, LeftSkin.Pose(), LeftCentre, roll);
-                Place(RightEye, RightSkin.Pose(), RightCentre, roll);
+                Place(LeftEye, LeftLidUp, LeftLidDown, LeftSkin.Pose(), LeftCentre, roll, fold);
+                Place(RightEye, RightLidUp, RightLidDown, RightSkin.Pose(), RightCentre, roll, fold);
             }
             else
             {
@@ -219,13 +250,19 @@ namespace CoOpHorror.Player
             }
             if (LeftEye != null) LeftEye.localScale = leftScale * scale;
             if (RightEye != null) RightEye.localScale = rightScale * scale;
+            foreach (var lid in new[] { LeftLidUp, LeftLidDown, RightLidUp, RightLidDown })
+                if (lid != null) lid.localScale = lidScale * scale;
         }
 
-        private void Place(Transform eye, Matrix4x4 m, Vector3 centre, Quaternion roll)
+        // The upper lid folds back up and over (about the eye's left-right axis), the lower one back down.
+        private void Place(Transform eye, Transform lidUp, Transform lidDown, Matrix4x4 m, Vector3 centre, Quaternion roll, float fold)
         {
             if (eye == null) return;
             var frame = Quaternion.LookRotation(m.GetColumn(2), m.GetColumn(1)) * RestRotation;
-            eye.SetPositionAndRotation(m.MultiplyPoint3x4(centre), frame * roll);
+            var at = m.MultiplyPoint3x4(centre);
+            eye.SetPositionAndRotation(at, frame * roll);
+            if (lidUp != null) lidUp.SetPositionAndRotation(at, frame * Quaternion.Euler(-fold, 0f, 0f));
+            if (lidDown != null) lidDown.SetPositionAndRotation(at, frame * Quaternion.Euler(fold, 0f, 0f));
         }
     }
 }

@@ -363,7 +363,7 @@ namespace CoOpHorror.Editor
                 {
                     if (r.name == "MoleBlush")
                     {
-                        // skinned blush quads from paint_mole.py: soft pink, follows the cheeks exactly
+                        // soft pink on the cheeks: PaintBlushOnSkin lays it on the face's own triangles
                         r.sharedMaterial = BlushMaterial();
                         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         details.Add(r);
@@ -373,6 +373,7 @@ namespace CoOpHorror.Editor
                 }
                 root.GetComponent<PlayerAvatarVisual>().Nose = nose.ToArray();
                 AttachEyeballs(root, model, skinParts, details); // round eyes in skin sockets, rolling where the player looks
+                PaintBlushOnSkin(model); // the cheek blush on the face's own triangles, not a card in front of them
                 rig.MoveState = "Walk";
                 rig.FastState = "Run";
                 rig.CrouchState = "Crouch";

@@ -26,3 +26,10 @@ sized to fill the hole (the smallest ball holding the whole rim), so the face me
 them and `MoleEyeballs.cs` carries each ball with its socket's rim bones, rolls it where the player looks and can
 grow it (`Size`, never under 1, or the face would come apart from it). The builder also takes the body off the arm bones outside the arms themselves (`KeepArmsOffTheBody`): the
 model's automatic weights hung the whole side of the body on the arms, so arm poses cinched the head at the eyes.
+
+The eyes are reversed: black balls with a round white pupil, so with the torch on only the pupils glow. Each eye has
+an upper and a lower lid (`MoleLidUp`, `MoleLidDown`, built by `ElecMoleEyeballs.cs`): skin half shells just over
+the ball, folded back into the head while open and swinging shut over it for a blink every few seconds
+(`MoleEyeballs.cs`; each player's own timing, not networked). The cheek blush is not a card any more:
+`ElecMoleBlush.cs` lays it on the face's own triangles under the FBX's blush cards, with the face's bone weights, so
+it bends with the skin and is lit like it.

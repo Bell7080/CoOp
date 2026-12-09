@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.6] - 2026-12-09
+
+ElecMole: mole eyelids that blink, reversed eyes, blush on the skin
+
+### 변경
+
+- Upper and lower eyelids: skin half shells over each eyeball, folded into the head while open, blinking every few seconds (sometimes twice); no blinking in the power frenzy
+- Eyes reversed: black eyeballs with a round white pupil
+- Cheek blush is laid on the face's own triangles with the face's bone weights, lit like the skin, instead of a flat card in front of it; on the corpse too
+
+### 검증
+
+- Rebuilt the player prefabs in batch mode; no compile errors
+- Rendered open, half and shut lids from the front, side, above and in crouch, a swollen eye half shut, and the cheek close up
+
+### 남은 항목
+
+- Blinks are not synced between players (each client blinks on its own timing)
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.6.md)
+
 ## [0.19.5] - 2026-12-09
 
 ElecMole: mole head no longer cinched at the eyes

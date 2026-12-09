@@ -171,6 +171,7 @@ namespace CoOpHorror.Editor
                     var animator = mole.GetComponent<Animator>();
                     if (animator != null) Object.DestroyImmediate(animator);
                     WeldNose(mole.transform);
+                    PaintBlushOnSkin(mole); // the cheek blush on the skin, as on the living mole
                     var material = CharacterMaterial("MoleAlien", Color.white);
                     foreach (var r in mole.GetComponentsInChildren<Renderer>())
                     {

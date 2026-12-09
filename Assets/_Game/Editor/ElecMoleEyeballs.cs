@@ -108,8 +108,73 @@ namespace CoOpHorror.Editor
                     details.Add(renderer);
                     if (name == "MoleEyeL") eyes.LeftEye = pivot; else eyes.RightEye = pivot;
                 }
+
+                // lids: skin half shells just over each ball, pivoting at its centre in the model's frame
+                var skinUv = painted.sharedMesh.uv.Length > 0 ? painted.sharedMesh.uv[0] : Vector2.zero;
+                var radius = eyes.LeftEye.GetComponentInChildren<Renderer>().bounds.extents.x * LidOver;
+                var upMesh = LidMesh("MoleLidUp", radius, 1f, skinUv);
+                var downMesh = LidMesh("MoleLidDown", radius, -1f, skinUv);
+                Transform Lid(string name, Transform eye, Mesh mesh)
+                {
+                    var lid = new GameObject(name).transform;
+                    lid.SetPositionAndRotation(eye.position, model.transform.rotation);
+                    lid.SetParent(model.transform, true);
+                    lid.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var r = lid.gameObject.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = skinMaterial;
+                    r.receiveShadows = false;   // like the sockets: no black from the head's own shadow
+                    if (!skin.Contains(r)) skin.Add(r);   // the player's colour
+                    return lid;
+                }
+                eyes.LeftLidUp = Lid("EyeLidUpL", eyes.LeftEye, upMesh);
+                eyes.LeftLidDown = Lid("EyeLidDownL", eyes.LeftEye, downMesh);
+                eyes.RightLidUp = Lid("EyeLidUpR", eyes.RightEye, upMesh);
+                eyes.RightLidDown = Lid("EyeLidDownR", eyes.RightEye, downMesh);
+                eyes.Apply(Vector2.zero, 1f);   // lids folded open, as at rest
             }
             finally { Object.DestroyImmediate(instance); }
+        }
+
+        private const float LidOver = 1.035f;   // lid radius over the eyeball's: just clear of it, no flicker
+
+        // Half a sphere shell (upper: y >= 0, lower: y <= 0) around the origin, in the model's frame, every UV on
+        // one skin texel. Drawn from both sides, so its inside shows skin too. Saved next to the model.
+        private static Mesh LidMesh(string name, float radius, float side, Vector2 uv)
+        {
+            const int around = 40, rings = 10;
+            var verts = new List<Vector3>(); var normals = new List<Vector3>(); var tris = new List<int>();
+            for (var j = 0; j <= rings; j++)
+            {
+                var lat = j / (float)rings * Mathf.PI * 0.5f;
+                for (var i = 0; i <= around; i++)
+                {
+                    var lon = i / (float)around * Mathf.PI * 2f;
+                    var n = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), side * Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));
+                    verts.Add(n * radius);
+                    normals.Add(n);
+                }
+            }
+            for (var j = 0; j < rings; j++)
+                for (var i = 0; i < around; i++)
+                {
+                    int a = j * (around + 1) + i, b = a + 1, c = a + around + 1, d = c + 1;
+                    if (side > 0f) { tris.Add(a); tris.Add(c); tris.Add(b); tris.Add(b); tris.Add(c); tris.Add(d); }
+                    else { tris.Add(a); tris.Add(b); tris.Add(c); tris.Add(b); tris.Add(d); tris.Add(c); }
+                }
+            var path = $"{CharacterDir}/MoleAlien/{name}.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            var created = mesh == null;
+            if (created) mesh = new Mesh();
+            mesh.Clear();
+            mesh.name = name;
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, Enumerable.Repeat(uv, verts.Count).ToList());
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            if (created) AssetDatabase.CreateAsset(mesh, path);
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         // The bones a socket's rim follows, with their mean weight over the rim (the rim vertices sit on the face;
