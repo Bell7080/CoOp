@@ -329,7 +329,6 @@ namespace CoOpHorror.Player
                 {
                     // wedged and off the floor: the squeezed body still kicks off whatever pins it
                     nextWedgeJumpAt = Time.time + 0.35f;
-                    if (Wedged()) Unwedge();
                 }
                 verticalVelocity = Mathf.Sqrt(2f * JumpHeight * -Gravity);
                 jumpConsumed = true;
@@ -350,11 +349,10 @@ namespace CoOpHorror.Player
         // ---------- wedged ----------
         // Squishy when wedged (2026-12-09 응태): a player who squeezed into a gap between furniture and got stuck
         // there - pinned off the floor, or overlapping what is around them - gets a softer, thinner body, can jump
-        // even without a floor under them, and a jump (or staying stuck) slips them out to the nearest free spot
-        // they can see. Owner-local; the stance capsule comes back as soon as they are free.
+        // even without a floor under them, so they climb or wriggle out themselves. Never moved for them: the old
+        // automatic slip-out (teleport to a free spot) is gone (2026-12-09 응태: it caused glitches). Owner-local;
+        // the stance capsule comes back as soon as they are free.
         public const float SqueezeShrink = 0.4f;     // the capsule's radius gives this much when fully squeezed
-        public const float UnwedgeAfter = 1.2f;      // stuck this long and still overlapping: slip out on its own
-        public const float UnwedgeReach = 0.6f;
         private float squeeze;
         private float wedgedFor;
         private float nextWedgeJumpAt;
@@ -371,7 +369,6 @@ namespace CoOpHorror.Player
             wedgedFor = pinned || overlapping ? wedgedFor + dt : Mathf.Max(0f, wedgedFor - dt * 2f);
             var target = wedgedFor > 0.25f ? 1f : 0f;
             squeeze = Mathf.MoveTowards(squeeze, target, dt * (target > squeeze ? 3f : 1.5f));
-            if (overlapping && wedgedFor > UnwedgeAfter) Unwedge();
         }
 
         // The stance body (not squeezed) overlaps something solid that is not this player.
@@ -381,45 +378,6 @@ namespace CoOpHorror.Player
             var flat = crouched && Flat.Value;
             return !FitsCapsule(transform.position, flat ? FlatCenterY : crouched ? CrouchCenterY : StandCenterY,
                 flat ? FlatHeight : crouched ? CrouchHeight : StandHeight, StanceRadius(crouched, flat) * 0.85f);
-        }
-
-        // Slip out to the nearest spot where the body fits and that the middle of the body can see (never through
-        // a wall), within UnwedgeReach: straight up first, then around.
-        private void Unwedge()
-        {
-            var crouched = Crouched.Value;
-            var flat = crouched && Flat.Value;
-            var centerY = flat ? FlatCenterY : crouched ? CrouchCenterY : StandCenterY;
-            var height = flat ? FlatHeight : crouched ? CrouchHeight : StandHeight;
-            var radius = StanceRadius(crouched, flat);
-            var here = transform.position;
-            var middle = here + Vector3.up * centerY;
-            var best = here;
-            var bestDistance = float.MaxValue;
-            for (var ring = 0; ring <= 4; ring++)
-            {
-                var r = ring * UnwedgeReach / 4f;
-                var steps = ring == 0 ? 1 : 12;
-                for (var s = 0; s < steps; s++)
-                for (var lift = 0f; lift <= UnwedgeReach + 0.001f; lift += UnwedgeReach / 4f)
-                {
-                    if (ring == 0 && lift == 0f) continue;
-                    var angle = s * Mathf.PI * 2f / steps;
-                    var spot = here + new Vector3(Mathf.Cos(angle) * r, lift, Mathf.Sin(angle) * r);
-                    var distance = (spot - here).magnitude;
-                    if (distance >= bestDistance || distance > UnwedgeReach * 1.2f) continue;
-                    if (!FitsCapsule(spot, centerY, height, radius)) continue;
-                    if (SkinnedHitboxes.Linecast(middle, spot + Vector3.up * centerY, transform, null, out _)) continue;
-                    best = spot;
-                    bestDistance = distance;
-                }
-            }
-            if (bestDistance == float.MaxValue) return;
-            controller.enabled = false;
-            transform.position = best;
-            controller.enabled = true;
-            wedgedFor = 0f;
-            verticalVelocity = Mathf.Max(verticalVelocity, 0f);
         }
 
         private void ResetJumpGrace()
@@ -462,7 +420,7 @@ namespace CoOpHorror.Player
 
         // Something solid in this capsule that is not this player. The body's own bone hulls (a few hundred: the
         // nose alone is dozens) sit inside it, so the buffer grows until the query is complete. A full buffer used to
-        // read as "blocked": walking in the open counted as wedged and Unwedge pulled the player back every 1.2 s.
+        // read as "blocked": walking in the open counted as wedged (v0.20.2).
         private bool CapsuleBlocked(Vector3 bottom, Vector3 top, float radius)
         {
             while (true)

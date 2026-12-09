@@ -8,19 +8,21 @@ Walking no longer snaps back every 1.2 s
 
 - Cause: the wedged check (v0.20.0) read a full 32-slot overlap buffer as "blocked". The player's own ~270 body hulls (dozens on the nose) filled it, so walking in the open counted as wedged, the capsule shrank and Unwedge teleported the player about 15 cm (usually backwards) every 1.2 s
 - FirstPersonController: the stand-up, flat and wedged capsule checks share one query whose buffer grows until it holds every overlap; only colliders that are not this player count
-- SkinnedHitboxes.Cast grows its buffer the same way, so a ray out of a body never loses a wall behind its own hulls (camera face offset, unwedge sight check)
+- SkinnedHitboxes.Cast grows its buffer the same way, so a ray out of a body never loses a wall behind its own hulls (camera face offset)
 - Not a network problem: player movement is owner-authoritative (no server correction); the other player only mirrored the jumps
+- The automatic slip-out (Unwedge) is removed (응태: it caused glitches). A wedged player still gets the thinner, squishy body and can jump without a floor, but the game never moves them by itself
 
 ### 검증
 
 - Unity Editor Play Mode, host alone: before the fix, walking forward jumped back 102-150 mm every ~72 frames (1.2 s) with wedged=true and squeeze=1 in open space
 - After the fix: 240 frames walking forward, no backward step, wedged=false and squeeze=0 the whole time, also pressed against a wall
 - Crouch then release in the open: stands back up (height 1.5); no new console errors, compile clean
+- After removing Unwedge: walk 240 frames with no backward step and no wedged state, jump peaks at 1.03 m and lands, crouch and stand up work, compile clean
 
 ### 남은 항목
 
 - Two-player (MPPM) run not repeated for this fix; the cause is owner-local, so the remote view follows from the host test
-- A genuinely wedged player (between furniture) was not re-tested by hand; that logic is unchanged apart from the false positive
+- A genuinely wedged player (between furniture) was not re-tested by hand: they now get out only by jumping or walking with the squeezed body
 
 [개발 로그](Docs/Devlog/2026-12-09-v0.20.2.md)
 
