@@ -1,7 +1,9 @@
 # Red alarm clock with a grinning face on its dial, scuttling on four fleshy spider legs. Tripo image-to-model
 # from the concept image (smart low-poly), rigged and animated by rig_animate.py. Front +X, left +Y in Tripo's
 # unit box; this model is wider than tall, so its feet are at z=-0.435 rather than -0.5.
-# The clock (case, dial, bells, handle) is rigid on Body; each leg is a hip->knee and knee->tip bone pair.
+# The clock (case, dial, bells, handle) is rigid on Body. Each leg has four joints like a real spider's leg:
+# hip (coxa/femur, up to the high knee), knee (patella), the tibia/metatarsus joint halfway down the long shin,
+# and the ankle (metatarsus/tarsus) just above the tip, so the shin can bow and the foot can roll onto the floor.
 NAME = "ClockSpider"
 HEIGHT = 1.4          # unit-box scale: the model ends up ~1.2 m tall and ~1.4 m across the legs
 FLOOR = -0.435
@@ -20,10 +22,19 @@ BONES = [
     ("Root", (0, 0, FLOOR), (0, 0, FLOOR + 0.08), None, False),
     ("Body", (0.05, 0, -0.15), (0.05, 0, 0.3), "Root", True),
 ]
+# where the shin is split: tibia | metatarsus | tarsus (fractions from the knee to the tip)
+SHIN_SPLIT = (0.38, 0.8)
+
+def _along(a, b, f):
+    return tuple(a[i] + (b[i] - a[i]) * f for i in range(3))
+
 for _t, (_h, _k, _tip, _) in LEGS.items():
+    _m, _a = _along(_k, _tip, SHIN_SPLIT[0]), _along(_k, _tip, SHIN_SPLIT[1])
     BONES += [
-        ("Upper" + _t, _h, _k, "Body", True),
-        ("Lower" + _t, _k, _tip, "Upper" + _t, True),
+        ("Upper" + _t, _h, _k, "Body", True),     # femur
+        ("Lower" + _t, _k, _m, "Upper" + _t, True),  # tibia
+        ("Meta" + _t, _m, _a, "Lower" + _t, True),   # metatarsus
+        ("Foot" + _t, _a, _tip, "Meta" + _t, True),  # tarsus
     ]
 
 WEIGHT_BIAS = {"Body": 1.0}
@@ -35,7 +46,7 @@ HARD = [("Body", lambda x, y, z: x > -0.1 and ((y * y + (z - 0.05) ** 2) ** 0.5 
 # Rotations are about world axes after rig_animate's normalisation: X = creature's left, -Y = forward, Z = up.
 # A leg is lifted by turning it about (its outward direction x up) and swung forward by a yaw.
 
-def _leg_pose(t, lift, swing, knee=0.0):
+def _leg_pose(t, lift, swing, knee=0.0, curl=None):
     hip, _, tip, drop = LEGS[t]
     dx, dy = tip[0] - hip[0], tip[1] - hip[1]
     n = (dx * dx + dy * dy) ** 0.5
@@ -44,8 +55,12 @@ def _leg_pose(t, lift, swing, knee=0.0):
     side = 1 if t[0] == "L" else -1
     lift -= drop
     up = [("pitch", lift * ax), ("roll", lift * ay), ("yaw", -side * swing)]
-    low = [("pitch", knee * ax), ("roll", knee * ay)]
-    return [("Upper" + t, up, (0, 0, 0)), ("Lower" + t, low, (0, 0, 0))]
+    # the shin bends at all three lower joints: most at the knee, a little bow, and the foot rolling the other way
+    curl = -0.6 * knee if curl is None else curl
+    def bend(deg):
+        return [("pitch", deg * ax), ("roll", deg * ay)]
+    return [("Upper" + t, up, (0, 0, 0)), ("Lower" + t, bend(knee * 0.6), (0, 0, 0)),
+            ("Meta" + t, bend(knee * 0.4), (0, 0, 0)), ("Foot" + t, bend(curl), (0, 0, 0))]
 
 
 def _gait(t, m, swing, lift, bob, jitter, lean):
