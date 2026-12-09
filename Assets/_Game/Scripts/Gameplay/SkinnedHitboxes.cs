@@ -387,17 +387,25 @@ namespace CoOpHorror.Gameplay
             foreach (var h in Hulls) if (h != null) Physics.IgnoreCollision(h, other, ignore);
         }
 
-        private static readonly RaycastHit[] Buffer = new RaycastHit[32];
+        private static RaycastHit[] Buffer = new RaycastHit[64];
 
         // The nearest solid hit that is not part of `self` or `other` (a body's own hulls sit around its eyes,
         // so a single-hit ray from inside a character would stop at its own nose). radius > 0: a sphere cast.
+        // A ray out of a body crosses dozens of its own hulls: the buffer grows until nothing is cut off, so a
+        // wall behind them is never missed.
         public static bool Cast(Vector3 from, Vector3 direction, float distance, Transform self, Transform other, out RaycastHit best, float radius = 0f)
         {
             best = default;
             if (distance <= 0f) return false;
-            var count = radius > 0f
-                ? Physics.SphereCastNonAlloc(from, radius, direction, Buffer, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                : Physics.RaycastNonAlloc(from, direction, Buffer, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int count;
+            while (true)
+            {
+                count = radius > 0f
+                    ? Physics.SphereCastNonAlloc(from, radius, direction, Buffer, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    : Physics.RaycastNonAlloc(from, direction, Buffer, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                if (count < Buffer.Length || Buffer.Length >= 4096) break;
+                Buffer = new RaycastHit[Buffer.Length * 2];
+            }
             var found = false;
             for (var i = 0; i < count; i++)
             {

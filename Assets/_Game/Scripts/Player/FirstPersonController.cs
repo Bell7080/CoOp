@@ -52,7 +52,7 @@ namespace CoOpHorror.Player
         private float jumpPressedAt = float.NegativeInfinity;
         private bool jumpConsumed;
         private float standingRadius;
-        private readonly Collider[] clearanceHits = new Collider[32];
+        private Collider[] clearanceHits = new Collider[64];
         public const float TuckedCheck = 1.3f;      // something solid this close above a crouched player hides them
 
         public Transform AimPivot;
@@ -457,11 +457,26 @@ namespace CoOpHorror.Player
             var radius = standingRadius - controller.skinWidth;
             var bottom = transform.TransformPoint(Vector3.up * (StandCenterY - StandHeight / 2f + standingRadius));
             var top = transform.TransformPoint(Vector3.up * (StandCenterY + StandHeight / 2f - standingRadius));
-            var count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, clearanceHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            if (count == clearanceHits.Length) return false;
-            for (var i = 0; i < count; i++)
-                if (!clearanceHits[i].transform.IsChildOf(transform)) return false;
-            return true;
+            return !CapsuleBlocked(bottom, top, radius);
+        }
+
+        // Something solid in this capsule that is not this player. The body's own bone hulls (a few hundred: the
+        // nose alone is dozens) sit inside it, so the buffer grows until the query is complete. A full buffer used to
+        // read as "blocked": walking in the open counted as wedged and Unwedge pulled the player back every 1.2 s.
+        private bool CapsuleBlocked(Vector3 bottom, Vector3 top, float radius)
+        {
+            while (true)
+            {
+                var count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, clearanceHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                if (count == clearanceHits.Length && clearanceHits.Length < 4096)
+                {
+                    clearanceHits = new Collider[clearanceHits.Length * 2];
+                    continue;
+                }
+                for (var i = 0; i < count; i++)
+                    if (!clearanceHits[i].transform.IsChildOf(transform)) return true;
+                return count == clearanceHits.Length;
+            }
         }
 
         // Owner, crouched: flatten out when the crouch would not fit - pushing into a gap too low for it (under
@@ -486,11 +501,7 @@ namespace CoOpHorror.Player
             var bottom = root + Vector3.up * (centerY - height / 2f + radius + 0.04f);  // (feet lifted off the floor)
             var top = root + Vector3.up * (centerY + height / 2f - radius);
             if (top.y < bottom.y) top = bottom;
-            var count = Physics.OverlapCapsuleNonAlloc(bottom, top, r, clearanceHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            if (count == clearanceHits.Length) return false;
-            for (var i = 0; i < count; i++)
-                if (!clearanceHits[i].transform.IsChildOf(transform)) return false;
-            return true;
+            return !CapsuleBlocked(bottom, top, r);
         }
 
         // Something to crawl under (a roof over the flat body lower than the crouch), not a wall.
