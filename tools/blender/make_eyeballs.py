@@ -2,12 +2,13 @@
 #
 # The rigged MoleAlien.fbx has both painted eyes in one MoleEyes patch. This script makes, per eye:
 # - MoleSocketL / MoleSocketR: the body's own eye hole filled, its rim the hole's edge vertex for vertex (no
-#   seam from any side, in any pose), its middle drawn deep into the head behind the ball, and every UV on one
+#   seam from any side, in any pose), its skin sloping in like an eyelid onto the ball and closing behind it, and every UV on one
 #   plain skin texel taken just above the eye, so Unity draws it in the player's skin colour. Unity skins it to
 #   the face around it (ElecMoleEyeballs).
-# - MoleEyeL / MoleEyeR: a white eyeball sphere set into that hole, half of it standing out, its origin at the
+# - MoleEyeL / MoleEyeR: a white eyeball sphere filling that hole: the smallest ball that holds the whole
+#   rim, so the face's edge lies on the ball all round and the eye looks set into the face. Its origin is at the
 #   sphere's centre and its pupil (the sphere's pole, painted black in MoleEyeWhite.png) looking straight ahead.
-#   Spheres can roll and grow without ever changing where they meet the face. Unity carries them with their
+#   Spheres can roll and grow (never shrink) without the face coming apart from them. Unity carries them with their
 #   sockets' rims and MoleEyeballs.cs rolls them where the player looks.
 #
 # usage: blender --background --python make_eyeballs.py -- <MoleAlien.fbx> <MoleEyeballs.fbx> <MoleEyeWhite.png> [preview_dir]
@@ -20,8 +21,9 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 src_fbx, out_fbx, out_png = argv[0], argv[1], argv[2]
 preview = argv[3] if len(argv) > 3 else None
 TEX = 256
-EYE_OUT = 0.5       # share of the eyeball's radius standing out in front of the old painted eye
-EYE_FIT = 0.6       # eyeball radius, as a share of the socket's smaller size (width/height)
+HUG_IN = 0.003      # the skin collar ends this far under the ball's surface (m), so they never flicker
+RINGS = 4           # steps of the collar from the face's edge to the ball
+EYE_RADIUS = 0.094   # eyeball radius (m): just over the smallest ball that holds either hole's whole rim (0.093)
 PUPIL = 0.13        # pupil size: share of the sphere from the front pole (0.13 ~ a third of the eye)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -74,13 +76,45 @@ for side, sname, ename in ((1, "MoleSocketL", "MoleEyeL"), (-1, "MoleSocketR", "
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     rim_pts = np.array([v.co[:] for v in bm.verts])
     rc = rim_pts.mean(0)
-    # the eyeball: in the hole, half of it standing out in front of where the painted eye was
-    radius = EYE_FIT * 0.1288   # the two sockets' mean smaller size (width), so both eyes are the same size
-    ec = Vector((rc[0], lo[1] + radius * (1.0 - EYE_OUT), rc[2]))
-    # the cap's middle goes deep, to the ball's centre: around the ball there is only skin sloping in
-    mid = bmesh.ops.poke(bm, faces=bm.faces[:])["verts"]
-    for v in mid:
-        v.co = ec
+    # The ball fills the hole: centred where the smallest ball holding the whole rim sits, so the face's edge lies
+    # on the ball (all round, from every side) and the eye looks set into the face, never apart from it.
+    radius = EYE_RADIUS
+    best = None
+    for back in np.linspace(0.0, 0.06, 31):
+        for up in np.linspace(-0.03, 0.03, 13):
+            c = rc + np.array([0.0, back, up])
+            r = float(np.linalg.norm(rim_pts - c, axis=1).max())
+            if best is None or r < best[0]:
+                best = (r, c)
+    assert best[0] <= radius, "%s: the hole needs a ball of %.4f m" % (sname, best[0])
+    ec = Vector(best[1])
+    # The skin wraps the ball like an eyelid: from every rim vertex it slopes in (RINGS steps) to the ball's
+    # surface, just under it, and closes behind the ball. No gap between face and ball shows from any side;
+    # a rim vertex already inside the ball stays where it is.
+    face = max(bm.faces, key=lambda f: len(f.verts))
+    assert len(bm.faces) == 1, "the hole at %s did not fill as one face" % sname
+    loop = list(face.verts)
+    hug = radius - HUG_IN
+    rings = [loop]
+    for k in range(1, RINGS + 1):
+        s = k / RINGS
+        s = s * s * (3 - 2 * s)
+        ring = []
+        for v in loop:
+            d = v.co - ec
+            contact = ec + d * (hug / d.length) if d.length > hug else v.co.copy()
+            ring.append(bm.verts.new(v.co.lerp(contact, s)))
+        rings.append(ring)
+    back = bm.verts.new(ec)
+    bmesh.ops.delete(bm, geom=[face], context="FACES_ONLY")
+    n = len(loop)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    for i in range(n):
+        bm.faces.new((rings[-1][i], rings[-1][(i + 1) % n], back))
+    bmesh.ops.remove_doubles(bm, verts=[v for r in rings[1:] for v in r] + [back], dist=1e-5)
     print("SOCKET", sname, len(rim_pts), "rim vertices,", len(bm.faces), "faces")
     new = bpy.data.meshes.new(sname)
     sock = bpy.data.objects.new(sname, new)

@@ -20,8 +20,8 @@ The mole's texture is pale so the player colour tints it.
 `MoleEyeballs.fbx` holds the mole's round eyes and their skin sockets: `blender --background --python
 tools/blender/make_eyeballs.py -- MoleAlien.fbx MoleEyeballs.fbx MoleEyeWhite.png [preview_dir]` (re-run it whenever
 MoleAlien.fbx changes). Each socket (`MoleSocketL`, `MoleSocketR`) fills the body's own eye hole, edge vertex for
-edge vertex, and slopes deep into the head; it is drawn in the player's skin colour from both sides. Each eyeball
-(`MoleEyeL`, `MoleEyeR`) is a white sphere with a black pupil (`MoleEyeWhite.png`), its origin at its centre, half
-of it standing out of the hole. The prefab builder (`ElecMoleEyeballs.cs`) skins the sockets to the face around
+edge vertex, and slopes in like an eyelid onto the ball, closing behind it; it is drawn in the player's skin colour from both sides. Each eyeball
+(`MoleEyeL`, `MoleEyeR`) is a white sphere with a black pupil (`MoleEyeWhite.png`), its origin at its centre,
+sized to fill the hole (the smallest ball holding the whole rim), so the face meets the ball all round. The prefab builder (`ElecMoleEyeballs.cs`) skins the sockets to the face around
 them and `MoleEyeballs.cs` carries each ball with its socket's rim bones, rolls it where the player looks and can
-grow it (`Size`).
+grow it (`Size`, never under 1, or the face would come apart from it).

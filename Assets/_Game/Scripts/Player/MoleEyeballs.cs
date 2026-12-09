@@ -54,7 +54,7 @@ namespace CoOpHorror.Player
         public float Smoothing = 0.05f;
 
         // Eye size: 1 = as modelled. Set it from gameplay or effects; the eyes ease towards it.
-        [Range(0.5f, 2f)] public float Size = 1f;
+        [Range(1f, 2f)] public float Size = 1f;   // never under 1: the ball fills its hole, a smaller one would show the socket
         public float SizeSmoothing = 0.08f;
 
         // Bulb: the eyes' glow with the torch on, and the small light they shed on the face.
@@ -204,6 +204,7 @@ namespace CoOpHorror.Player
         public void Apply(Vector2 look, float scale)
         {
             if (!ready) Awake();
+            scale = Mathf.Max(1f, scale);   // the ball is the hole's size: smaller, the face would come apart from it
             var roll = Quaternion.Euler(look.x, look.y, 0f);
             if (LeftSkin.Valid && RightSkin.Valid)
             {

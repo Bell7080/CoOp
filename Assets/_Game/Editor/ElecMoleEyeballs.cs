@@ -241,6 +241,7 @@ namespace CoOpHorror.Editor
             }
 
             var bodyMesh = body.sharedMesh;
+            var bodyNormals = bodyMesh.normals;
             var bones = body.bones;
             var spineIndex = System.Array.FindIndex(bones, b => b != null && b.name == "Spine");
             if (spineIndex < 0) return;
@@ -298,7 +299,9 @@ namespace CoOpHorror.Editor
                 var mesh = socket.sharedMesh;
                 var sv = mesh.vertices;
                 var sw = new BoneWeight[sv.Length];
+                var sn = mesh.normals;
                 var toBody = body.transform.worldToLocalMatrix * socket.transform.localToWorldMatrix;
+                var toBodyInv = toBody.inverse;
                 for (var i = 0; i < sv.Length; i++)
                 {
                     var p = toBody.MultiplyPoint3x4(sv[i]);
@@ -316,8 +319,11 @@ namespace CoOpHorror.Editor
                     w.boneIndex0 = Mathf.Max(0, remap[w.boneIndex0]); w.boneIndex1 = Mathf.Max(0, remap[w.boneIndex1]);
                     w.boneIndex2 = Mathf.Max(0, remap[w.boneIndex2]); w.boneIndex3 = Mathf.Max(0, remap[w.boneIndex3]);
                     sw[i] = w;
+                    // and the face's own normal there, so the face shades on into the socket without a line
+                    sn[i] = (toBodyInv.MultiplyVector(bodyNormals[best])).normalized;
                 }
                 mesh.boneWeights = sw;
+                mesh.normals = sn;
                 EditorUtility.SetDirty(mesh);
                 // the pocket sits inside the head: the head's own shadow would make it a black hole
                 socket.receiveShadows = false;

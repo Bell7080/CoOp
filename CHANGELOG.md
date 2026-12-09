@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.4] - 2026-12-09
+
+ElecMole: mole eyes set into the face, skin wraps them like eyelids
+
+### 변경
+
+- Eyeballs fill the body's eye holes (smallest ball holding each hole's rim, radius 0.094 m), so the face's edge meets the ball all round
+- Sockets slope from the hole's rim onto the ball like eyelids and close behind it; rim vertices take the face's own normals
+- Eye size never goes under 1, so the hole always stays filled
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered front, rolled, high, low, side, crouch, frenzy and enlarged eyes; no socket vertex lies outside the ball in any of them
+
+### 남은 항목
+
+- Eye hitboxes are left to the hitbox pass after merge
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.4.md)
+
 ## [0.19.3] - 2026-12-09
 
 ElecMole: 두더지 눈알이 전구 역할, 전력 흡수 때 빨갛게 광분
