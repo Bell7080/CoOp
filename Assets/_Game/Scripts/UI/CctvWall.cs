@@ -18,6 +18,10 @@ namespace CoOpHorror.UI
         private RenderTexture atlas;
         private Camera shot;
         private int next;
+        // Each tile is a whole extra render of the map: refreshing one every frame cost as much as the game view.
+        // One tile every TileInterval keeps the wall alive (security-camera choppy) at a fraction of the cost.
+        private const float TileInterval = 1f / 12f;
+        private float nextTileAt;
         private readonly List<Material> materials = new();
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -116,6 +120,8 @@ namespace CoOpHorror.UI
                 materials[i].SetColor(BaseColor, online ? new Color(0.8f, 1f, 0.85f) * Mathf.Clamp(flicker, 0.1f, 1.1f) : new Color(0.05f, 0.12f, 0.08f));
             }
             if (!inShip || cams.Count == 0 || CctvView.Viewing) return;
+            if (Time.unscaledTime < nextTileAt) return;
+            nextTileAt = Time.unscaledTime + TileInterval;
 
             // Refresh one powered camera's tile per frame.
             for (var tries = 0; tries < cams.Count; tries++)

@@ -73,6 +73,10 @@ namespace CoOpHorror.UI
         private int lastHealth;
         private int monitorIndex = -1;
         private float monitorNext;
+        // The desk monitor (not sat at) is redrawn MonitorFps times a second, not every frame: each redraw is a
+        // whole extra render of the map. Sat at the desk, the feed is live every frame.
+        private const float MonitorFps = 15f;
+        private float monitorRenderAt;
         private float staticUntil;
         // Minimap page (arrow button): rooms with a powered camera, green dots for players, red for monsters.
         private bool minimapPage;
@@ -343,8 +347,13 @@ namespace CoOpHorror.UI
 
             var live = cam != null && cam.Online && cam.Lens != null;
             rendering = live ? cam : null;
-            renderCamera.enabled = live;
+            renderCamera.enabled = live && viewing;
             if (live) renderCamera.transform.SetPositionAndRotation(cam.Lens.position, cam.Lens.rotation);
+            if (live && !viewing && Time.unscaledTime >= monitorRenderAt)
+            {
+                monitorRenderAt = Time.unscaledTime + 1f / MonitorFps;
+                renderCamera.Render();
+            }
             var signal = live ? 1f : 0f;
             var switching = Mathf.Clamp01((staticUntil - Time.unscaledTime) / SwitchStaticSeconds);
             if (monitorMaterial != null)
