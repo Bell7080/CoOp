@@ -104,6 +104,11 @@ namespace CoOpHorror.Player
         // While power flows through the nose (PlayerNose) it glows in this colour, pulsing.
         public Color? NoseFlowTint { get; set; }
 
+        // 0..1: how blissed out on power the mole is (MoleEyeballs, while the nose drinks in): the skin flushes to
+        // bulb yellow, pulsing a little with the gulps.
+        public float Bliss { get; set; }
+        public Color BlissSkin = new(1f, 0.84f, 0.3f);
+
         // Crouched, the camera sits low (FirstPersonController.CrouchEyeY) inside the squashed body and under the
         // snout, which then filled the owner's whole view. While crouched (and until the eye is back up) the owner
         // sees only the body's shadow; the nose stays drawn while it reaches out (2026-12-06).
@@ -170,11 +175,13 @@ namespace CoOpHorror.Player
         {
             if (block == null) block = new MaterialPropertyBlock();
             var red = new Color(1f, 0.15f, 0.1f);
-            var skin = flashing ? red : bodyColor;
+            var bliss = Mathf.Clamp01(Bliss) * (0.8f + 0.2f * Mathf.Sin(Time.time * 9f));
+            var skin = flashing ? red : Color.Lerp(bodyColor, BlissSkin, bliss);
             if (Skin != null) foreach (var r in Skin) Tint(r, skin);
             Tint(FirstPersonArms, skin);
             var nose = noseColor;
             if (NoseFlowTint.HasValue) nose = Color.Lerp(noseColor, NoseFlowTint.Value, 0.35f + 0.25f * Mathf.Sin(Time.time * 18f));
+            nose = Color.Lerp(nose, BlissSkin, bliss * 0.6f);
             if (Nose != null) foreach (var r in Nose) Tint(r, flashing ? red : nose);
             if (BodyRoot == null)
             {

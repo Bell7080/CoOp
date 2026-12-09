@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.7] - 2026-12-09
+
+ElecMole: drinking power is bliss, not a frenzy: the mole flushes bulb yellow
+
+### 변경
+
+- While the nose drinks power in, the eyes roll up blissfully, lids droop and flutter, the eyes sway slowly and swell with each gulp, glowing bulb yellow instead of red
+- The whole face and nose flush bulb yellow while drinking (PlayerAvatarVisual.Bliss), pulsing with the gulps
+- Power flowing in through the nose now shows yellow, like the liquid it is
+
+### 검증
+
+- Compiled in batch mode; no errors
+- Rendered the mole calm and in bliss from the front and side
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.7.md)
+
 ## [0.19.6] - 2026-12-09
 
 ElecMole: mole eyelids that blink, reversed eyes, blush on the skin

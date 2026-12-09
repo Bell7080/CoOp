@@ -9,8 +9,10 @@ namespace CoOpHorror.Player
     // place never opens a gap with its socket.
     // The eyes are also the mole's bulbs: with the torch on they glow warm white, a small light at them lights
     // the face around, and everyone else sees the torch beam come out of them. While the nose drinks power in,
-    // they go into a frenzy: rolled up, trembling, swollen and flickering hot red, like someone seized by a
-    // spirit. Everything here is driven by replicated state (torch on, nose flow, aim pitch), so every player
+    // they go into bliss: "whoaaa, the current, it feels SO good!": rolled up, half shut and fluttering, swollen,
+    // swaying happily and glowing bulb yellow with every gulp, and the whole face (PlayerAvatarVisual.Bliss) flushes
+    // the same yellow as the power comes up the nose. Not scary: drunk on electricity.
+    // Everything here but blinks is driven by replicated state (torch on, nose flow, aim pitch), so every player
     // sees the same. Purely presentational; never writes gameplay state.
     // Each eye has an upper and a lower lid: skin-coloured half shells just over the ball, folded back into the
     // head while open, swinging shut over the ball now and then for a blink (each player's own timing: a blink is
@@ -73,22 +75,24 @@ namespace CoOpHorror.Player
         public float TorchGlowIntensity = 1.6f;
         public float BulbRange = 2.2f;
         public float BulbIntensity = 0.35f;
-        // Frenzy while drinking power in.
-        public Color FrenzyGlow = new(1f, 0.02f, 0.01f);
-        public float FrenzyGlowIntensity = 3f;
-        public float FrenzyLookUp = -24f;     // degrees (negative = up)
-        public float FrenzyShake = 4f;        // degrees of tremble
-        public float FrenzySize = 1.25f;
-        public float FrenzyRamp = 0.25f;      // seconds to go in or out
+        // Bliss while drinking power in.
+        public Color BlissGlow = new(1f, 0.82f, 0.32f);   // warm bulb yellow, the colour of the power itself
+        public float BlissGlowIntensity = 2.6f;
+        public float BlissLookUp = -26f;      // degrees (negative = up): eyes rolled back in delight
+        public float BlissSway = 7f;          // degrees of slow, happy sway
+        public float BlissSize = 1.25f;
+        [Range(0f, 1f)] public float BlissLids = 0.45f;   // how far the lids droop, fluttering about it
+        public float BlissRamp = 0.25f;       // seconds to go in or out
 
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private PlayerFlashlight torch;
         private PlayerNose nose;
         private PlayerHealth health;
+        private PlayerAvatarVisual avatar;
         private Renderer[] eyeRenderers;
         private MaterialPropertyBlock glowBlock;
         private Light bulb;
-        private float frenzy, frenzyVelocity, torchGlow, torchVelocity;
+        private float bliss, blissVelocity, torchGlow, torchVelocity;
 
         private FirstPersonController motor;
         private Quaternion leftRest, rightRest;
@@ -105,6 +109,7 @@ namespace CoOpHorror.Player
             torch = GetComponent<PlayerFlashlight>();
             nose = GetComponent<PlayerNose>();
             health = GetComponent<PlayerHealth>();
+            avatar = GetComponent<PlayerAvatarVisual>();
             var list = new System.Collections.Generic.List<Renderer>();
             if (LeftEye != null) list.AddRange(LeftEye.GetComponentsInChildren<Renderer>(true));
             if (RightEye != null) list.AddRange(RightEye.GetComponentsInChildren<Renderer>(true));
@@ -158,27 +163,32 @@ namespace CoOpHorror.Player
             look = Vector2.SmoothDamp(look, target, ref lookVelocity, Smoothing, 2000f, dt);
             size = Mathf.SmoothDamp(size, Size, ref sizeVelocity, SizeSmoothing, 20f, dt);
 
-            // bulb and frenzy (replicated: torch on, nose drinking in)
+            // bulb and bliss (replicated: torch on, nose drinking in)
             var alive = health == null || !health.IsDead.Value;
             var torchOn = alive && torch != null && torch.IsSpawned && torch.On.Value;
             var drinking = alive && nose != null && nose.IsSpawned && nose.Flow.Value == PlayerNose.FlowIn;
             torchGlow = Mathf.SmoothDamp(torchGlow, torchOn ? 1f : 0f, ref torchVelocity, 0.06f, 100f, dt);
-            frenzy = Mathf.SmoothDamp(frenzy, drinking ? 1f : 0f, ref frenzyVelocity, FrenzyRamp, 100f, dt);
+            bliss = Mathf.SmoothDamp(bliss, drinking ? 1f : 0f, ref blissVelocity, BlissRamp, 100f, dt);
 
             var shownLook = look;
             var shownSize = size;
-            if (frenzy > 0.001f)
+            var lids = Blink();
+            if (bliss > 0.001f)
             {
-                // rolled up, trembling fast and unevenly, swelling with the gulps
+                // rolled up, swaying slowly from side to side, swelling with each gulp, lids drooping and fluttering
                 var t = Time.time;
-                var shake = new Vector2(
-                    Mathf.PerlinNoise(t * 23f, 0.3f) - 0.5f + 0.4f * Mathf.Sin(t * 61f),
-                    Mathf.PerlinNoise(0.7f, t * 27f) - 0.5f + 0.4f * Mathf.Sin(t * 53f + 1f)) * (2f * FrenzyShake);
-                shownLook = Vector2.Lerp(look, new Vector2(FrenzyLookUp, 0f) + shake, frenzy);
-                shownSize = size * Mathf.Lerp(1f, FrenzySize + 0.08f * Mathf.Sin(t * 14f), frenzy);
+                var sway = new Vector2(
+                    0.35f * Mathf.Sin(t * 5.3f) + 0.25f * (Mathf.PerlinNoise(t * 3f, 0.3f) - 0.5f),
+                    Mathf.Sin(t * 2.6f) + 0.3f * (Mathf.PerlinNoise(0.7f, t * 4f) - 0.5f)) * BlissSway;
+                var gulp = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * 9f), 3f);
+                shownLook = Vector2.Lerp(look, new Vector2(BlissLookUp, 0f) + sway, bliss);
+                shownSize = size * Mathf.Lerp(1f, BlissSize + 0.1f * gulp, bliss);
+                var flutter = BlissLids + 0.12f * Mathf.Sin(t * 23f) + 0.1f * gulp;
+                lids = Mathf.Lerp(lids, flutter, bliss);
             }
-            Apply(shownLook, shownSize, Blink() * (1f - frenzy));   // a seized mole stares, wide open
-            Glow(torchGlow, frenzy);
+            Apply(shownLook, shownSize, lids);
+            if (avatar != null) avatar.Bliss = bliss;   // the face flushes bulb yellow with it
+            Glow(torchGlow, bliss);
         }
 
         // 0 open .. 1 shut: quick down, a little slower up; now and then twice in a row.
@@ -196,25 +206,25 @@ namespace CoOpHorror.Player
             return t < 0.4f ? Mathf.SmoothStep(0f, 1f, t / 0.4f) : Mathf.SmoothStep(1f, 0f, (t - 0.4f) / 0.6f);
         }
 
-        private void Glow(float torchAmount, float frenzyAmount)
+        private void Glow(float torchAmount, float blissAmount)
         {
-            var flicker = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 31f, 0.5f) + 0.15f * Mathf.Sin(Time.time * 47f);
+            var flicker = 0.7f + 0.3f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.time * 9f), 3f) + 0.08f * Mathf.PerlinNoise(Time.time * 13f, 0.5f);   // pulsing with the gulps
             var torchColor = TorchGlow * (TorchGlowIntensity * torchAmount);
-            var frenzyColor = FrenzyGlow * (FrenzyGlowIntensity * frenzyAmount * flicker);
-            var emission = Color.Lerp(torchColor, frenzyColor, frenzyAmount);
+            var blissColor = BlissGlow * (BlissGlowIntensity * blissAmount * flicker);
+            var emission = Color.Lerp(torchColor, blissColor, blissAmount);
             glowBlock.SetColor(EmissionId, emission);
             foreach (var r in eyeRenderers) if (r != null) r.SetPropertyBlock(glowBlock);
 
-            var lit = Mathf.Max(torchAmount, frenzyAmount);
+            var lit = Mathf.Max(torchAmount, blissAmount);
             if (bulb != null)
             {
                 bulb.enabled = lit > 0.01f;
                 if (bulb.enabled)
                 {
                     bulb.transform.position = EyesMiddle() + transform.forward * 0.3f + transform.up * 0.12f;   // ahead of the face, over the nose
-                    bulb.color = Color.Lerp(TorchGlow, FrenzyGlow, frenzyAmount);
-                    bulb.range = BulbRange * Mathf.Lerp(1f, 1.5f, frenzyAmount);
-                    bulb.intensity = BulbIntensity * Mathf.Max(torchAmount, frenzyAmount * 2.2f * flicker);
+                    bulb.color = Color.Lerp(TorchGlow, BlissGlow, blissAmount);
+                    bulb.range = BulbRange * Mathf.Lerp(1f, 1.5f, blissAmount);
+                    bulb.intensity = BulbIntensity * Mathf.Max(torchAmount, blissAmount * 2.2f * flicker);
                 }
             }
 
