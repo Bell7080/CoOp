@@ -78,7 +78,7 @@ namespace CoOpHorror.Gameplay
         public readonly NetworkVariable<CreatureMode> Mode = new(CreatureMode.Active);
         public readonly NetworkVariable<float> Power = new(0f);              // its health, in watts (TempMonster.Power)
         public readonly NetworkVariable<ulong> LatchedTo = new(NoVictim);   // player object the spider clings to
-        public readonly NetworkVariable<double> LatchEndsAt = new(0d);      // when its alarm goes off (server time)
+        public readonly NetworkVariable<double> LatchLoudAt = new(0d);      // when its ringing starts calling the others (server time)
         private float recognizeUntil;
 
         private NavMeshAgent agent;
@@ -166,6 +166,7 @@ namespace CoOpHorror.Gameplay
             Mode.OnValueChanged -= OnModeChanged;
             Noise.Server -= OnNoise;
             if (agent != null) agent.enabled = false;
+            if (Kind == CreatureKind.ClockSpider) SpiderWebs.Clear(NetworkObjectId);
         }
 
         // End-to-end tests: put the monster somewhere (host only).
@@ -221,6 +222,7 @@ namespace CoOpHorror.Gameplay
         {
             UpdateEyes();
             UpdatePeerFx();
+            if (Kind == CreatureKind.ClockSpider && websTickedFrame != Time.frameCount) { websTickedFrame = Time.frameCount; SpiderWebs.Tick(); }
             if (!IsServer || !IsSpawned) return;
 
             if (resetPending)
@@ -324,6 +326,29 @@ namespace CoOpHorror.Gameplay
             if (Mode.Value == CreatureMode.Active) TryAttack();
             ServerAfterMove();
             ServerSpiderThink();
+            ServerTickWebs();
+        }
+
+        private static int websTickedFrame = -1;
+
+        // Host: a clock spider is ringing on this player's head within earshot: come for them now, as if seen
+        // (kept up while it rings, so it follows them even out of sight). How far it hears is its own (CreatureSenses).
+        private void ServerHearAlarmOn(PlayerHealth p, float radius)
+        {
+            if (p == null || !p.IsSpawned || p.IsDead.Value || !IsSpawned) return;
+            if (Mode.Value != CreatureMode.Active || ringUntil > Time.time) return; // (a disguised fan stays a fan)
+            radius *= senses.Hearing(NoiseKind.Alarm);
+            if (radius <= 0f || (p.transform.position - transform.position).sqrMagnitude > radius * radius) return;
+            if (target != null && target != p && Time.time - lastSeenTime < 0.5f) return; // busy with someone in sight
+            if (target != p)
+            {
+                target = p;
+                Recognizing.Value = false;
+                NoticeFxRpc();
+            }
+            lastSeenTime = Time.time;
+            lastSeenPosition = p.transform.position;
+            investigating = false;
         }
 
         private void MoveTo(Vector3 goal)

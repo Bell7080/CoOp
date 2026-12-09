@@ -23,9 +23,13 @@ namespace CoOpHorror.Gameplay
     // blackout it stays put and only listens.
     //
     // Clock spider (time): ticks all the time (louder up close), rings an alarm every 90 s (20 s in the
-    // blackout) that calls the others over, sees in the dark and under furniture. It leaps onto a player's
-    // head (its legs hang into the victim's first-person view): slowed, no nose, a 5 s countdown, then a loud alarm (muffled inside a shut wardrobe). A teammate
-    // holding the left button on it tears it off; alone, shake it off with A / D.
+    // blackout) that calls the others over, sees in the dark and under furniture, and spins webs as it goes
+    // (TempMonster.Webs). It leaps onto a player's head (its legs hang into the victim's first-person view,
+    // and wrap round their skull for everyone else): slowed, no nose, and its alarm rings the whole time it
+    // clings. Torn off quickly it is just a fright; left on, after a few seconds the ringing calls every
+    // creature that can hear it straight to the victim, from further and further away, and it bites now and
+    // then (muffled and only heard close by inside a shut wardrobe). A teammate holding the left button on it
+    // tears it off; alone, shake it off with A / D. After a while it lets go by itself.
     public sealed partial class TempMonster
     {
         // TV walker
@@ -51,10 +55,14 @@ namespace CoOpHorror.Gameplay
         public const float AlarmEveryBlackout = 20f;
         public const float AlarmSeconds = 3f;
         public const float AlarmRadius = 18f;
-        public const float LatchSeconds = 5f;
-        public const int LatchDamage = 10;
-        public const int LatchAlarmDamage = 15;
-        public const float LatchAlarmRadius = 20f;
+        public const float LatchQuietSeconds = 3f;   // ringing, but only the victim's teammates come running yet
+        public const float LatchCallEvery = 0.5f;    // then the others hear it, again and again...
+        public const float LatchCallRadiusMin = 9f, LatchCallRadiusMax = 26f;
+        public const float LatchCallGrowSeconds = 8f; // ...from further and further away
+        public const float LatchMaxSeconds = 20f;    // it lets go by itself in the end
+        public const float LatchBiteEvery = 4f;
+        public const int LatchDamage = 10;           // landing on them
+        public const int LatchBiteDamage = 6;
         public const float MuffledAlarmRadius = 6f;  // inside a shut wardrobe
         public const float LatchSlow = 0.55f;
         public const float PullSeconds = 1.5f;       // a teammate tearing it off
@@ -68,7 +76,7 @@ namespace CoOpHorror.Gameplay
         private Vector3 chargeDirection;
         private readonly HashSet<PlayerHealth> chargeHits = new();
         private PlayerHealth victim;
-        private float latchEnd, pullProgress;
+        private float latchStart, nextLatchCall, nextBite, pullProgress;
         private int shakes;
         private float nextTick;
         private bool shakeLeft, shakeAny;
@@ -136,9 +144,10 @@ namespace CoOpHorror.Gameplay
             Power.Value = Capacity; // full health
             ambushProgress = 0f;
             LatchedTo.Value = NoVictim;
-            LatchEndsAt.Value = 0d;
+            LatchLoudAt.Value = 0d;
             victim = null;
             windupUntil = gustUntil = ringUntil = 0f;
+            ServerResetWebs();
             gustPending = false;
             nextAlarm = Time.time + AlarmEvery;
             ServerResetSurface();
@@ -201,6 +210,13 @@ namespace CoOpHorror.Gameplay
                     return true; // just a fan on a table until a nose drinks from it (TempMonster.Power)
             }
             if (Chasing.Value && target == null) Chasing.Value = false;
+
+            // Spider: standing still spinning a web.
+            if (webPauseUntil > 0f)
+            {
+                if (Time.time < webPauseUntil && target == null) { HaltAgent(); return true; }
+                webPauseUntil = 0f;
+            }
 
             // TV: the wind-up before a charge (stands, screen flashing, then goes in a straight line).
             if (windupUntil > 0f)
@@ -432,15 +448,17 @@ namespace CoOpHorror.Gameplay
             lungeUntil = 0f;
             HaltAgent();
             agent.enabled = false;
-            latchEnd = Time.time + LatchSeconds;
-            LatchEndsAt.Value = NetTime + LatchSeconds;
+            latchStart = Time.time;
+            nextLatchCall = Time.time + LatchQuietSeconds;
+            nextBite = Time.time + LatchBiteEvery;
+            LatchLoudAt.Value = NetTime + LatchQuietSeconds;
             pullProgress = 0f;
             shakes = 0;
             LatchedTo.Value = p.NetworkObjectId;
             Mode.Value = CreatureMode.Latched;
             transform.SetPositionAndRotation(BackOf(p), p.transform.rotation);
             if (p.TryGetComponent<PlayerInteractor>(out var hands)) hands.ServerLetGoOfEverything();
-            if (p.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(LatchSeconds + 1f, LatchSlow);
+            if (p.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(LatchMaxSeconds + 1f, LatchSlow);
             p.ServerApplyDamage(LatchDamage, Vector3.zero);
             LatchFxRpc(p.OwnerClientId);
         }
@@ -449,13 +467,27 @@ namespace CoOpHorror.Gameplay
         {
             if (victim == null || !victim.IsSpawned || victim.IsDead.Value) { ServerRelease(false, Vector3.zero); return; }
             transform.SetPositionAndRotation(BackOf(victim), victim.transform.rotation);
-            if (Time.time < latchEnd) return;
-            // Time's up: it rings right on their back.
-            var muffled = SwingDoor.InClosedWardrobe(victim.transform.position);
-            victim.ServerApplyDamage(LatchAlarmDamage, -victim.transform.forward * 3f + Vector3.up * 2f);
-            if (victim.TryGetComponent<PlayerNose>(out var tank)) tank.ServerLeak(PlayerNose.LeakOnHit);
-            Noise.Emit(victim.transform.position, muffled ? MuffledAlarmRadius : LatchAlarmRadius, NoiseKind.Alarm);
-            AlarmFxRpc(muffled);
+            var held = Time.time - latchStart;
+            if (Time.time >= nextBite)
+            {
+                nextBite = Time.time + LatchBiteEvery;
+                victim.ServerApplyDamage(LatchBiteDamage, Vector3.zero);
+                BiteFxRpc(victim.OwnerClientId);
+                if (victim.IsDead.Value) { ServerRelease(false, Vector3.zero); return; }
+            }
+            if (Time.time >= nextLatchCall)
+            {
+                // Not torn off in time: everything that hears the ringing comes for the victim.
+                nextLatchCall = Time.time + LatchCallEvery;
+                var muffled = SwingDoor.InClosedWardrobe(victim.transform.position);
+                var grow = Mathf.Clamp01((held - LatchQuietSeconds) / LatchCallGrowSeconds);
+                var radius = muffled ? MuffledAlarmRadius : Mathf.Lerp(LatchCallRadiusMin, LatchCallRadiusMax, grow);
+                Noise.Emit(victim.transform.position, radius, NoiseKind.Alarm);
+                foreach (var m in All)
+                    if (m != null && m != this) m.ServerHearAlarmOn(victim, radius);
+            }
+            if (held < LatchMaxSeconds) return;
+            // Rang itself out: it hops off their head, dazed.
             ServerRelease(true, -victim.transform.forward);
         }
 
@@ -471,7 +503,7 @@ namespace CoOpHorror.Gameplay
             if (victim != null && victim.IsSpawned && victim.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(0f, 1f);
             victim = null;
             LatchedTo.Value = NoVictim;
-            LatchEndsAt.Value = 0d;
+            LatchLoudAt.Value = 0d;
             Mode.Value = CreatureMode.Active;
             var drop = from + Vector3.down + Flat(throwDirection).normalized * 1.3f;
             if (!NavMesh.SamplePosition(drop, out var hit, 3f, NavMesh.AllAreas) && !NavMesh.SamplePosition(from, out hit, 4f, NavMesh.AllAreas))
@@ -529,11 +561,11 @@ namespace CoOpHorror.Gameplay
             if (!IsSpawned || Kind != CreatureKind.ClockSpider) return;
             var latched = Mode.Value == CreatureMode.Latched;
             if (PoweredDown) return;
-            if (Time.time >= nextTick && Time.time >= silentUntil) // (silent just before it drops from the ceiling)
+            UpdateAlarmLoop(latched);
+            if (!latched && Time.time >= nextTick && Time.time >= silentUntil) // (silent just before it drops from the ceiling)
             {
-                var left = latched ? Mathf.Clamp01((float)(LatchEndsAt.Value - NetTime) / LatchSeconds) : 1f;
-                nextTick = Time.time + (latched ? Mathf.Lerp(0.08f, 0.45f, left) : 0.6f);
-                ProtoAudio.PlayPitched(ProtoSound.Click, transform.position + Vector3.up * 0.8f, latched ? 0.35f : 0.12f, 1.6f);
+                nextTick = Time.time + 0.6f;
+                ProtoAudio.PlayPitched(ProtoSound.Click, transform.position + Vector3.up * 0.8f, 0.12f, 1.6f);
             }
             var me = PlayerInteractor.Local;
             if (!latched || me == null || LatchedTo.Value != me.NetworkObjectId || !FirstPersonController.GameplayInputReady) return;
@@ -575,7 +607,55 @@ namespace CoOpHorror.Gameplay
         private void LatchFxRpc(ulong victimClient)
         {
             ProtoAudio.Play(ProtoSound.MonsterHit, transform.position, 0.7f);
+            var rig = GetComponentInChildren<RigAnimator>();
+            if (rig != null) rig.PlayOnce(rig.AttackState, 0.45f); // the strike as it lands on them
             if (NetworkManager != null && victimClient == NetworkManager.LocalClientId) CrashIntro.Scare(0.45f, 0.8f);
+        }
+
+        // Every peer: it bites into the scalp while it rings.
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void BiteFxRpc(ulong victimClient)
+        {
+            ProtoAudio.PlayPitched(ProtoSound.MonsterHit, transform.position, 0.45f, 1.3f);
+            if (NetworkManager != null && victimClient == NetworkManager.LocalClientId) CrashIntro.Scare(0.2f, 0.35f);
+        }
+
+        // Every peer: the alarm rings on and on while it clings (the victim hears it right on their head; inside
+        // a shut wardrobe it is muffled). Once it is loud enough for the other creatures it gets shriller.
+        private AudioSource alarmLoop;
+        private AudioLowPassFilter alarmFilter;
+
+        private void UpdateAlarmLoop(bool latched)
+        {
+            if (!latched)
+            {
+                if (alarmLoop != null && alarmLoop.isPlaying) alarmLoop.Stop();
+                return;
+            }
+            if (alarmLoop == null)
+            {
+                var go = new GameObject("AlarmLoop");
+                go.transform.SetParent(transform, false);
+                alarmLoop = go.AddComponent<AudioSource>();
+                alarmLoop.playOnAwake = false;
+                alarmLoop.loop = true;
+                alarmLoop.clip = ProtoAudio.Clip(ProtoSound.Alarm);
+                alarmLoop.rolloffMode = AudioRolloffMode.Logarithmic;
+                alarmLoop.minDistance = 3f;
+                alarmLoop.maxDistance = 32f;
+                alarmLoop.dopplerLevel = 0f;
+                alarmFilter = go.AddComponent<AudioLowPassFilter>();
+            }
+            if (alarmLoop.clip == null) return;
+            var at = clingShown && deathVisual != null ? deathVisual.position : transform.position;
+            alarmLoop.transform.position = at;
+            var muffled = SwingDoor.InClosedWardrobe(at);
+            var loud = ClingLoud;
+            alarmLoop.spatialBlend = LatchedToLocal ? 0.3f : 1f;
+            alarmLoop.volume = (muffled ? 0.25f : loud ? 0.85f : 0.6f) * 0.68f;
+            alarmLoop.pitch = loud ? 1.18f : 1.05f;
+            alarmFilter.cutoffFrequency = muffled ? 1500f : 22000f;
+            if (!alarmLoop.isPlaying) alarmLoop.Play();
         }
     }
 }

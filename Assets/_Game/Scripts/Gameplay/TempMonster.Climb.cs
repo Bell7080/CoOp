@@ -21,8 +21,9 @@ namespace CoOpHorror.Gameplay
     // come down). Being stunned or drained flat up there makes it fall off.
     //
     // The ceiling attack: hanging over (or near) its target it goes still and silent for a moment, creaks,
-    // then lets go and drops onto them, flipping over in the air. Touching them on the way down it clings to
-    // their back (the usual 5 s alarm latch); missing, it lands with a thud and is dazed for a second.
+    // then drops on a thread of silk, turning upright as it falls, stops at head height and springs at its
+    // target's head (the alarm latch). Too far to reach, it climbs back up its thread; a leap that misses snaps
+    // the thread and it falls, landing with a thud, dazed for a second. Every peer draws the thread.
     public sealed partial class TempMonster
     {
         public const float ClimbSpeed = 2f;               // along walls and around corners
@@ -36,13 +37,14 @@ namespace CoOpHorror.Gameplay
         public const float DropMaxSideSpeed = 6f;
         public const float DropLatchReach = 1.1f;         // touching the target on the way down
         public const float LandStun = 1f;                 // dazed after a missed drop
+        public const float LandShoveRange = 1.6f;         // ...and a hard landing shoves whoever is right beside it
         public const float CeilingChaseGiveUp = 10f;      // can't get over them: drops down and runs instead
         private const float LookAhead = 0.5f;
         private const float SideRoom = 0.75f;             // ...and beside it on the ceiling
         private const float BodyRoom = 0.55f;             // clear space it needs around its body on a climb
         private const float HeaderProbe = 1.3f;           // how far ahead it notices a door header on the ceiling
 
-        private enum Surface : byte { Floor, Route, Ceiling, Windup, Falling }
+        private enum Surface : byte { Floor, Route, Ceiling, Windup, Falling, Thread, Leap, ThreadUp }
 
         private Surface surface;
         private readonly List<Vector3> routePos = new();
@@ -66,8 +68,23 @@ namespace CoOpHorror.Gameplay
         private float silentUntil;       // every peer: the ticking stops before a drop
         private static readonly RaycastHit[] ClimbHits = new RaycastHit[16];
 
-        // Every peer: dropping from the ceiling (SpiderLegs lets the clip have its legs back).
-        public bool Airborne => Time.time < dropVisualUntil || (IsServer && surface == Surface.Falling);
+        // Every peer: dropping from the ceiling or hanging on its thread (SpiderLegs lets the clip have its legs back).
+        public bool Airborne => Time.time < dropVisualUntil || threadShown
+            || (IsServer && (surface == Surface.Falling || surface == Surface.Thread || surface == Surface.Leap || surface == Surface.ThreadUp));
+
+        // The thread attack
+        public const float ThreadAccel = 26f, ThreadMaxSpeed = 6.5f;
+        public const float ThreadUpSpeed = 2.4f;
+        public const float LeapReach = 3.3f;              // flat distance it springs from the end of its thread
+        public const float LeapSpeed = 8.5f;
+        public const float LeapSeconds = 0.55f;
+        public const float HangSeconds = 0.25f;           // a beat at the bottom of the thread, legs out
+        private Vector3 threadAnchor, leapVelocity;
+        private float threadSpeed, threadHangY, hangUntil, leapUntil;
+        private bool threadShown;                         // every peer: the thread is drawn
+        private Vector3 threadShownAnchor;
+        private LineRenderer threadLine;
+        private Vector3 routeEdge, routeEdgeNormal;       // the wall-ceiling corner of an upward climb (a corner web)
 
         // Host: hanging from or walking on something other than the floor.
         private bool OffFloor => surface != Surface.Floor;
@@ -89,6 +106,9 @@ namespace CoOpHorror.Gameplay
                 case Surface.Route: ServerTickRoute(); return true;
                 case Surface.Windup: ServerTickWindup(); return true;
                 case Surface.Falling: ServerTickFall(); return true;
+                case Surface.Thread: ServerTickThread(); return true;
+                case Surface.Leap: ServerTickLeap(); return true;
+                case Surface.ThreadUp: ServerTickThreadUp(); return true;
             }
             return false; // on the ceiling the usual brain steers the shadow (followed in LateUpdate)
         }
@@ -133,6 +153,7 @@ namespace CoOpHorror.Gameplay
             var wasOff = surface != Surface.Floor;
             surface = Surface.Floor;
             dropTarget = null;
+            if (threadShown && IsSpawned) ThreadRpc(Vector3.zero, false);
             routePos.Clear();
             routeUp.Clear();
             ceilingChaseSince = -1f;
@@ -272,6 +293,8 @@ namespace CoOpHorror.Gameplay
             }
             routeToCeiling = up;
             routeCeilingY = ceilY;
+            routeEdge = wallTop;
+            routeEdgeNormal = up ? n : Vector3.zero;
             // the agent carries on under (or at) the end of the route
             var under = up ? new Vector3(onCeiling.x, floorY, onCeiling.z) : onFloor;
             routeShadow = NavMesh.SamplePosition(under, out var hit, 1f, NavMesh.AllAreas) ? hit.position : under;
@@ -336,6 +359,7 @@ namespace CoOpHorror.Gameplay
             AddPoint(new Vector3(end.x, farY, end.z), Vector3.down);
             routeToCeiling = true;
             routeCeilingY = farY;
+            routeEdgeNormal = Vector3.zero;
             routeShadow = under.position;
             var stay = nextSurfaceChange;
             BeginRoute(Mathf.Max(ClimbSpeed, target != null ? ChaseSpeed * 0.8f : 0f));
@@ -392,7 +416,9 @@ namespace CoOpHorror.Gameplay
             if (routePauseAt <= 0f)
             {
                 routePauseAt = float.MaxValue;
-                routePauseUntil = Time.time + Random.Range(0.5f, 1.3f);
+                routePauseUntil = Time.time + Random.Range(0.7f, 1.4f);
+                // halfway up a wall: it leaves a web there while it clings still
+                if (Mathf.Abs(transform.up.y) < 0.3f && Random.value < 0.75f) ServerSpinWeb(Random.Range(0.8f, 1.1f));
                 return;
             }
             while (step > 0f && routeSegment < routePos.Count - 1)
@@ -434,6 +460,9 @@ namespace CoOpHorror.Gameplay
                 ceilingChaseSince = -1f;
                 nextSurfaceChange = headerStay > 0f ? headerStay : Time.time + Random.Range(CeilingStayMin, CeilingStayMax);
                 headerStay = -1f;
+                // up in the corner it has just come round, now and then a web across it
+                if (routeEdgeNormal != Vector3.zero && Random.value < 0.5f) ServerSpinCornerWeb(routeEdge, routeEdgeNormal);
+                routeEdgeNormal = Vector3.zero;
             }
             else
             {
@@ -452,10 +481,31 @@ namespace CoOpHorror.Gameplay
         // Clinging to a head (every peer): smaller, gripping the skull. The victim's own camera sees it from
         // inside: the clock sits just above their brow, out of sight, tipped forward so its legs hang down over
         // the top and the sides of the screen and twitch there (its idle clip taps one leg after another).
-        public const float ClingScale = 0.6f;
+        public const float ClingScale = 0.5f;
         public static readonly Vector3 ClingViewOffset = new(0f, 0.06f, 0.05f);   // from the camera (right, up, forward)
         public const float ClingViewPitch = 38f;                                    // tipped forward over the eyes
+
+        // Everyone else sees it sitting on the crown of the victim's head, tipped a little forward, its belly on
+        // the skull and its legs wrapped down round it (SpiderLegs grips the head). It follows the victim's own
+        // head bone on each peer, not the replicated transform, so it never lags or slides off when they run.
+        public const float ClingTilt = 10f;      // tipped forward, dial toward the room
+        public const float ClingSink = 0.13f;    // the pivot (its feet) under the crown: the clock case just touches the scalp
         private bool clingShown;
+        private Transform clingHead, clingRoot;
+        private ulong clingHeadOf = NoVictim;
+        private Vector3 clingTop, clingUp, clingForward; // in the head bone's space
+        // The victim's real head (their mesh, baked once on latching): from a centre under the crown, how far the
+        // surface is in each direction, so the feet hold the scalp itself instead of an imagined sphere.
+        private const int HeadAz = 24, HeadPolar = 14;
+        private readonly float[] headRadius = new float[HeadAz * HeadPolar];
+        private Vector3 headCentre; // in the head bone's space
+        private bool headMapped;
+
+        // The transform its legs grip round while it clings (every peer), or null.
+        public Transform ClingFrame => clingShown ? deathVisual : null;
+
+        // Every peer: the alarm on someone's head has gone on long enough that the other creatures hear it.
+        public bool ClingLoud => IsSpawned && Mode.Value == CreatureMode.Latched && NetTime >= LatchLoudAt.Value;
 
         private void UpdateClingVisual()
         {
@@ -465,6 +515,7 @@ namespace CoOpHorror.Gameplay
             if (deathVisual == null) return;
             if (!latched)
             {
+                clingHeadOf = NoVictim; // the next latch looks at the head afresh (crouched, another player)
                 if (!clingShown) return;
                 clingShown = false;
                 deathVisual.localPosition = restPosition;
@@ -475,8 +526,175 @@ namespace CoOpHorror.Gameplay
             clingShown = true;
             deathVisual.localScale = restScale * ClingScale;
             if (LatchedToLocal) return; // placed in front of the camera just before it renders (OnBeginCamera)
+            if (ClingAnchor(out var top, out var rotation))
+            {
+                // (the clock's rattle is on its body bone, SpiderLegs: the feet stay put on the scalp)
+                deathVisual.SetPositionAndRotation(top - rotation * Vector3.up * ClingSink, rotation);
+                return;
+            }
             deathVisual.localPosition = restPosition;
             deathVisual.localRotation = restRotation;
+        }
+
+        // Every peer: the top of the victim's head on its own copy of them (head bone), facing their way.
+        private bool ClingAnchor(out Vector3 top, out Quaternion rotation)
+        {
+            top = default;
+            rotation = Quaternion.identity;
+            var nm = NetworkManager;
+            if (nm == null || nm.SpawnManager == null || !nm.SpawnManager.SpawnedObjects.TryGetValue(LatchedTo.Value, out var victimObject) || victimObject == null)
+                return false;
+            if (clingHeadOf != LatchedTo.Value || clingRoot == null)
+            {
+                clingHeadOf = LatchedTo.Value;
+                clingRoot = victimObject.transform;
+                clingHead = null;
+                foreach (var t in clingRoot.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "Head") { clingHead = t; break; }
+                var crown = clingRoot.position + Vector3.up * 0.55f;
+                var skin = clingRoot.GetComponentInChildren<SkinnedMeshRenderer>();
+                if (clingHead != null)
+                {
+                    var height = skin != null ? skin.bounds.max.y : crown.y;
+                    crown = new Vector3(clingHead.position.x, Mathf.Clamp(height, clingHead.position.y + 0.05f, clingHead.position.y + 0.6f), clingHead.position.z);
+                    MapHead(skin, ref crown); // (the real top of their mesh: the bounds sit a little above it)
+                    clingTop = clingHead.InverseTransformPoint(crown);
+                    clingUp = clingHead.InverseTransformDirection(clingRoot.up);
+                    clingForward = clingHead.InverseTransformDirection(clingRoot.forward);
+                }
+                else { MapHead(skin, ref crown); clingTop = clingRoot.InverseTransformPoint(crown); }
+            }
+            if (clingHead != null)
+            {
+                top = clingHead.TransformPoint(clingTop);
+                var up = clingHead.TransformDirection(clingUp);
+                var forward = Vector3.ProjectOnPlane(clingHead.TransformDirection(clingForward), up);
+                if (forward.sqrMagnitude < 0.0001f) forward = clingRoot.forward;
+                rotation = Quaternion.LookRotation(forward.normalized, up) * Quaternion.Euler(ClingTilt, 0f, 0f);
+            }
+            else
+            {
+                top = clingRoot.TransformPoint(clingTop);
+                rotation = clingRoot.rotation * Quaternion.Euler(ClingTilt, 0f, 0f);
+            }
+            return true;
+        }
+
+        // Every peer, once per latch: the victim's mesh as it is now, in the head bone's space, as a radius per
+        // direction from a point under the crown (the outermost vertex in each cell; empty cells borrow a neighbour).
+        private void MapHead(SkinnedMeshRenderer skin, ref Vector3 crown)
+        {
+            headMapped = false;
+            var bone = clingHead != null ? clingHead : clingRoot;
+            if (skin == null || bone == null) return;
+            var up = clingRoot.up;
+            var mesh = new Mesh();
+            skin.BakeMesh(mesh, true);
+            var verts = mesh.vertices;
+            var toWorld = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, Vector3.one); // (baked with its scale already)
+            // the crown: the highest point of the mesh over the head (not an arm raised beside it)
+            var feet = float.MaxValue;
+            var top = float.MinValue;
+            foreach (var v in verts)
+            {
+                var w = toWorld.MultiplyPoint3x4(v);
+                feet = Mathf.Min(feet, Vector3.Dot(w, up));
+                var off = Vector3.ProjectOnPlane(w - crown, up);
+                if (off.sqrMagnitude < 0.3f * 0.3f) top = Mathf.Max(top, Vector3.Dot(w, up));
+            }
+            if (top > float.MinValue) crown += up * (top - Vector3.Dot(crown, up));
+            // measured from well inside the head, so the sides and the brow are seen at a slant, not edge on
+            var below = Mathf.Clamp((top - feet) * 0.28f, 0.15f, 0.4f);
+            var centre = crown - up * below;
+            System.Array.Clear(headRadius, 0, headRadius.Length);
+            var rotation = Quaternion.Inverse(Quaternion.LookRotation(clingRoot.forward, up));
+            foreach (var v in verts)
+            {
+                var d = rotation * (toWorld.MultiplyPoint3x4(v) - centre);
+                var r = d.magnitude;
+                if (r < 0.01f || r > 1.2f) continue;
+                var cell = HeadCell(d / r);
+                if (r > headRadius[cell]) headRadius[cell] = r;
+            }
+            Object.Destroy(mesh);
+            // holes (a coarse mesh, the cells round the poles): grown in from their filled neighbours
+            var filled = 0;
+            foreach (var r in headRadius) if (r > 0f) filled++;
+            if (filled == 0) return;
+            var next = new float[headRadius.Length];
+            while (filled < headRadius.Length)
+            {
+                System.Array.Copy(headRadius, next, headRadius.Length);
+                for (var p = 0; p < HeadPolar; p++)
+                    for (var a = 0; a < HeadAz; a++)
+                    {
+                        var i = p * HeadAz + a;
+                        if (headRadius[i] > 0f) continue;
+                        var n = Mathf.Max(headRadius[p * HeadAz + (a + 1) % HeadAz], headRadius[p * HeadAz + (a + HeadAz - 1) % HeadAz]);
+                        if (p > 0) n = Mathf.Max(n, headRadius[(p - 1) * HeadAz + a]);
+                        if (p < HeadPolar - 1) n = Mathf.Max(n, headRadius[(p + 1) * HeadAz + a]);
+                        if (p == 0) for (var k = 0; k < HeadAz; k++) n = Mathf.Max(n, headRadius[k]); // the pole is one point
+                        if (n > 0f) { next[i] = n; filled++; }
+                    }
+                System.Array.Copy(next, headRadius, headRadius.Length);
+            }
+            headCentre = bone.InverseTransformPoint(centre);
+            clingUp = bone.InverseTransformDirection(up);
+            clingForward = bone.InverseTransformDirection(clingRoot.forward);
+            headMapped = true;
+        }
+
+        private static int HeadCell(Vector3 local)
+        {
+            var polar = Mathf.Acos(Mathf.Clamp(local.y, -1f, 1f)) / Mathf.PI;             // 0 = straight up
+            var az = (Mathf.Atan2(local.x, local.z) / (2f * Mathf.PI) + 1f) % 1f;
+            return Mathf.Min(HeadPolar - 1, (int)(polar * HeadPolar)) * HeadAz + Mathf.Min(HeadAz - 1, (int)(az * HeadAz));
+        }
+
+        // Every peer, while clinging to someone else: the point under their crown the head map is measured from.
+        public bool HeadCentre(out Vector3 centre)
+        {
+            centre = default;
+            var bone = clingHead != null ? clingHead : clingRoot;
+            if (!clingShown || LatchedToLocal || !headMapped || bone == null) return false;
+            centre = bone.TransformPoint(headCentre);
+            return true;
+        }
+
+        // Every peer, while clinging to someone else: where the victim's scalp is from under their crown in a
+        // world direction, and which way it faces there. False on the victim's own screen (no head to hold).
+        public bool HeadSurface(Vector3 direction, out Vector3 point, out Vector3 normal)
+        {
+            point = normal = default;
+            if (!clingShown || LatchedToLocal || !headMapped) return false;
+            var bone = clingHead != null ? clingHead : clingRoot;
+            if (bone == null) return false;
+            var centre = bone.TransformPoint(headCentre);
+            var frame = Quaternion.LookRotation(bone.TransformDirection(clingForward), bone.TransformDirection(clingUp));
+            var local = Quaternion.Inverse(frame) * direction.normalized;
+            float Radius(Vector3 l)
+            {
+                // bilinear between the four cells round this direction
+                var polar = Mathf.Acos(Mathf.Clamp(l.y, -1f, 1f)) / Mathf.PI * HeadPolar - 0.5f;
+                var az = (Mathf.Atan2(l.x, l.z) / (2f * Mathf.PI) + 1f) % 1f * HeadAz - 0.5f;
+                var p0 = Mathf.FloorToInt(polar); var a0 = Mathf.FloorToInt(az);
+                var fp = polar - p0; var fa = az - a0;
+                float R(int p, int a) => headRadius[Mathf.Clamp(p, 0, HeadPolar - 1) * HeadAz + ((a % HeadAz) + HeadAz) % HeadAz];
+                return Mathf.Lerp(Mathf.Lerp(R(p0, a0), R(p0, a0 + 1), fa), Mathf.Lerp(R(p0 + 1, a0), R(p0 + 1, a0 + 1), fa), fp);
+            }
+            var r = Radius(local);
+            point = centre + direction.normalized * r;
+            // the surface's facing from two neighbouring samples
+            var t1 = Vector3.Cross(local, Vector3.up); if (t1.sqrMagnitude < 0.01f) t1 = Vector3.right;
+            t1.Normalize();
+            var t2 = Vector3.Cross(local, t1).normalized;
+            const float e = 0.12f;
+            var p1 = (local + t1 * e).normalized * Radius((local + t1 * e).normalized);
+            var p2 = (local + t2 * e).normalized * Radius((local + t2 * e).normalized);
+            var n = Vector3.Cross(p1 - local * r, p2 - local * r).normalized;
+            if (Vector3.Dot(n, local) < 0f) n = -n;
+            normal = frame * Vector3.Slerp(local, n, 0.7f);
+            return true;
         }
 
         private bool LatchedToLocal
@@ -507,6 +725,7 @@ namespace CoOpHorror.Gameplay
         private void LateUpdate()
         {
             UpdateClingVisual();
+            UpdateThread();
             if (!IsServer || !IsSpawned || Kind != CreatureKind.ClockSpider || surface != Surface.Ceiling) return;
             if (Mode.Value != CreatureMode.Active || !agent.enabled) return;
             ServerFollowCeiling();
@@ -573,13 +792,14 @@ namespace CoOpHorror.Gameplay
             if (Time.time < pounceAt) return;
             var valid = dropTarget != null && dropTarget.IsSpawned && !dropTarget.IsDead.Value
                 && Flat(dropTarget.transform.position - transform.position).magnitude < DropRange + 1.5f;
-            if (valid) ServerStartFall(dropTarget);
+            if (valid) ServerStartThread(dropTarget);
             else { surface = Surface.Ceiling; dropTarget = null; nextLunge = Time.time + 1f; }
         }
 
         // Host: let go. aim: the player it drops onto (null: just falls, e.g. stunned or out of ceiling).
         private void ServerStartFall(PlayerHealth aim)
         {
+            if (threadShown) ThreadRpc(Vector3.zero, false); // (stunned or drained on its thread: it snaps)
             if (agent.enabled) HaltAgent();
             var position = transform.position;
             fallFloorY = agent.enabled ? agent.nextPosition.y : homePosition.y;
@@ -648,6 +868,139 @@ namespace CoOpHorror.Gameplay
             nextAttack = Time.time + AttackCooldown;
             nextRepath = 0f;
             if (missed && Mode.Value == CreatureMode.Active) ServerStun(LandStun);
+            // a hard landing right next to someone knocks them back a step (it lands heavy, like a dropped clock)
+            if (missed)
+                foreach (var p in PlayerHealth.All)
+                {
+                    if (p == null || !p.IsSpawned || p.IsDead.Value) continue;
+                    var away = Flat(p.transform.position - hit.position);
+                    if (away.magnitude > LandShoveRange || Mathf.Abs(p.transform.position.y - 1f - hit.position.y) > 1f) continue;
+                    p.ServerPush((away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * 4.5f + Vector3.up * 2.5f);
+                }
+        }
+
+        // ---------- the thread ----------
+
+        // Host: let go of the ceiling on a thread, straight down over where it hung.
+        private void ServerStartThread(PlayerHealth aim)
+        {
+            dropTarget = aim;
+            threadAnchor = transform.position;
+            threadSpeed = 0f;
+            var floor = agent.enabled ? agent.nextPosition.y : homePosition.y;
+            if (SolidRay(threadAnchor + Vector3.down * 0.3f, Vector3.down, 10f, out var hit)) floor = Mathf.Max(floor, hit.point.y);
+            fallFloorY = floor;
+            // stops level with the top of their head (a little above), never too near the floor
+            threadHangY = Mathf.Clamp(BackOf(aim).y + 0.15f, floor + 0.9f, threadAnchor.y - 0.6f);
+            hangUntil = 0f;
+            surface = Surface.Thread;
+            ceilingChaseSince = -1f;
+            ThreadRpc(threadAnchor, true);
+            DropFxRpc();
+        }
+
+        private void ServerTickThread()
+        {
+            var dt = Time.deltaTime;
+            var aim = dropTarget != null && dropTarget.IsSpawned && !dropTarget.IsDead.Value ? dropTarget : null;
+            var p = transform.position;
+            if (p.y > threadHangY)
+            {
+                threadSpeed = Mathf.Min(ThreadMaxSpeed, threadSpeed + ThreadAccel * dt);
+                p.y = Mathf.Max(threadHangY, p.y - threadSpeed * dt);
+                // the silk spins it round as it unreels, then it rights itself facing them
+                p.x = threadAnchor.x; p.z = threadAnchor.z;
+            }
+            else if (hangUntil <= 0f) hangUntil = Time.time + HangSeconds;
+            var face = aim != null ? Flat(aim.transform.position - p) : Flat(transform.forward);
+            if (face.sqrMagnitude < 0.01f) face = Flat(transform.forward);
+            if (face.sqrMagnitude < 0.01f) face = Vector3.forward;
+            transform.SetPositionAndRotation(p, Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face.normalized, Vector3.up), 520f * dt));
+            if (aim != null && Mode.Value == CreatureMode.Active && Vector3.Distance(p, BackOf(aim)) < DropLatchReach) { ServerLatch(aim); return; }
+            if (hangUntil <= 0f || Time.time < hangUntil) return;
+            // at the end of its thread: spring at their head, or (out of reach) climb back up
+            if (aim != null && Mode.Value == CreatureMode.Active && Flat(aim.transform.position - p).magnitude < LeapReach)
+            {
+                var to = BackOf(aim) + Vector3.up * 0.1f - p;
+                var time = Mathf.Clamp(to.magnitude / LeapSpeed, 0.12f, LeapSeconds * 0.8f);
+                leapVelocity = to / time + Vector3.up * (0.5f * DropGravity * 0.4f * time); // a little arc
+                leapUntil = Time.time + LeapSeconds;
+                surface = Surface.Leap;
+                LeapFxRpc();
+                return;
+            }
+            surface = Surface.ThreadUp;
+        }
+
+        private void ServerTickLeap()
+        {
+            var dt = Time.deltaTime;
+            var aim = dropTarget != null && dropTarget.IsSpawned && !dropTarget.IsDead.Value ? dropTarget : null;
+            if (aim != null)
+            {
+                // homes in a little (they still get to duck away)
+                var wanted = (BackOf(aim) + Vector3.up * 0.1f - transform.position).normalized * LeapSpeed;
+                leapVelocity = Vector3.MoveTowards(leapVelocity, wanted, 10f * dt);
+            }
+            leapVelocity.y -= DropGravity * 0.4f * dt;
+            var p = transform.position + leapVelocity * dt;
+            var face = Flat(leapVelocity).sqrMagnitude > 0.05f ? Flat(leapVelocity).normalized : Flat(transform.forward);
+            transform.SetPositionAndRotation(p, Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward, Vector3.up), 600f * dt));
+            if (aim != null && Mode.Value == CreatureMode.Active && Vector3.Distance(p, BackOf(aim)) < DropLatchReach) { ServerLatch(aim); return; }
+            if (Time.time < leapUntil && p.y > fallFloorY + 0.2f && !SolidRay(transform.position, leapVelocity.normalized, leapVelocity.magnitude * dt + 0.2f, out _)) return;
+            // missed: the thread snaps and it drops
+            ThreadRpc(Vector3.zero, false);
+            ServerStartFall(aim); // (still clings on if it brushes them on the way down)
+            fallVelocity = new Vector3(leapVelocity.x * 0.3f, Mathf.Min(0f, leapVelocity.y), leapVelocity.z * 0.3f);
+        }
+
+        // Host: too far to reach from its thread: it reels itself back up to the ceiling.
+        private void ServerTickThreadUp()
+        {
+            var p = transform.position;
+            p = Vector3.MoveTowards(p, threadAnchor, ThreadUpSpeed * Time.deltaTime);
+            transform.position = p;
+            // turns back over to hang from the ceiling as it gets there
+            var near = Mathf.Clamp01(1f - (threadAnchor.y - p.y) / 0.6f);
+            var hang = Quaternion.LookRotation(Flat(transform.forward).sqrMagnitude > 0.01f ? Flat(transform.forward).normalized : Vector3.forward, Vector3.down);
+            transform.rotation = Quaternion.Slerp(transform.rotation, hang, near * 0.5f + 4f * Time.deltaTime);
+            if ((p - threadAnchor).sqrMagnitude > 0.0004f) return;
+            ThreadRpc(Vector3.zero, false);
+            dropTarget = null;
+            surface = Surface.Ceiling;
+            nextLunge = Time.time + 2f;
+        }
+
+        // Every peer: the silk from the ceiling to the top of the clock.
+        private void UpdateThread()
+        {
+            if (!threadShown)
+            {
+                if (threadLine != null && threadLine.enabled) threadLine.enabled = false;
+                return;
+            }
+            if (threadLine == null)
+            {
+                var go = new GameObject("SpiderThread");
+                go.transform.SetParent(transform, false);
+                threadLine = go.AddComponent<LineRenderer>();
+                threadLine.useWorldSpace = true;
+                threadLine.positionCount = 2;
+                threadLine.widthMultiplier = 0.007f;
+                threadLine.numCapVertices = 0;
+                threadLine.shadowCastingMode = ShadowCastingMode.Off;
+                threadLine.receiveShadows = false;
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader != null)
+                {
+                    var m = new Material(shader) { name = "SpiderThread (runtime)" };
+                    m.SetColor("_BaseColor", new Color(0.55f, 0.55f, 0.52f));
+                    threadLine.sharedMaterial = m;
+                }
+            }
+            threadLine.enabled = true;
+            threadLine.SetPosition(0, threadShownAnchor);
+            threadLine.SetPosition(1, transform.position + transform.up * 0.75f);
         }
 
         // ---------- physics helpers ----------
@@ -714,6 +1067,24 @@ namespace CoOpHorror.Gameplay
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void FallFxRpc() => dropVisualUntil = Time.time + 0.6f;
+
+        // Every peer: the thread appears (anchor: where it is tied to the ceiling) or snaps.
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void ThreadRpc(Vector3 anchor, bool on)
+        {
+            threadShown = on;
+            threadShownAnchor = anchor;
+            if (!on) dropVisualUntil = Time.time + 0.3f;
+        }
+
+        // Every peer: it springs off the end of its thread at their head.
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void LeapFxRpc()
+        {
+            ProtoAudio.PlayPitched(ProtoSound.MonsterLunge, transform.position, 0.8f, 1.25f);
+            var rig = GetComponentInChildren<RigAnimator>();
+            if (rig != null) rig.PlayOnce(rig.AttackState, 0.6f);
+        }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void DropFxRpc()
