@@ -317,37 +317,78 @@ namespace CoOpHorror.Editor
                             * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArmRadius, ArmRadius + ArmBlend, off)));
                     keep = Mathf.Max(keep, k);
                 }
-                var w = weights[i];
-                var armTotal = (arm[w.boneIndex0] ? w.weight0 : 0f) + (arm[w.boneIndex1] ? w.weight1 : 0f)
-                               + (arm[w.boneIndex2] ? w.weight2 : 0f) + (arm[w.boneIndex3] ? w.weight3 : 0f);
-                if (armTotal <= keep + 1e-4f) continue;
-                var s = armTotal > 0f ? keep / armTotal : 0f;
-                var pairs = new List<(int bone, float w)>();
-                void Take(int b, float x) { if (x > 0f) pairs.Add((b, arm[b] ? x * s : x)); }
-                Take(w.boneIndex0, w.weight0); Take(w.boneIndex1, w.weight1); Take(w.boneIndex2, w.weight2); Take(w.boneIndex3, w.weight3);
-                var moved = armTotal - keep;
-                var sp = pairs.FindIndex(x => x.bone == spineIndex);
-                if (sp >= 0) pairs[sp] = (spineIndex, pairs[sp].w + moved); else pairs.Add((spineIndex, moved));
-                pairs.RemoveAll(x => x.w <= 1e-4f);
-                pairs.Sort((a, b) => b.w.CompareTo(a.w));
-                var total = 0f;
-                for (var k = 0; k < pairs.Count && k < 4; k++) total += pairs[k].w;
-                var n = new BoneWeight();
-                for (var k = 0; k < pairs.Count && k < 4; k++)
-                {
-                    var x = pairs[k].w / total;
-                    switch (k)
-                    {
-                        case 0: n.boneIndex0 = pairs[k].bone; n.weight0 = x; break;
-                        case 1: n.boneIndex1 = pairs[k].bone; n.weight1 = x; break;
-                        case 2: n.boneIndex2 = pairs[k].bone; n.weight2 = x; break;
-                        default: n.boneIndex3 = pairs[k].bone; n.weight3 = x; break;
-                    }
-                }
-                weights[i] = n;
-                capped++;
+                if (Cap(ref weights[i], arm, keep, spineIndex)) capped++;
             }
             Debug.Log($"[ElecMole] MoleAlien: {capped} body vertices taken off the arm bones");
+        }
+
+        // Caps the weight a vertex gives to the bones marked in `group` at `keep`, moving the rest to bone `to`.
+        // False when the vertex already gives them no more than that.
+        private static bool Cap(ref BoneWeight w, bool[] group, float keep, int to)
+        {
+            var groupTotal = (group[w.boneIndex0] ? w.weight0 : 0f) + (group[w.boneIndex1] ? w.weight1 : 0f)
+                             + (group[w.boneIndex2] ? w.weight2 : 0f) + (group[w.boneIndex3] ? w.weight3 : 0f);
+            if (groupTotal <= keep + 1e-4f) return false;
+            var s = groupTotal > 0f ? keep / groupTotal : 0f;
+            var pairs = new List<(int bone, float w)>();
+            void Take(int b, float x) { if (x > 0f) pairs.Add((b, group[b] ? x * s : x)); }
+            Take(w.boneIndex0, w.weight0); Take(w.boneIndex1, w.weight1); Take(w.boneIndex2, w.weight2); Take(w.boneIndex3, w.weight3);
+            var moved = groupTotal - keep;
+            var at = pairs.FindIndex(x => x.bone == to);
+            if (at >= 0) pairs[at] = (to, pairs[at].w + moved); else pairs.Add((to, moved));
+            pairs.RemoveAll(x => x.w <= 1e-4f);
+            pairs.Sort((a, b) => b.w.CompareTo(a.w));
+            var total = 0f;
+            for (var k = 0; k < pairs.Count && k < 4; k++) total += pairs[k].w;
+            var n = new BoneWeight();
+            for (var k = 0; k < pairs.Count && k < 4; k++)
+            {
+                var x = pairs[k].w / total;
+                switch (k)
+                {
+                    case 0: n.boneIndex0 = pairs[k].bone; n.weight0 = x; break;
+                    case 1: n.boneIndex1 = pairs[k].bone; n.weight1 = x; break;
+                    case 2: n.boneIndex2 = pairs[k].bone; n.weight2 = x; break;
+                    default: n.boneIndex3 = pairs[k].bone; n.weight3 = x; break;
+                }
+            }
+            w = n;
+            return true;
+        }
+
+        // The automatic weights also hang the round bottom of the body, up to the back and the belly, on the leg
+        // bones, so a running stride swung the bottom in and out and the back looked kicked in. The legs keep weight
+        // only below their hip joints (fading in over LegBlend) and close round the leg itself (within LegRadius of
+        // it, seen from above); everything else follows the Hips.
+        private const float LegAbove = 0.0f, LegBlend = 0.07f, LegRadius = 0.1f, LegRadiusBlend = 0.05f;
+        private static readonly string[] LegBones = { "LegL", "FootL", "LegR", "FootR" };
+
+        private static void KeepLegsOffTheBody(Mesh bodyMesh, Transform[] bones, BoneWeight[] weights)
+        {
+            var hips = System.Array.FindIndex(bones, b => b != null && b.name == "Hips");
+            var legL = System.Array.FindIndex(bones, b => b != null && b.name == "LegL");
+            var legR = System.Array.FindIndex(bones, b => b != null && b.name == "LegR");
+            if (hips < 0 || legL < 0 || legR < 0) return;
+            var leg = new bool[bones.Length];
+            for (var i = 0; i < bones.Length; i++) leg[i] = bones[i] != null && System.Array.IndexOf(LegBones, bones[i].name) >= 0;
+            var binds = bodyMesh.bindposes;
+            var hipL = binds[legL].inverse.MultiplyPoint3x4(Vector3.zero);
+            var hipR = binds[legR].inverse.MultiplyPoint3x4(Vector3.zero);
+            var hipZ = Mathf.Max(hipL.z, hipR.z);   // up is +Z
+            var footL = System.Array.FindIndex(bones, b => b != null && b.name == "FootL");
+            var ankleZ = footL >= 0 ? binds[footL].inverse.MultiplyPoint3x4(Vector3.zero).z : hipZ - 0.1f;
+            var verts = bodyMesh.vertices;
+            var capped = 0;
+            for (var i = 0; i < verts.Length; i++)
+            {
+                var v = verts[i];
+                var off = Mathf.Min(new Vector2(v.x - hipL.x, v.y - hipL.y).magnitude, new Vector2(v.x - hipR.x, v.y - hipR.y).magnitude);
+                var keep = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hipZ - LegBlend, hipZ + LegAbove, v.z)))
+                           * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LegRadius, LegRadius + LegRadiusBlend, off)));
+                if (v.z < ankleZ + 0.02f) keep = 1f;   // the feet reach forward out of the leg's circle: leave them be
+                if (Cap(ref weights[i], leg, keep, hips)) capped++;
+            }
+            Debug.Log($"[ElecMole] MoleAlien: {capped} body vertices taken off the leg bones");
         }
 
         private static void FirmEyeSurroundings(GameObject model, SkinnedMeshRenderer leftSocket)
@@ -382,6 +423,7 @@ namespace CoOpHorror.Editor
             var verts = bodyMesh.vertices;
             var weights = bodyMesh.boneWeights;
             KeepArmsOffTheBody(bodyMesh, bones, arm, spineIndex, weights);
+            KeepLegsOffTheBody(bodyMesh, bones, weights);
             var changed = 0;
             for (var i = 0; i < verts.Length; i++)
             {

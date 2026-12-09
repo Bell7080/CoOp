@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.19.11] - 2026-12-09
+
+ElecMole: mole's back no longer dents in when running
+
+### 변경
+
+- The round bottom and back no longer follow the leg bones, so running strides stop denting the back as if kicked
+- Legs and feet still move with their bones
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered the run cycle at four points from the side and two from behind, plus walk and idle
+
+### 남은 항목
+
+- Character hulls follow the new weights only after CoOp/Hitboxes/Bake character hulls runs on main
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.11.md)
+
 ## [0.19.10] - 2026-12-09
 
 ElecMole: power gulps go up the nose as yellow lumps; face keeps its colour

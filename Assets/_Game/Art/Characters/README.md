@@ -41,3 +41,7 @@ arm the shoulder starts further out, so the skin over the joint stays round as t
 Drinking power keeps the player's own skin colour. Instead, each gulp bulge travelling up the nose is a yellow lump of
 liquid: `ElecMoleNoseRig` puts a small `Juice` ball in every nose segment, sized to the nose there, and `MoleRig`
 shows and grows one only where a bulge passes.
+
+Legs: the automatic weights also hung the round bottom of the body on the leg bones, so a running stride kicked the
+back in. `KeepLegsOffTheBody` (in `ElecMoleEyeballs.cs`) keeps leg weight only below the hip joints and close round
+each leg; the rest of the bottom follows the Hips.
