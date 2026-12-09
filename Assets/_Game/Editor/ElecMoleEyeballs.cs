@@ -218,6 +218,70 @@ namespace CoOpHorror.Editor
         // then take the face's weights.
         private static readonly string[] ArmBones = { "ArmL1", "ArmL2", "ArmR1", "ArmR2" };
 
+        // The model's automatic weights hang the whole side of the body, from the hips to above the eyes, on the arm
+        // bones, so every arm pose pulled the head's sides in or out and the head looked cinched at the eyes. Only
+        // the arm itself follows the arm bones: a body vertex keeps arm weight only inside the arm's tube (within
+        // ArmRadius of the line from the shoulder out through the arm) and past the shoulder; the rest goes to Spine.
+        // A cap, not a scale, so building the prefabs again changes nothing more.
+        private const float ArmRadius = 0.15f, ArmBlend = 0.06f, ShoulderIn = 0.03f, ShoulderOut = 0.05f;
+
+        private static void KeepArmsOffTheBody(Mesh bodyMesh, Transform[] bones, bool[] arm, int spineIndex, BoneWeight[] weights)
+        {
+            var binds = bodyMesh.bindposes;
+            Vector3 At(string name)
+            {
+                var i = System.Array.FindIndex(bones, b => b != null && b.name == name);
+                return i < 0 ? Vector3.zero : binds[i].inverse.MultiplyPoint3x4(Vector3.zero);
+            }
+            var arms = new[] { (At("ArmL1"), At("ArmL2")), (At("ArmR1"), At("ArmR2")) };
+            var verts = bodyMesh.vertices;
+            var capped = 0;
+            for (var i = 0; i < verts.Length; i++)
+            {
+                var keep = 0f;
+                foreach (var (shoulder, elbow) in arms)
+                {
+                    var dir = (elbow - shoulder).normalized;
+                    var rel = verts[i] - shoulder;
+                    var along = Vector3.Dot(rel, dir);
+                    var off = (rel - along * dir).magnitude;
+                    var k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-ShoulderIn, ShoulderOut, along))
+                            * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArmRadius, ArmRadius + ArmBlend, off)));
+                    keep = Mathf.Max(keep, k);
+                }
+                var w = weights[i];
+                var armTotal = (arm[w.boneIndex0] ? w.weight0 : 0f) + (arm[w.boneIndex1] ? w.weight1 : 0f)
+                               + (arm[w.boneIndex2] ? w.weight2 : 0f) + (arm[w.boneIndex3] ? w.weight3 : 0f);
+                if (armTotal <= keep + 1e-4f) continue;
+                var s = armTotal > 0f ? keep / armTotal : 0f;
+                var pairs = new List<(int bone, float w)>();
+                void Take(int b, float x) { if (x > 0f) pairs.Add((b, arm[b] ? x * s : x)); }
+                Take(w.boneIndex0, w.weight0); Take(w.boneIndex1, w.weight1); Take(w.boneIndex2, w.weight2); Take(w.boneIndex3, w.weight3);
+                var moved = armTotal - keep;
+                var sp = pairs.FindIndex(x => x.bone == spineIndex);
+                if (sp >= 0) pairs[sp] = (spineIndex, pairs[sp].w + moved); else pairs.Add((spineIndex, moved));
+                pairs.RemoveAll(x => x.w <= 1e-4f);
+                pairs.Sort((a, b) => b.w.CompareTo(a.w));
+                var total = 0f;
+                for (var k = 0; k < pairs.Count && k < 4; k++) total += pairs[k].w;
+                var n = new BoneWeight();
+                for (var k = 0; k < pairs.Count && k < 4; k++)
+                {
+                    var x = pairs[k].w / total;
+                    switch (k)
+                    {
+                        case 0: n.boneIndex0 = pairs[k].bone; n.weight0 = x; break;
+                        case 1: n.boneIndex1 = pairs[k].bone; n.weight1 = x; break;
+                        case 2: n.boneIndex2 = pairs[k].bone; n.weight2 = x; break;
+                        default: n.boneIndex3 = pairs[k].bone; n.weight3 = x; break;
+                    }
+                }
+                weights[i] = n;
+                capped++;
+            }
+            Debug.Log($"[ElecMole] MoleAlien: {capped} body vertices taken off the arm bones");
+        }
+
         private static void FirmEyeSurroundings(GameObject model, SkinnedMeshRenderer leftSocket)
         {
             SkinnedMeshRenderer body = null, rightSocket = null;
@@ -249,6 +313,7 @@ namespace CoOpHorror.Editor
             for (var i = 0; i < bones.Length; i++) arm[i] = bones[i] != null && System.Array.IndexOf(ArmBones, bones[i].name) >= 0;
             var verts = bodyMesh.vertices;
             var weights = bodyMesh.boneWeights;
+            KeepArmsOffTheBody(bodyMesh, bones, arm, spineIndex, weights);
             var changed = 0;
             for (var i = 0; i < verts.Length; i++)
             {

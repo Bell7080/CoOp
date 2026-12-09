@@ -24,4 +24,5 @@ edge vertex, and slopes in like an eyelid onto the ball, closing behind it; it i
 (`MoleEyeL`, `MoleEyeR`) is a white sphere with a black pupil (`MoleEyeWhite.png`), its origin at its centre,
 sized to fill the hole (the smallest ball holding the whole rim), so the face meets the ball all round. The prefab builder (`ElecMoleEyeballs.cs`) skins the sockets to the face around
 them and `MoleEyeballs.cs` carries each ball with its socket's rim bones, rolls it where the player looks and can
-grow it (`Size`, never under 1, or the face would come apart from it).
+grow it (`Size`, never under 1, or the face would come apart from it). The builder also takes the body off the arm bones outside the arms themselves (`KeepArmsOffTheBody`): the
+model's automatic weights hung the whole side of the body on the arms, so arm poses cinched the head at the eyes.

@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.19.5] - 2026-12-09
+
+ElecMole: mole head no longer cinched at the eyes
+
+### 변경
+
+- The body follows the arm bones only inside the arms themselves; the model's automatic weights had hung the whole side of the body, hips to above the eyes, on the arms, so arm poses pulled the head's sides in and out
+- First-person arms are now cut at the shoulder, without the body side that came with them
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered the body at rest and in idle, crouch and run: the head keeps its rest shape, with eyes, sockets and nose in place
+
+### 남은 항목
+
+- Character hulls follow the new weights only after CoOp/Hitboxes/Bake character hulls runs on main
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.5.md)
+
 ## [0.19.4] - 2026-12-09
 
 ElecMole: mole eyes set into the face, skin wraps them like eyelids
