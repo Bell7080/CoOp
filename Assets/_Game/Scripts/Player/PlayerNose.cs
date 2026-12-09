@@ -189,7 +189,7 @@ namespace CoOpHorror.Player
             var flow = dead ? FlowNone : Flow.Value;
             if (flow != FlowNone) pulse += dt * 2.2f;
             if (avatar != null)
-                avatar.NoseFlowTint = flow == FlowIn ? new Color(1f, 0.86f, 0.3f) : flow == FlowOut ? new Color(1f, 0.9f, 0.45f) : (Color?)null;
+                avatar.NoseFlowTint = flow == FlowOut ? new Color(1f, 0.9f, 0.45f) : (Color?)null;
             if (rig == null) return;
 
             var aim = interactor != null ? interactor.AimRotation : transform.rotation;

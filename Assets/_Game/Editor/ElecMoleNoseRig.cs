@@ -37,8 +37,10 @@ namespace CoOpHorror.Editor
                 var last = segments[segments.Count - 1];
                 rig.NoseTip = last.childCount > 0 ? last.GetChild(0) : last;
             }
+            SkinnedMeshRenderer noseRenderer = null;
             foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                if (r.name == "MoleNose") r.updateWhenOffscreen = true; // a stretched nose leaves the body's bounds
+                if (r.name == "MoleNose") { r.updateWhenOffscreen = true; noseRenderer = r; } // a stretched nose leaves the body's bounds
+            NoseJuice(rig, segments, rig.NoseTip, noseRenderer);
             rig.ArmR1 = Find("ArmR1");
             rig.ArmR2 = Find("ArmR2");
             rig.ArmL1 = Find("ArmL1");
@@ -47,6 +49,77 @@ namespace CoOpHorror.Editor
         }
 
         private const string ArmsMeshPath = "Assets/_Game/Art/Characters/MoleAlien/MoleArmsFirstPerson.asset";
+
+        // The yellow power gulped up the nose: one ball per nose segment, sized to the nose there. MoleRig shows a ball
+        // only where a gulp bulge passes and makes it a hair wider than the swollen skin, so the bulge reads as a
+        // yellow lump of liquid travelling up into the head. Visual only: no collider. Hidden until the nose drinks.
+        private static void NoseJuice(MoleRig rig, List<Transform> segments, Transform tip, SkinnedMeshRenderer nose)
+        {
+            rig.Juice = new Renderer[0];
+            rig.JuiceRadius = new float[0];
+            if (nose == null || nose.sharedMesh == null || segments.Count < 2) return;
+            var mesh = nose.sharedMesh;
+            var verts = mesh.vertices;
+            var n = segments.Count;
+            var ends = new Vector3[n + 1];
+            for (var s = 0; s < n; s++) ends[s] = segments[s].position;
+            ends[n] = tip.position;
+            // each nose vertex belongs to the segment it is closest to; its distance from that segment's line is the
+            // nose's radius there
+            var reach = new List<float>[n];
+            for (var s = 0; s < n; s++) reach[s] = new List<float>();
+            foreach (var v in verts)
+            {
+                var p = nose.transform.TransformPoint(v);
+                var best = -1; var bestD = float.MaxValue;
+                for (var s = 0; s < n; s++)
+                {
+                    var ab = ends[s + 1] - ends[s];
+                    var t = ab.sqrMagnitude < 1e-10f ? 0f : Mathf.Clamp01(Vector3.Dot(p - ends[s], ab) / ab.sqrMagnitude);
+                    var d = (p - (ends[s] + ab * t)).magnitude;
+                    if (d < bestD) { bestD = d; best = s; }
+                }
+                if (best >= 0) reach[best].Add(bestD);
+            }
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialDir + "/MoleNoseJuice.mat");
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, MaterialDir + "/MoleNoseJuice.mat");
+            }
+            var juice = new Color(1f, 0.8f, 0.2f);
+            material.SetColor("_BaseColor", juice);
+            material.SetFloat("_Smoothness", 0.75f);
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", juice * 0.9f);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            EditorUtility.SetDirty(material);
+            var sphere = Resources.GetBuiltinResource<Mesh>("New-Sphere.fbx");
+            var balls = new List<Renderer>();
+            var radii = new List<float>();
+            for (var s = 0; s < n; s++)
+            {
+                var old = segments[s].Find("Juice");
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+                var r = 0f;
+                if (reach[s].Count >= 4) { reach[s].Sort(); r = reach[s][reach[s].Count / 2]; }
+                var ball = new GameObject("Juice").transform;
+                ball.SetParent(segments[s], false);
+                ball.position = (ends[s] + ends[s + 1]) * 0.5f;
+                ball.rotation = segments[s].rotation;
+                ball.localScale = Vector3.zero;
+                ball.gameObject.AddComponent<MeshFilter>().sharedMesh = sphere;
+                var mr = ball.gameObject.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = material;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.enabled = false;
+                balls.Add(mr);
+                // world radius over the segment's own world scale, so MoleRig can size the ball in the bone's space
+                radii.Add(r / Mathf.Max(segments[s].lossyScale.x, 1e-5f));
+            }
+            rig.Juice = balls.ToArray();
+            rig.JuiceRadius = radii.ToArray();
+        }
 
         // First person: the camera sits inside the head and the whole body cannot be drawn for its owner (the
         // scanned mesh shows its inside there). So the owner sees the real arms cut out of the real body mesh:

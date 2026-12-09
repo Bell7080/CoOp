@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.10] - 2026-12-09
+
+ElecMole: power gulps go up the nose as yellow lumps; face keeps its colour
+
+### 변경
+
+- Drinking power no longer turns the face bulb yellow: every player keeps their own colour
+- Each gulp bulge travelling up the nose now shows as a yellow lump of liquid going into the head
+- Eyes still glow and droop happily and the arms still cheer while drinking
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors
+- Rendered the nose at rest (no yellow) and mid-gulp, resting and stretched to a target
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.10.md)
+
 ## [0.19.9] - 2026-12-09
 
 ElecMole: mole arms down when calm, raised and waving when excited

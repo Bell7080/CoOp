@@ -10,8 +10,8 @@ namespace CoOpHorror.Player
     // The eyes are also the mole's bulbs: with the torch on they glow warm white, a small light at them lights
     // the face around, and everyone else sees the torch beam come out of them. While the nose drinks power in,
     // they go into bliss: "whoaaa, the current, it feels SO good!": rolled up, half shut and fluttering, swollen,
-    // swaying happily and glowing bulb yellow with every gulp, and the whole face (PlayerAvatarVisual.Bliss) flushes
-    // the same yellow as the power comes up the nose. Not scary: drunk on electricity.
+    // swaying happily and glowing bulb yellow with every gulp, while yellow gulps of power travel up the nose (MoleRig).
+    // Not scary: drunk on electricity.
     // Everything here but blinks is driven by replicated state (torch on, nose flow, aim pitch), so every player
     // sees the same. Purely presentational; never writes gameplay state.
     // Each eye has an upper and a lower lid: skin-coloured half shells just over the ball, folded back into the
@@ -187,7 +187,7 @@ namespace CoOpHorror.Player
                 lids = Mathf.Lerp(lids, flutter, bliss);
             }
             Apply(shownLook, shownSize, lids);
-            if (avatar != null) avatar.Bliss = bliss;   // the face flushes bulb yellow with it
+            if (avatar != null) avatar.Bliss = bliss;   // MoleRig raises the arms with it
             Glow(torchGlow, bliss);
         }
 

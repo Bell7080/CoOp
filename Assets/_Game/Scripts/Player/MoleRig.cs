@@ -16,6 +16,8 @@ namespace CoOpHorror.Player
     {
         public Transform[] NoseSegments;    // root first; children of the original nose bones
         public Transform NoseTip;           // end of the nose (the bulb's front)
+        public Renderer[] Juice;            // yellow balls in the nose segments: shown only where a gulp swells it
+        public float[] JuiceRadius;         // the nose's radius at each segment, in that bone's own units
         public Transform ArmR1, ArmR2, ArmL1, ArmL2;
 
         // Arm poses, as directions in the mole's own frame (x out to that arm's side, y up, z forward).
@@ -81,6 +83,7 @@ namespace CoOpHorror.Player
                 s.localRotation = homeRotation[i];
                 s.localScale = Vector3.one;
             }
+            if (Juice != null) foreach (var j in Juice) if (j != null && j.enabled) j.enabled = false;
             if (NoseOut <= 0.001f && PulseDirection == 0) return;
 
             for (var i = 0; i < n; i++) { rest[i] = NoseSegments[i].position; restRotation[i] = NoseSegments[i].rotation; }
@@ -143,6 +146,17 @@ namespace CoOpHorror.Player
                     thickness *= 1f + 0.5f * Mathf.Exp(-Mathf.Pow((wave - 0.5f) * 6f, 2f));
                 }
                 s.localScale = new Vector3(thickness, 1f, thickness);
+                // drinking: the swelling is yellow power going up the nose, a lump just filling the swollen skin
+                if (PulseDirection > 0 && i > 0 && Juice != null && i < Juice.Length && Juice[i] != null && JuiceRadius != null)
+                {
+                    var along = 1f - u;
+                    var wave = Mathf.Repeat(along - Pulse, 0.34f) / 0.34f;
+                    var lump = Mathf.Exp(-Mathf.Pow((wave - 0.5f) * 6f, 2f));
+                    var show = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.9f, lump));
+                    Juice[i].enabled = show > 0.01f;
+                    var d = 2f * JuiceRadius[i] * 0.97f * show;
+                    Juice[i].transform.localScale = new Vector3(d, d * thickness, d);
+                }
             }
         }
 
