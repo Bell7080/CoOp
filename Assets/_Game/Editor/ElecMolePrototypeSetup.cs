@@ -353,7 +353,7 @@ namespace CoOpHorror.Editor
             var panelMat = Mat("DoorPanel", new Color(0.42f, 0.44f, 0.42f), tex: Texture("Metal"), tiling: 1f);
             var lampMat = Mat("Indicator", Color.white, unlit: true);
             var panel = Box(root.transform, "Panel", new Vector3(0f, WallHeight / 2f, 0f), new Vector3(0.3f, WallHeight, DoorWidth), panelMat);
-            Shape(panel.transform, "Stripe", PrimitiveType.Cube, new Vector3(0f, -0.3f, 0f), Vector3.zero, new Vector3(1.05f, 0.06f, 1f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(panel.transform, "Stripe", PrimitiveType.Cube, new Vector3(0f, -0.3f, 0f), Vector3.zero, new Vector3(1.05f, 0.06f, 1f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f));
             var obstacle = panel.AddComponent<NavMeshObstacle>();
             obstacle.shape = NavMeshObstacleShape.Box;
             obstacle.center = Vector3.zero;
@@ -634,7 +634,7 @@ namespace CoOpHorror.Editor
         {
             var root = NetRoot("Transmitter", position, yaw);
             var steel = Mat("Transmitter", new Color(0.3f, 0.36f, 0.45f), tex: Texture("Metal"), tiling: 2f);
-            var hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f);
+            var hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f);
             var lampMat = Mat("Indicator", Color.white, unlit: true);
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             // root faces into the cabin (+Z local); the back sits against the hull. Front face at z = +0.35.

@@ -84,7 +84,7 @@ namespace CoOpHorror.Editor
             library.Creatures = BuildCreatureKit(prefabs, library);
 
             // structure materials
-            library.Hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f);
+            library.Hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f);
             library.Metal = Mat("RackMetal", new Color(0.3f, 0.45f, 0.6f), tex: Texture("Metal"), tiling: 1f);
             library.Grating = Mat("MapGrating", new Color(0.42f, 0.43f, 0.4f), tex: Texture("Grating"), tiling: 4f);
             library.Rust = Mat("PipeMetal", new Color(0.4f, 0.38f, 0.32f), tex: Texture("Rust"), tiling: 1f);

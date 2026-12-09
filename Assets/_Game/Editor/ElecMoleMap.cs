@@ -489,7 +489,7 @@ namespace CoOpHorror.Editor
             go.transform.localPosition = Vector3.up * 1.6f;
             go.transform.localScale = new Vector3(2.2f, 1.6f, 2.2f);
             go.GetComponent<Renderer>().sharedMaterial = Mat("Boiler", new Color(0.45f, 0.3f, 0.2f), tex: Texture("Rust"), tiling: 2f);
-            Shape(root, "BoilerBand", PrimitiveType.Cylinder, Vector3.up * 2.4f, Vector3.zero, new Vector3(2.3f, 0.08f, 2.3f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(root, "BoilerBand", PrimitiveType.Cylinder, Vector3.up * 2.4f, Vector3.zero, new Vector3(2.3f, 0.08f, 2.3f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f));
             Dressed(root, "KenneyFactory/hopper-high-round", Vector3.zero, new Vector3(2.3f, 3.3f, 2.3f));
         }
 
@@ -510,9 +510,19 @@ namespace CoOpHorror.Editor
                 Box(parent, "RailPost", position + new Vector3(x, 0.5f, 0f), new Vector3(0.06f, 1f, 0.06f), yellow);
         }
 
+        // Floor stripes: the top face spans the whole box, so the bands repeat along its long side, one
+        // square tile per stripe width (2026-12-09 응태: they were squashed into thin noise lines).
         private static void Stripe(Transform parent, Vector3 position, Vector3 size)
         {
-            Shape(parent, "Hazard", PrimitiveType.Cube, position, Vector3.zero, size, Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(parent, "Hazard", PrimitiveType.Cube, position, Vector3.zero, size, StripeMat(size));
+        }
+
+        internal static Material StripeMat(Vector3 size)
+        {
+            var along = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(size.x, size.z) / Mathf.Max(0.05f, Mathf.Min(size.x, size.z))));
+            return size.z >= size.x
+                ? Mat("HazardFloorZ" + along, Color.white, tex: Texture("Hazard"), tiling: 1f, tilingY: along)
+                : Mat("HazardFloorX" + along, Color.white, tex: Texture("Hazard"), tiling: along, tilingY: 1f);
         }
 
         private static Transform Group(Transform parent, string name, Vector3 position, float yaw)
@@ -536,13 +546,16 @@ namespace CoOpHorror.Editor
             var path = $"{TextureDir}/{name}.asset";
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             var created = texture == null;
-            if (created) texture = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            var size = SoftPainted.Contains(name) ? SoftSize : 32;
+            var mips = size != 32; // mipmaps keep the finer patterns from shimmering at a distance
+            if (created) texture = new Texture2D(size, size, TextureFormat.RGBA32, mips) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            else if (texture.width != size || texture.mipmapCount > 1 != mips) texture.Reinitialize(size, size, TextureFormat.RGBA32, mips);
             // Always repaint (patterns change between versions).
             var random = new System.Random(name.GetHashCode());
-            var pixels = new Color[32 * 32];
-            for (var y = 0; y < 32; y++)
-            for (var x = 0; x < 32; x++)
-                pixels[y * 32 + x] = Pixel(name, x, y, (float)random.NextDouble());
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+                pixels[y * size + x] = size == 32 ? Pixel(name, x, y, (float)random.NextDouble()) : SoftPixel(name, x, y);
             texture.SetPixels(pixels);
             texture.Apply();
             if (created) AssetDatabase.CreateAsset(texture, path);
@@ -605,5 +618,83 @@ namespace CoOpHorror.Editor
         }
 
         private static Color Gray(float v) => new(v, v, v, 1f);
+
+        // ---------------- softer, hand-painted-looking surfaces ----------------
+        // (2026-12-09 응태) The 32px per-pixel noise read as a harsh mosaic next to the painted furniture.
+        // Walls, ceilings, door/console metal and hazard stripes get 128px smooth value noise instead:
+        // soft grime and gradients, thin seams, worn stripe edges. Still point filtered, so the PS1 look stays.
+        private const int SoftSize = 128;
+        private static readonly HashSet<string> SoftPainted = new() { "Concrete", "Metal", "Hazard" };
+
+        private static float Lattice(int x, int y, int period, int seed)
+        {
+            x = ((x % period) + period) % period;
+            y = ((y % period) + period) % period;
+            var h = (uint)(x * 374761393 + y * 668265263 + seed * 2147483647);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return ((h ^ (h >> 16)) & 0xffff) / 65535f;
+        }
+
+        // Tileable value noise with `cells` lattice cells across the texture.
+        private static float ValueNoise(float x, float y, int cells, int seed)
+        {
+            var fx = x / SoftSize * cells;
+            var fy = y / SoftSize * cells;
+            int ix = Mathf.FloorToInt(fx), iy = Mathf.FloorToInt(fy);
+            float tx = fx - ix, ty = fy - iy;
+            tx = tx * tx * (3f - 2f * tx);
+            ty = ty * ty * (3f - 2f * ty);
+            var a = Mathf.Lerp(Lattice(ix, iy, cells, seed), Lattice(ix + 1, iy, cells, seed), tx);
+            var b = Mathf.Lerp(Lattice(ix, iy + 1, cells, seed), Lattice(ix + 1, iy + 1, cells, seed), tx);
+            return Mathf.Lerp(a, b, ty);
+        }
+
+        private static float Fbm(float x, float y, int seed)
+            => ValueNoise(x, y, 4, seed) * 0.5f + ValueNoise(x, y, 8, seed + 1) * 0.3f + ValueNoise(x, y, 16, seed + 2) * 0.2f;
+
+        private static Color SoftPixel(string name, int x, int y)
+        {
+            var grime = Fbm(x, y, 11) - 0.5f;   // broad soft patches
+            var fine = ValueNoise(x, y, 32, 7) - 0.5f; // gentle surface tooth
+            switch (name)
+            {
+                case "Metal":
+                {
+                    // two by two plates per tile: a thin dark seam with a light lip, four soft rivets, faint brushing
+                    const int plate = SoftSize / 2;
+                    int px = x % plate, py = y % plate;
+                    var edge = Mathf.Min(Mathf.Min(px, plate - 1 - px), Mathf.Min(py, plate - 1 - py));
+                    var v = 0.6f + grime * 0.14f + fine * 0.03f + Mathf.Sin(y * 0.9f + ValueNoise(x, y, 8, 3) * 6f) * 0.008f;
+                    if (edge <= 1) v = 0.36f;
+                    else if (edge == 2) v += 0.07f;
+                    foreach (var c in new[] { 7, plate - 8 })
+                    foreach (var r in new[] { 7, plate - 8 })
+                    {
+                        var dist = Mathf.Sqrt((px - c) * (px - c) + (py - r) * (py - r));
+                        if (dist < 2.5f) v = 0.74f - dist * 0.05f + (py - r) * 0.03f;
+                        else if (dist < 3.5f) v -= 0.08f;
+                    }
+                    return Gray(v);
+                }
+                case "Hazard":
+                {
+                    // diagonal yellow/black bands, slightly worn: soft edges and grime scuffing the yellow
+                    var phase = ((x + y) % 64 + 64) % 64 / 64f;
+                    var stripe = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.08f, phase)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.48f, 0.54f, phase)));
+                    var wear = Mathf.Clamp01((Fbm(x, y, 23) - 0.62f) * 4f);
+                    var yellow = new Color(0.9f, 0.7f, 0.12f) * (1f + grime * 0.25f);
+                    var black = new Color(0.1f, 0.1f, 0.09f) * (1f + grime * 0.4f);
+                    var c = Color.Lerp(black, yellow, stripe * (1f - wear * 0.7f));
+                    c.a = 1f;
+                    return c;
+                }
+                default: // Concrete: soft blotches and faint vertical streaks
+                {
+                    var v = 0.6f + grime * 0.18f + fine * 0.04f;
+                    v -= Mathf.Clamp01(ValueNoise(x * 4f, y * 0.25f, 16, 5) - 0.7f) * 0.25f;
+                    return Gray(v);
+                }
+            }
+        }
     }
 }

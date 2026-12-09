@@ -24,7 +24,7 @@ namespace CoOpHorror.Editor
             var root = NetRoot("SupplyStation", position, yaw);
             var body = Mat("SupplyBody", new Color(0.62f, 0.5f, 0.16f), tex: Texture("Metal"), tiling: 1f);
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
-            var hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f);
+            var hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f);
             var lampMat = Mat("Indicator", Color.white, unlit: true);
             var t = root.transform;
             const float w = 1.3f, h = 1.9f, d = 0.8f;
@@ -107,7 +107,7 @@ namespace CoOpHorror.Editor
             Box(t, "Head", new Vector3(0f, 1.42f, -0.1f), new Vector3(0.8f, 0.84f, 0.3f), body);
             Shape(t, "Bezel", PrimitiveType.Cube, new Vector3(0f, 1.42f, 0.055f), Vector3.zero, new Vector3(0.74f, 0.58f, 0.02f), dark);
             Shape(t, "Screen", PrimitiveType.Cube, new Vector3(0f, 1.42f, 0.066f), Vector3.zero, new Vector3(0.66f, 0.5f, 0.005f), Mat("KioskScreen", new Color(0.01f, 0.04f, 0.02f), unlit: true));
-            Shape(t, "Stripe", PrimitiveType.Cube, new Vector3(0f, 0.12f, 0.155f), Vector3.zero, new Vector3(0.7f, 0.16f, 0.01f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(t, "Stripe", PrimitiveType.Cube, new Vector3(0f, 0.12f, 0.155f), Vector3.zero, new Vector3(0.7f, 0.16f, 0.01f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f));
             PointLight(t, "ScreenGlow", new Vector3(0f, 1.4f, 0.45f), new Color(0.45f, 1f, 0.55f), 0.35f, 2.2f);
             Obstacle(root, new Vector3(0f, 0.9f, -0.05f), new Vector3(0.8f, 1.8f, 0.45f));
             // the touch surface: a thin box just in front of the glass
