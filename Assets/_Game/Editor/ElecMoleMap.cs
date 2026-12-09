@@ -52,8 +52,9 @@ namespace CoOpHorror.Editor
             public static readonly Vector3 Panel = new(-21.2f, 0f, -22.35f);
             public static readonly Vector3 Launch = new(-25.2f, 0f, -15.8f);
             public static readonly Vector3 Spawn = new(-21.5f, 1.05f, -18.4f);
-            // the final power transmitter, against the north hull in the middle (faces into the cabin)
-            public static readonly Vector3 Transmitter = new(-22f, 0f, -15.62f);
+            // the main energy tank against the rear (west) hull, its axis 1 m off the wall (faces the door)
+            public static readonly Vector3 Transmitter = new(-25f, 0f, -19f);
+            public const float TransmitterYaw = 90f;
         }
 
 
@@ -315,7 +316,7 @@ namespace CoOpHorror.Editor
 
         private static void FurnishShip(Transform root)
         {
-            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var hull = ShipHullMat();
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             float w = Ship.Min.x, e = Ship.Max.x, so = Ship.Min.z, n = Ship.Max.z;
             float cx = (w + e) / 2f, cz = (so + n) / 2f, depth = n - so, width = e - w;
@@ -331,8 +332,7 @@ namespace CoOpHorror.Editor
                 Shape(root, "RibN", PrimitiveType.Cube, new Vector3(x, 2f, n - 0.1f), Vector3.zero, new Vector3(0.3f, 4f, 0.2f), dark);
                 Shape(root, "RibTop", PrimitiveType.Cube, new Vector3(x, 3.75f, cz), Vector3.zero, new Vector3(0.3f, 0.25f, depth), dark);
             }
-            // (the north wall's middle is the final power transmitter, built with the gameplay objects)
-            Pipe(root, new Vector3(w + 0.3f, 3.4f, n - 1f), new Vector3(w + 0.3f, 3.4f, so + 1f), 0.18f);
+            // (the rear wall holds the main energy tank, built with the gameplay objects)
             Pipe(root, new Vector3(w + 0.5f, 3.55f, so + 0.35f), new Vector3(e - 1f, 3.55f, so + 0.35f), 0.13f);
             Crate(root, new Vector3(e - 0.8f, 0f, n - 0.8f), 0.8f); // one crate in the corner by the door
             Stripe(root, new Vector3(e - 0.9f, 0.01f, Ship.Door.z), new Vector3(0.35f, 0.02f, DoorWidth));
@@ -346,6 +346,141 @@ namespace CoOpHorror.Editor
                 PointLight(root, "ShipAlarm", new Vector3(e - 1.5f, 3.5f, n - 1f), new Color(1f, 0.15f, 0.1f), 2f, 6f),
             };
             root.gameObject.AddComponent<ShipLighting>().Lights = shipLights;
+            ShipDetail(root);
+        }
+
+        // (2026-12-09 응태) The cabin read as a plain box. Ship-like dressing that keeps every gameplay spot
+        // clear: chamfered hull corners along the ceiling, corner pillars with risers beside them, a dark
+        // skirting and a cornice band, and sealed portholes (blast shutters bolted over them).
+        private static void ShipDetail(Transform room)
+        {
+            var old = room.Find("ShipDetail");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = Group(room, "ShipDetail", room.InverseTransformPoint(Vector3.zero), 0f);
+            var hull = ShipHullMat();
+            var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
+            var glass = Mat("PortholeGlass", new Color(0.04f, 0.06f, 0.08f));
+            float w = Ship.Min.x, e = Ship.Max.x, so = Ship.Min.z, n = Ship.Max.z;
+            float cx = (w + e) / 2f, cz = (so + n) / 2f, depth = n - so, width = e - w;
+            const float top = 3.9f;
+
+            // chamfered corners where the walls meet the roof: the cabin's cross-section stops being square
+            Shape(root, "ChamferN", PrimitiveType.Cube, new Vector3(cx, top, n), new Vector3(45f, 0f, 0f), new Vector3(width, 0.5f, 0.5f), hull);
+            Shape(root, "ChamferS", PrimitiveType.Cube, new Vector3(cx, top, so), new Vector3(45f, 0f, 0f), new Vector3(width, 0.5f, 0.5f), hull);
+            Shape(root, "ChamferW", PrimitiveType.Cube, new Vector3(w, top, cz), new Vector3(0f, 0f, 45f), new Vector3(0.5f, 0.5f, depth), hull);
+
+            // skirting and a cornice band around the three hull walls
+            Shape(root, "SkirtN", PrimitiveType.Cube, new Vector3(cx, 0.12f, n - 0.04f), Vector3.zero, new Vector3(width, 0.24f, 0.08f), dark);
+            Shape(root, "SkirtS", PrimitiveType.Cube, new Vector3(cx, 0.12f, so + 0.04f), Vector3.zero, new Vector3(width, 0.24f, 0.08f), dark);
+            Shape(root, "SkirtW", PrimitiveType.Cube, new Vector3(w + 0.04f, 0.12f, cz), Vector3.zero, new Vector3(0.08f, 0.24f, depth), dark);
+            Shape(root, "BandN", PrimitiveType.Cube, new Vector3(cx, 3.25f, n - 0.03f), Vector3.zero, new Vector3(width, 0.1f, 0.06f), dark);
+            Shape(root, "BandS", PrimitiveType.Cube, new Vector3(cx, 3.25f, so + 0.03f), Vector3.zero, new Vector3(width, 0.1f, 0.06f), dark);
+            Shape(root, "BandW", PrimitiveType.Cube, new Vector3(w + 0.03f, 3.25f, cz), Vector3.zero, new Vector3(0.06f, 0.1f, depth), dark);
+
+            // the east side is the building's concrete cell wall: line it with hull plates around the door,
+            // a narrow frame on each jamb (clear of the inside button) and the same chamfer and bands
+            var face = e - WallThickness / 2f;
+            float doorS = Ship.Door.z - DoorWidth / 2f, doorN = Ship.Door.z + DoorWidth / 2f;
+            Shape(root, "ChamferE", PrimitiveType.Cube, new Vector3(face, top, cz), new Vector3(0f, 0f, 45f), new Vector3(0.5f, 0.5f, depth), hull);
+            foreach (var (z0, z1) in new[] { (so, doorS), (doorN, n) })
+            {
+                var mid = (z0 + z1) / 2f;
+                Shape(root, "LiningE", PrimitiveType.Cube, new Vector3(face - 0.02f, top / 2f, mid), Vector3.zero, new Vector3(0.04f, top, z1 - z0), hull);
+                Shape(root, "SkirtE", PrimitiveType.Cube, new Vector3(face - 0.06f, 0.12f, mid), Vector3.zero, new Vector3(0.08f, 0.24f, z1 - z0), dark);
+                Shape(root, "BandE", PrimitiveType.Cube, new Vector3(face - 0.05f, 3.25f, mid), Vector3.zero, new Vector3(0.06f, 0.1f, z1 - z0), dark);
+            }
+            var lintelBottom = 3.2f;
+            Shape(root, "LintelE", PrimitiveType.Cube, new Vector3(face - 0.02f, (lintelBottom + top) / 2f, Ship.Door.z), Vector3.zero, new Vector3(0.04f, top - lintelBottom, DoorWidth), hull);
+            foreach (var z in new[] { doorS - 0.07f, doorN + 0.07f })
+                Shape(root, "DoorJamb", PrimitiveType.Cube, new Vector3(face - 0.08f, top / 2f, z), Vector3.zero, new Vector3(0.16f, top, 0.14f), dark);
+
+            // corner pillars, a riser pipe with flanges next to each
+            foreach (var (px, pz, sx, sz) in new[] { (w, so, 1f, 1f), (w, n, 1f, -1f), (e, so, -1f, 1f), (e, n, -1f, -1f) })
+            {
+                var yaw = sz > 0f ? 0f : 180f; // faces into the cabin, back against the north / south hull
+                var pillar = DressingModel(root, "ShipPillar", new Vector3(px + sx * 0.2f, 0f, pz), yaw, hull, dark, glass);
+                if (pillar != null)
+                {
+                    var solid = pillar.AddComponent<BoxCollider>();
+                    solid.center = new Vector3(0f, top / 2f, 0.2f);
+                    solid.size = new Vector3(0.4f, top, 0.4f);
+                }
+                else Box(root, "CornerPillar", new Vector3(px + sx * 0.2f, top / 2f, pz + sz * 0.2f), new Vector3(0.4f, top, 0.4f), hull);
+                var riser = new Vector3(px + sx * 0.55f, 0f, pz);
+                if (DressingModel(root, "ShipRiser", riser, yaw, hull, dark, glass) != null) continue;
+                riser.z += sz * 0.14f;
+                Pipe(root, riser, riser + Vector3.up * top, 0.07f);
+                foreach (var y in new[] { 0.35f, 1.9f, 3.45f })
+                    Shape(root, "Flange", PrimitiveType.Cylinder, riser + Vector3.up * y, Vector3.zero, new Vector3(0.22f, 0.03f, 0.22f), dark);
+            }
+
+            // sealed portholes: (centre, facing into the cabin)
+            var portholes = new (Vector3 at, Vector3 inward)[]
+            {
+                (new Vector3(w, 2.05f, -21.2f), Vector3.right),
+                (new Vector3(w, 2.05f, -16.6f), Vector3.right),
+                (new Vector3(-23.3f, 2.05f, n), Vector3.back),
+                (new Vector3(-19.6f, 2.05f, n), Vector3.back),
+                (new Vector3(-18.9f, 2.05f, so), Vector3.forward),
+            };
+            foreach (var (at, inward) in portholes) Porthole(root, at, inward, hull, dark, glass);
+        }
+
+        // A Blender-made dressing model (tools/blender/make_ship_dressing.py) placed with its front (+Z) facing
+        // `yaw`; its Hull / Dark / Glass / Pipe slots take the cabin's own materials. Null when it is missing.
+        private static GameObject DressingModel(Transform parent, string name, Vector3 worldPosition, float yaw, Material hull, Material dark, Material glass)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Art/Props/{name}/{name}.fbx");
+            if (model == null) return null;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPosition;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * model.transform.rotation; // keep the importer's axis fix
+            var pipe = Mat("PipeMetal", new Color(0.4f, 0.38f, 0.32f), tex: Texture("Rust"), tiling: 1f);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (var i = 0; i < mats.Length; i++)
+                    mats[i] = mats[i] == null ? dark : mats[i].name switch
+                    {
+                        "Hull" => hull, "Glass" => glass, "Pipe" => pipe,
+                        "Red" => Mat("SocketRed", new Color(0.75f, 0.08f, 0.06f)),
+                        "Cable" => Mat("TankCable", new Color(0.05f, 0.05f, 0.05f)),
+                        _ => dark,
+                    };
+                r.sharedMaterials = mats;
+            }
+            return go;
+        }
+
+        private static void Porthole(Transform parent, Vector3 wallPoint, Vector3 inward, Material hull, Material dark, Material glass)
+        {
+            if (DressingModel(parent, "ShipPorthole", wallPoint, Quaternion.LookRotation(inward).eulerAngles.y, hull, dark, glass) != null) return;
+            var group = Group(parent, "SealedPorthole", parent.InverseTransformPoint(wallPoint), Quaternion.LookRotation(inward).eulerAngles.y);
+            // local +z points into the cabin
+            Shape(group, "Recess", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.01f), new Vector3(90f, 0f, 0f), new Vector3(0.62f, 0.01f, 0.62f), glass);
+            Shape(group, "Rim", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.05f), new Vector3(90f, 0f, 0f), new Vector3(0.78f, 0.04f, 0.78f), dark);
+            Shape(group, "Glass", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.07f), new Vector3(90f, 0f, 0f), new Vector3(0.58f, 0.04f, 0.58f), glass);
+            // two blast plates bolted across it, the lower one slightly skewed
+            Shape(group, "ShutterTop", PrimitiveType.Cube, new Vector3(0f, 0.12f, 0.12f), Vector3.zero, new Vector3(0.86f, 0.2f, 0.04f), hull);
+            Shape(group, "ShutterLow", PrimitiveType.Cube, new Vector3(0f, -0.13f, 0.12f), new Vector3(0f, 0f, -4f), new Vector3(0.86f, 0.18f, 0.04f), hull);
+            foreach (var x in new[] { -0.37f, 0.37f })
+            foreach (var y in new[] { 0.12f, -0.13f })
+                Shape(group, "Bolt", PrimitiveType.Cylinder, new Vector3(x, y, 0.15f), new Vector3(90f, 0f, 0f), new Vector3(0.05f, 0.015f, 0.05f), dark);
+        }
+
+        // Rebuilds only the cabin dressing in the open prototype scene (edit mode).
+        public static void RefreshShipDetail()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new System.InvalidOperationException("Stop Play Mode first.");
+            var room = GameObject.Find("Room_Ship");
+            if (room == null) throw new System.InvalidOperationException("Room_Ship not found");
+            ShipDetail(room.transform);
+            SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
+            AssetDatabase.SaveAssets();
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(room.scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(room.scene);
         }
 
         // ---------------- furniture (hiding places have ~0.9 m of room underneath) ----------------
@@ -489,7 +624,7 @@ namespace CoOpHorror.Editor
             go.transform.localPosition = Vector3.up * 1.6f;
             go.transform.localScale = new Vector3(2.2f, 1.6f, 2.2f);
             go.GetComponent<Renderer>().sharedMaterial = Mat("Boiler", new Color(0.45f, 0.3f, 0.2f), tex: Texture("Rust"), tiling: 2f);
-            Shape(root, "BoilerBand", PrimitiveType.Cylinder, Vector3.up * 2.4f, Vector3.zero, new Vector3(2.3f, 0.08f, 2.3f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(root, "BoilerBand", PrimitiveType.Cylinder, Vector3.up * 2.4f, Vector3.zero, new Vector3(2.3f, 0.08f, 2.3f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f));
             Dressed(root, "KenneyFactory/hopper-high-round", Vector3.zero, new Vector3(2.3f, 3.3f, 2.3f));
         }
 
@@ -510,9 +645,19 @@ namespace CoOpHorror.Editor
                 Box(parent, "RailPost", position + new Vector3(x, 0.5f, 0f), new Vector3(0.06f, 1f, 0.06f), yellow);
         }
 
+        // Floor stripes: the top face spans the whole box, so the bands repeat along its long side, one
+        // square tile per stripe width (2026-12-09 응태: they were squashed into thin noise lines).
         private static void Stripe(Transform parent, Vector3 position, Vector3 size)
         {
-            Shape(parent, "Hazard", PrimitiveType.Cube, position, Vector3.zero, size, Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(parent, "Hazard", PrimitiveType.Cube, position, Vector3.zero, size, StripeMat(size));
+        }
+
+        internal static Material StripeMat(Vector3 size)
+        {
+            var along = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(size.x, size.z) / Mathf.Max(0.05f, Mathf.Min(size.x, size.z))));
+            return size.z >= size.x
+                ? Mat("HazardFloorZ" + along, Color.white, tex: Texture("Hazard"), tiling: 1f, tilingY: along)
+                : Mat("HazardFloorX" + along, Color.white, tex: Texture("Hazard"), tiling: along, tilingY: 1f);
         }
 
         private static Transform Group(Transform parent, string name, Vector3 position, float yaw)
@@ -524,6 +669,67 @@ namespace CoOpHorror.Editor
             return go;
         }
 
+
+        // ---------------- ship surfaces (2026-12-09 응태) ----------------
+        // The cabin used the flat procedural plate grid; the maps outside use 1024 px photo surfaces with
+        // normal and AO maps (Materials/Surfaces). The ship now does too: blue painted hull plates on walls,
+        // roof and trims, a treadplate floor and a painted shutter on the door. Big boxes get their own copy
+        // with the tiling of their real size so the plates keep a constant scale in metres.
+        private const string ShipSurfaceDir = MaterialDir + "/ShipSurfaces";
+
+        private static Material ShipHullMat() => ShipSurface("Surface_MetalDark", 1f, 1f, "ShipHull");
+
+        private static Material ShipSurface(string surface, float u, float v, string name = null)
+        {
+            name ??= $"{surface.Replace("Surface_", "Ship")}_{u:0.#}x{v:0.#}";
+            if (Materials.TryGetValue(name, out var cached) && cached != null) return cached;
+            var source = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Materials/Surfaces/{surface}.mat");
+            Directory.CreateDirectory(ShipSurfaceDir);
+            var path = name == "ShipHull" ? $"{MaterialDir}/ShipHull.mat" : $"{ShipSurfaceDir}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(source);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else
+            {
+                material.shader = source.shader;
+                material.CopyPropertiesFromMaterial(source);
+            }
+            var perMetre = source.GetTextureScale("_BaseMap");
+            material.SetTextureScale("_BaseMap", new Vector2(perMetre.x * u, perMetre.y * v));
+            // the hull plates read too dark under the cabin lamps: lift the tint so seams and scratches show
+            if (surface == "Surface_MetalDark") material.SetColor("_BaseColor", new Color(0.62f, 0.65f, 0.7f));
+            EditorUtility.SetDirty(material);
+            Materials[name] = material;
+            return material;
+        }
+
+        // Gives every big plain box of the cabin (walls, roof, floor, linings, the door leaf) a surface sized to it.
+        private static void SkinShip(Transform room, Transform map)
+        {
+            var targets = new List<Renderer>(room.GetComponentsInChildren<Renderer>(true));
+            var floor = map != null ? map.Find("Floor_Ship") : null;
+            if (floor != null) targets.Add(floor.GetComponent<Renderer>());
+            var door = Object.FindFirstObjectByType<PoweredDoor>();
+            if (door != null)
+                foreach (var r in door.GetComponentsInChildren<Renderer>(true))
+                    if (r.name == "Panel") targets.Add(r);
+            foreach (var r in targets)
+            {
+                if (r == null || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null || mf.sharedMesh.name != "Cube") continue;
+                var s = r.transform.lossyScale;
+                string surface;
+                if (r.name == "Panel") surface = "Surface_MetalShutter";
+                else if (r.name == "Floor_Ship") surface = "Surface_FloorMetal";
+                else if (r.sharedMaterial != null && r.sharedMaterial.name == "ShipHull" && Mathf.Max(s.x, Mathf.Max(s.y, s.z)) >= 1.5f) surface = "Surface_MetalDark";
+                else continue;
+                // the big face spans the two larger sides (cube UVs: x-faces run z by y, z-faces x by y, y-faces x by z)
+                var (u, v) = s.x <= s.y && s.x <= s.z ? (s.z, s.y) : s.z <= s.x && s.z <= s.y ? (s.x, s.y) : (s.x, s.z);
+                r.sharedMaterial = ShipSurface(surface, Mathf.Max(0.5f, Mathf.Round(u * 2f) / 2f), Mathf.Max(0.5f, Mathf.Round(v * 2f) / 2f));
+            }
+        }
         // ---------------- generated low-res textures ----------------
 
         private static readonly Dictionary<string, Texture2D> Textures = new();
@@ -536,13 +742,16 @@ namespace CoOpHorror.Editor
             var path = $"{TextureDir}/{name}.asset";
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             var created = texture == null;
-            if (created) texture = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            var size = SoftPainted.Contains(name) ? SoftSize : 32;
+            var mips = size != 32; // mipmaps keep the finer patterns from shimmering at a distance
+            if (created) texture = new Texture2D(size, size, TextureFormat.RGBA32, mips) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            else if (texture.width != size || texture.mipmapCount > 1 != mips) texture.Reinitialize(size, size, TextureFormat.RGBA32, mips);
             // Always repaint (patterns change between versions).
             var random = new System.Random(name.GetHashCode());
-            var pixels = new Color[32 * 32];
-            for (var y = 0; y < 32; y++)
-            for (var x = 0; x < 32; x++)
-                pixels[y * 32 + x] = Pixel(name, x, y, (float)random.NextDouble());
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+                pixels[y * size + x] = size == 32 ? Pixel(name, x, y, (float)random.NextDouble()) : SoftPixel(name, x, y);
             texture.SetPixels(pixels);
             texture.Apply();
             if (created) AssetDatabase.CreateAsset(texture, path);
@@ -605,5 +814,83 @@ namespace CoOpHorror.Editor
         }
 
         private static Color Gray(float v) => new(v, v, v, 1f);
+
+        // ---------------- softer, hand-painted-looking surfaces ----------------
+        // (2026-12-09 응태) The 32px per-pixel noise read as a harsh mosaic next to the painted furniture.
+        // Walls, ceilings, door/console metal and hazard stripes get 128px smooth value noise instead:
+        // soft grime and gradients, thin seams, worn stripe edges. Still point filtered, so the PS1 look stays.
+        private const int SoftSize = 128;
+        private static readonly HashSet<string> SoftPainted = new() { "Concrete", "Metal", "Hazard" };
+
+        private static float Lattice(int x, int y, int period, int seed)
+        {
+            x = ((x % period) + period) % period;
+            y = ((y % period) + period) % period;
+            var h = (uint)(x * 374761393 + y * 668265263 + seed * 2147483647);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return ((h ^ (h >> 16)) & 0xffff) / 65535f;
+        }
+
+        // Tileable value noise with `cells` lattice cells across the texture.
+        private static float ValueNoise(float x, float y, int cells, int seed)
+        {
+            var fx = x / SoftSize * cells;
+            var fy = y / SoftSize * cells;
+            int ix = Mathf.FloorToInt(fx), iy = Mathf.FloorToInt(fy);
+            float tx = fx - ix, ty = fy - iy;
+            tx = tx * tx * (3f - 2f * tx);
+            ty = ty * ty * (3f - 2f * ty);
+            var a = Mathf.Lerp(Lattice(ix, iy, cells, seed), Lattice(ix + 1, iy, cells, seed), tx);
+            var b = Mathf.Lerp(Lattice(ix, iy + 1, cells, seed), Lattice(ix + 1, iy + 1, cells, seed), tx);
+            return Mathf.Lerp(a, b, ty);
+        }
+
+        private static float Fbm(float x, float y, int seed)
+            => ValueNoise(x, y, 4, seed) * 0.5f + ValueNoise(x, y, 8, seed + 1) * 0.3f + ValueNoise(x, y, 16, seed + 2) * 0.2f;
+
+        private static Color SoftPixel(string name, int x, int y)
+        {
+            var grime = Fbm(x, y, 11) - 0.5f;   // broad soft patches
+            var fine = ValueNoise(x, y, 32, 7) - 0.5f; // gentle surface tooth
+            switch (name)
+            {
+                case "Metal":
+                {
+                    // two by two plates per tile: a thin dark seam with a light lip, four soft rivets, faint brushing
+                    const int plate = SoftSize / 2;
+                    int px = x % plate, py = y % plate;
+                    var edge = Mathf.Min(Mathf.Min(px, plate - 1 - px), Mathf.Min(py, plate - 1 - py));
+                    var v = 0.6f + grime * 0.14f + fine * 0.03f + Mathf.Sin(y * 0.9f + ValueNoise(x, y, 8, 3) * 6f) * 0.008f;
+                    if (edge <= 1) v = 0.36f;
+                    else if (edge == 2) v += 0.07f;
+                    foreach (var c in new[] { 7, plate - 8 })
+                    foreach (var r in new[] { 7, plate - 8 })
+                    {
+                        var dist = Mathf.Sqrt((px - c) * (px - c) + (py - r) * (py - r));
+                        if (dist < 2.5f) v = 0.74f - dist * 0.05f + (py - r) * 0.03f;
+                        else if (dist < 3.5f) v -= 0.08f;
+                    }
+                    return Gray(v);
+                }
+                case "Hazard":
+                {
+                    // diagonal yellow/black bands, slightly worn: soft edges and grime scuffing the yellow
+                    var phase = ((x + y) % 64 + 64) % 64 / 64f;
+                    var stripe = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.08f, phase)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.48f, 0.54f, phase)));
+                    var wear = Mathf.Clamp01((Fbm(x, y, 23) - 0.62f) * 4f);
+                    var yellow = new Color(0.9f, 0.7f, 0.12f) * (1f + grime * 0.25f);
+                    var black = new Color(0.1f, 0.1f, 0.09f) * (1f + grime * 0.4f);
+                    var c = Color.Lerp(black, yellow, stripe * (1f - wear * 0.7f));
+                    c.a = 1f;
+                    return c;
+                }
+                default: // Concrete: soft blotches and faint vertical streaks
+                {
+                    var v = 0.6f + grime * 0.18f + fine * 0.04f;
+                    v -= Mathf.Clamp01(ValueNoise(x * 4f, y * 0.25f, 16, 5) - 0.7f) * 0.25f;
+                    return Gray(v);
+                }
+            }
+        }
     }
 }

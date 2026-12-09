@@ -15,17 +15,19 @@ namespace CoOpHorror.Player
     [RequireComponent(typeof(CharacterController))]
     public sealed class FirstPersonController : NetworkBehaviour
     {
-        public const float WalkSpeed = 4f;
-        public const float RunSpeed = 7f;
+        // Slower all round (2026-12-09 응태: players swept the map too fast): walk -30 %, a smaller sprint gain,
+        // a clearly slow crouch, and stamina that runs out sooner and comes back much later.
+        public const float WalkSpeed = 2.8f;
+        public const float RunSpeed = 4.1f;
         public const float JumpHeight = 1.1f;
         public const float Gravity = -20f;
         public const float MaxPitch = 85f;
         public const float LookSensitivity = 0.08f;
-        public const float StaminaDrain = 0.2f;     // per second while running (5 s from full)
-        public const float StaminaRegen = 0.16f;    // per second after the delay
-        public const float StaminaRegenDelay = 0.8f;
-        public const float StaminaResume = 0.3f;    // after running dry, wait until this much is back
-        public const float CrouchSpeed = 1.8f;
+        public const float StaminaDrain = 0.3f;     // per second while running (about 3.3 s from full)
+        public const float StaminaRegen = 0.07f;    // per second after the delay (about 14 s back to full)
+        public const float StaminaRegenDelay = 1.6f;
+        public const float StaminaResume = 0.35f;   // after running dry, wait until this much is back
+        public const float CrouchSpeed = 1.0f;
         public const float StandHeight = 1.5f;      // CharacterController; the root sits 1 m above the feet
         public const float StandCenterY = -0.25f;
         public const float CrouchHeight = 0.54f;
@@ -41,7 +43,7 @@ namespace CoOpHorror.Player
         public const float FlatRadius = 0.13f;
         public const float FlatCenterY = -1f + FlatHeight / 2f + 0.01f;
         public const float FlatEyeY = -0.82f;
-        public const float FlatSpeed = 1.2f;
+        public const float FlatSpeed = 0.7f;
         // First person looks from just in front of the mole's face (yaw only, not pitched), so looking down
         // you see your own whole body - snout, nose, belly, arms, feet - instead of seeing out of the inside of
         // the head, where only cut-out pieces could be drawn. Aiming still starts at AimPivot.

@@ -282,7 +282,7 @@ namespace CoOpHorror.Testing
         private static Vector3 TransmitterStand()
         {
             var tx = Transmitter.Instance.transform;
-            return tx.position + tx.forward * 1.4f;
+            return tx.position + tx.forward * 2.2f; // in front of the energy tank's socket
         }
 
         // Just outside the ship's door.

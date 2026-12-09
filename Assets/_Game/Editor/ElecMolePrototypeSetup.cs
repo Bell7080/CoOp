@@ -279,7 +279,9 @@ namespace CoOpHorror.Editor
             BuildSupplyKiosk(SupplyKioskPosition, SupplyKioskYaw); // the station itself stands out in the map
             BuildCctvPanel(Ship.Panel, 0f);
             BuildShipMic(Ship.Panel + new Vector3(-0.35f, 0.86f, 0.32f)); // on the desk top, front right of the monitor
-            BuildTransmitter(Ship.Transmitter, 180f);
+            BuildTransmitter(Ship.Transmitter, Ship.TransmitterYaw);
+            var shipRoom = GameObject.Find("Room_Ship");
+            if (shipRoom != null) SkinShip(shipRoom.transform, GameObject.Find(Prefix + "Map")?.transform);
 
             // appliances, CCTV cameras, lamps, creatures, swing doors, wardrobes, the supply station and the
             // crank are spawned by the stage map (ElecMoleMapKit makes their prefabs)
@@ -353,7 +355,7 @@ namespace CoOpHorror.Editor
             var panelMat = Mat("DoorPanel", new Color(0.42f, 0.44f, 0.42f), tex: Texture("Metal"), tiling: 1f);
             var lampMat = Mat("Indicator", Color.white, unlit: true);
             var panel = Box(root.transform, "Panel", new Vector3(0f, WallHeight / 2f, 0f), new Vector3(0.3f, WallHeight, DoorWidth), panelMat);
-            Shape(panel.transform, "Stripe", PrimitiveType.Cube, new Vector3(0f, -0.3f, 0f), Vector3.zero, new Vector3(1.05f, 0.06f, 1f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f));
+            Shape(panel.transform, "Stripe", PrimitiveType.Cube, new Vector3(0f, -0.3f, 0f), Vector3.zero, new Vector3(1.05f, 0.06f, 1f), Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f, tilingY: 0.25f));
             var obstacle = panel.AddComponent<NavMeshObstacle>();
             obstacle.shape = NavMeshObstacleShape.Box;
             obstacle.center = Vector3.zero;
@@ -627,62 +629,72 @@ namespace CoOpHorror.Editor
             return material;
         }
 
-        // The ship's final power transmitter against the north hull: a tall steel cabinet with a glowing column
-        // that fills as noses pump power in, a row of step lamps, an intake the noses latch onto at chest height,
-        // a coil on top and a monitor above showing this round's requirement.
+        // The ship's main energy tank against the rear (west) hull (2026-12-09 응태): a big caged tank whose
+        // glowing core fills as noses pump power in, a red nose socket at chest height on its front, transformer
+        // units at its sides and cables running up and along the ceiling into the cabin. The body is a Blender
+        // model (tools/blender/make_energy_tank.py); the core, step lamps, intake point and monitor are the
+        // Unity objects Transmitter drives. Falls back to the old steel cabinet when the model is missing.
         private static void BuildTransmitter(Vector3 position, float yaw)
         {
             var root = NetRoot("Transmitter", position, yaw);
             var steel = Mat("Transmitter", new Color(0.3f, 0.36f, 0.45f), tex: Texture("Metal"), tiling: 2f);
-            var hazard = Mat("Hazard", Color.white, tex: Texture("Hazard"), tiling: 4f);
+            var hull = ShipHullMat();
             var lampMat = Mat("Indicator", Color.white, unlit: true);
             var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
-            // root faces into the cabin (+Z local); the back sits against the hull. Front face at z = +0.35.
-            const float front = 0.35f;
-            Box(root.transform, "Cabinet", new Vector3(0f, 1.1f, 0f), new Vector3(1.2f, 2.2f, 0.7f), steel);
-            Shape(root.transform, "Plinth", PrimitiveType.Cube, new Vector3(0f, 0.08f, 0.02f), Vector3.zero, new Vector3(1.26f, 0.16f, 0.76f), hazard);
-            Shape(root.transform, "FacePanel", PrimitiveType.Cube, new Vector3(0f, 1.15f, front + 0.01f), Vector3.zero, new Vector3(1.04f, 1.8f, 0.02f), dark);
-            // a coil on top
-            Shape(root.transform, "CoilPost", PrimitiveType.Cylinder, new Vector3(0f, 2.35f, -0.05f), Vector3.zero, new Vector3(0.12f, 0.15f, 0.12f), dark);
-            for (var r = 0; r < 3; r++)
-                Shape(root.transform, "Coil" + r, PrimitiveType.Cylinder, new Vector3(0f, 2.3f + r * 0.09f, -0.05f), Vector3.zero, new Vector3(0.34f - r * 0.06f, 0.025f, 0.34f - r * 0.06f), Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f)));
-            foreach (var t in root.GetComponentsInChildren<Transform>())
-                if (t.name.StartsWith("Coil") && t.TryGetComponent<Collider>(out var cc)) Object.DestroyImmediate(cc);
+            var glassMat = Mat("PortholeGlass", new Color(0.04f, 0.06f, 0.08f));
+            // root faces into the cabin (+Z local) from the tank's axis; the rear hull is 1 m behind it
+            var model = DressingModel(root.transform, "ShipEnergyTank", position, yaw, hull, dark, glassMat);
+            if (model == null)
+            {
+                Box(root.transform, "Cabinet", new Vector3(0f, 1.1f, 0f), new Vector3(1.2f, 2.2f, 0.7f), steel);
+            }
+            else
+            {
+                model.name = "Model_ShipEnergyTank";
+                // solid parts: the tank and the two transformer units (the ceiling cables stay walk-through)
+                var tank = root.AddComponent<CapsuleCollider>();
+                tank.center = new Vector3(0f, 1.75f, 0f);
+                tank.radius = 1.0f;
+                tank.height = 3.5f;
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var unit = root.AddComponent<BoxCollider>();
+                    unit.center = new Vector3(side * 1.55f, 0.65f, -0.55f);
+                    unit.size = new Vector3(0.7f, 1.3f, 0.7f);
+                }
+            }
+            float front = model != null ? 0.98f : 0.35f;
 
-            // the intake in the middle of the face, where noses latch on
-            var intakeRing = Shape(root.transform, "IntakeRing", PrimitiveType.Cylinder, new Vector3(0f, 1.1f, front + 0.04f), new Vector3(90f, 0f, 0f), new Vector3(0.3f, 0.04f, 0.3f), Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f)));
-            Object.DestroyImmediate(intakeRing.GetComponent<Collider>());
-            var intakeHole = Shape(root.transform, "IntakeHole", PrimitiveType.Cylinder, new Vector3(0f, 1.1f, front + 0.065f), new Vector3(90f, 0f, 0f), new Vector3(0.2f, 0.01f, 0.2f), lampMat);
+            // the intake: the red socket on the front, where noses latch on
+            var intakeHole = Shape(root.transform, "IntakeHole", PrimitiveType.Cylinder, new Vector3(0f, 1.1f, front + 0.01f), new Vector3(90f, 0f, 0f), new Vector3(0.2f, 0.01f, 0.2f), Mat("SocketGlow", new Color(1f, 0.12f, 0.08f), unlit: true));
             Object.DestroyImmediate(intakeHole.GetComponent<Collider>());
             var intake = new GameObject("Intake").transform;
             intake.SetParent(root.transform, false);
-            intake.localPosition = new Vector3(0f, 1.1f, front + 0.08f);
+            intake.localPosition = new Vector3(0f, 1.1f, front + 0.05f);
 
-            // the fill column on the right of the face: its pivot is at the bottom so it grows upwards
-            var tube = Shape(root.transform, "FillTube", PrimitiveType.Cube, new Vector3(0.36f, 1.15f, front + 0.03f), Vector3.zero, new Vector3(0.18f, 1.6f, 0.03f), Mat("FillTube", new Color(0.03f, 0.06f, 0.08f)));
-            Object.DestroyImmediate(tube.GetComponent<Collider>());
+            // the glowing core inside the cage: its pivot is at the bottom so it grows upwards
             var fill = new GameObject("Fill").transform;
             fill.SetParent(root.transform, false);
-            fill.localPosition = new Vector3(0.36f, 0.38f, front + 0.05f);
-            var column = Shape(fill, "Column", PrimitiveType.Cube, new Vector3(0f, 0.5f, 0f), Vector3.zero, new Vector3(0.13f, 1f, 0.02f), lampMat);
+            fill.localPosition = new Vector3(0f, 0.62f, 0f);
+            var column = Shape(fill, "Column", PrimitiveType.Cylinder, new Vector3(0f, 0.5f, 0f), Vector3.zero, new Vector3(1.15f, 0.5f, 1.15f), lampMat);
             Object.DestroyImmediate(column.GetComponent<Collider>());
-            fill.localScale = new Vector3(1f, 1.54f, 1f);
+            fill.localScale = new Vector3(1f, 2.3f, 1f);
 
-            // five step lamps on the left of the face
+            // five step lamps up the right edge of the socket panel
             var lamps = new Renderer[5];
             for (var i = 0; i < lamps.Length; i++)
             {
-                var lamp = Shape(root.transform, "StepLamp" + i, PrimitiveType.Sphere, new Vector3(-0.36f, 0.5f + i * 0.32f, front + 0.04f), Vector3.zero, Vector3.one * 0.09f, lampMat);
+                var lamp = Shape(root.transform, "StepLamp" + i, PrimitiveType.Sphere, new Vector3(0.36f, 0.68f + i * 0.21f, front - 0.04f), Vector3.zero, Vector3.one * 0.08f, lampMat);
                 Object.DestroyImmediate(lamp.GetComponent<Collider>());
                 lamps[i] = lamp.GetComponent<Renderer>();
             }
-            var glow = PointLight(root.transform, "Glow", new Vector3(0f, 1.3f, front + 0.6f), new Color(0.3f, 0.6f, 1f), 1.2f, 5f);
+            var glow = PointLight(root.transform, "Glow", new Vector3(0f, 1.6f, front + 0.6f), new Color(0.3f, 0.6f, 1f), 1.6f, 6f);
 
-            // the monitor above, facing the cabin
-            const float faceW = 1.1f, faceH = 0.6f;
+            // the monitor on a bracket in front of the upper cage, facing the cabin
+            const float faceW = 1.0f, faceH = 0.55f;
             var displayRoot = new GameObject("Display").transform;
             displayRoot.SetParent(root.transform, false);
-            displayRoot.localPosition = new Vector3(0f, 2.95f, 0.05f);
+            displayRoot.localPosition = new Vector3(0f, 2.45f, front + 0.02f);
             Shape(displayRoot, "Casing", PrimitiveType.Cube, Vector3.zero, Vector3.zero, new Vector3(faceW + 0.12f, faceH + 0.12f, 0.1f), dark);
             Shape(displayRoot, "Screen", PrimitiveType.Quad, new Vector3(0f, 0f, 0.055f), new Vector3(0f, 180f, 0f), new Vector3(faceW, faceH, 1f), Mat("KioskScreen", new Color(0.01f, 0.04f, 0.02f), unlit: true));
             var face = new GameObject("Face").transform;
@@ -701,6 +713,29 @@ namespace CoOpHorror.Editor
             display.Transmitter = transmitter;
             display.Faces = new[] { face };
             display.FaceSize = new Vector2(faceW, faceH);
+        }
+
+        // Rebuilds the energy tank (and moves the supply terminal off the rear wall) in the open prototype scene.
+        public static void RefreshShipEnergyTank()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
+            var old = Object.FindFirstObjectByType<Transmitter>();
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            BuildTransmitter(Ship.Transmitter, Ship.TransmitterYaw);
+            var kiosk = Object.FindFirstObjectByType<SupplyTerminal>();
+            if (kiosk != null) kiosk.transform.SetPositionAndRotation(SupplyKioskPosition, Quaternion.Euler(0f, SupplyKioskYaw, 0f));
+            var room = GameObject.Find("Room_Ship");
+            if (room != null)
+            {
+                foreach (Transform child in room.transform)
+                    if (child.name == "Pipe" && child.position.x < -25.5f) { Object.DestroyImmediate(child.gameObject); break; } // the old rear pipe
+                ShipDetail(room.transform);
+                SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
+            }
+            AssetDatabase.SaveAssets();
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
         }
 
 
@@ -963,7 +998,7 @@ namespace CoOpHorror.Editor
             }
             var root = Group(map, "ShipImpactBreach", Ship.Door, 0f);
             var concrete = Mat("WallConcrete", new Color(0.5f, 0.5f, 0.5f), tex: Texture("Concrete"), tiling: 8f, tilingY: 1.5f);
-            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var hull = ShipHullMat();
             var charred = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
             // The cabin nose has punched through the building plane. Folded plates bridge the seam;
             // masonry is thrown into the hallway along the direction of impact (+X).
