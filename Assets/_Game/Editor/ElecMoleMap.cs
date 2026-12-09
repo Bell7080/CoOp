@@ -346,6 +346,134 @@ namespace CoOpHorror.Editor
                 PointLight(root, "ShipAlarm", new Vector3(e - 1.5f, 3.5f, n - 1f), new Color(1f, 0.15f, 0.1f), 2f, 6f),
             };
             root.gameObject.AddComponent<ShipLighting>().Lights = shipLights;
+            ShipDetail(root);
+        }
+
+        // (2026-12-09 응태) The cabin read as a plain box. Ship-like dressing that keeps every gameplay spot
+        // clear: chamfered hull corners along the ceiling, corner pillars with risers beside them, a dark
+        // skirting and a cornice band, and sealed portholes (blast shutters bolted over them).
+        private static void ShipDetail(Transform room)
+        {
+            var old = room.Find("ShipDetail");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = Group(room, "ShipDetail", room.InverseTransformPoint(Vector3.zero), 0f);
+            var hull = Mat("ShipHull", new Color(0.42f, 0.45f, 0.5f), tex: Texture("Metal"), tiling: 3f, tilingY: 1f);
+            var dark = Mat("GeneratorDark", new Color(0.1f, 0.1f, 0.1f));
+            var glass = Mat("PortholeGlass", new Color(0.04f, 0.06f, 0.08f));
+            float w = Ship.Min.x, e = Ship.Max.x, so = Ship.Min.z, n = Ship.Max.z;
+            float cx = (w + e) / 2f, cz = (so + n) / 2f, depth = n - so, width = e - w;
+            const float top = 3.9f;
+
+            // chamfered corners where the walls meet the roof: the cabin's cross-section stops being square
+            Shape(root, "ChamferN", PrimitiveType.Cube, new Vector3(cx, top, n), new Vector3(45f, 0f, 0f), new Vector3(width, 0.5f, 0.5f), hull);
+            Shape(root, "ChamferS", PrimitiveType.Cube, new Vector3(cx, top, so), new Vector3(45f, 0f, 0f), new Vector3(width, 0.5f, 0.5f), hull);
+            Shape(root, "ChamferW", PrimitiveType.Cube, new Vector3(w, top, cz), new Vector3(0f, 0f, 45f), new Vector3(0.5f, 0.5f, depth), hull);
+
+            // skirting and a cornice band around the three hull walls
+            Shape(root, "SkirtN", PrimitiveType.Cube, new Vector3(cx, 0.12f, n - 0.04f), Vector3.zero, new Vector3(width, 0.24f, 0.08f), dark);
+            Shape(root, "SkirtS", PrimitiveType.Cube, new Vector3(cx, 0.12f, so + 0.04f), Vector3.zero, new Vector3(width, 0.24f, 0.08f), dark);
+            Shape(root, "SkirtW", PrimitiveType.Cube, new Vector3(w + 0.04f, 0.12f, cz), Vector3.zero, new Vector3(0.08f, 0.24f, depth), dark);
+            Shape(root, "BandN", PrimitiveType.Cube, new Vector3(cx, 3.25f, n - 0.03f), Vector3.zero, new Vector3(width, 0.1f, 0.06f), dark);
+            Shape(root, "BandS", PrimitiveType.Cube, new Vector3(cx, 3.25f, so + 0.03f), Vector3.zero, new Vector3(width, 0.1f, 0.06f), dark);
+            Shape(root, "BandW", PrimitiveType.Cube, new Vector3(w + 0.03f, 3.25f, cz), Vector3.zero, new Vector3(0.06f, 0.1f, depth), dark);
+
+            // the east side is the building's concrete cell wall: line it with hull plates around the door,
+            // a narrow frame on each jamb (clear of the inside button) and the same chamfer and bands
+            var face = e - WallThickness / 2f;
+            float doorS = Ship.Door.z - DoorWidth / 2f, doorN = Ship.Door.z + DoorWidth / 2f;
+            Shape(root, "ChamferE", PrimitiveType.Cube, new Vector3(face, top, cz), new Vector3(0f, 0f, 45f), new Vector3(0.5f, 0.5f, depth), hull);
+            foreach (var (z0, z1) in new[] { (so, doorS), (doorN, n) })
+            {
+                var mid = (z0 + z1) / 2f;
+                Shape(root, "LiningE", PrimitiveType.Cube, new Vector3(face - 0.02f, top / 2f, mid), Vector3.zero, new Vector3(0.04f, top, z1 - z0), hull);
+                Shape(root, "SkirtE", PrimitiveType.Cube, new Vector3(face - 0.06f, 0.12f, mid), Vector3.zero, new Vector3(0.08f, 0.24f, z1 - z0), dark);
+                Shape(root, "BandE", PrimitiveType.Cube, new Vector3(face - 0.05f, 3.25f, mid), Vector3.zero, new Vector3(0.06f, 0.1f, z1 - z0), dark);
+            }
+            var lintelBottom = 3.2f;
+            Shape(root, "LintelE", PrimitiveType.Cube, new Vector3(face - 0.02f, (lintelBottom + top) / 2f, Ship.Door.z), Vector3.zero, new Vector3(0.04f, top - lintelBottom, DoorWidth), hull);
+            foreach (var z in new[] { doorS - 0.07f, doorN + 0.07f })
+                Shape(root, "DoorJamb", PrimitiveType.Cube, new Vector3(face - 0.08f, top / 2f, z), Vector3.zero, new Vector3(0.16f, top, 0.14f), dark);
+
+            // corner pillars, a riser pipe with flanges next to each
+            foreach (var (px, pz, sx, sz) in new[] { (w, so, 1f, 1f), (w, n, 1f, -1f), (e, so, -1f, 1f), (e, n, -1f, -1f) })
+            {
+                var yaw = sz > 0f ? 0f : 180f; // faces into the cabin, back against the north / south hull
+                var pillar = DressingModel(root, "ShipPillar", new Vector3(px + sx * 0.2f, 0f, pz), yaw, hull, dark, glass);
+                if (pillar != null)
+                {
+                    var solid = pillar.AddComponent<BoxCollider>();
+                    solid.center = new Vector3(0f, top / 2f, 0.2f);
+                    solid.size = new Vector3(0.4f, top, 0.4f);
+                }
+                else Box(root, "CornerPillar", new Vector3(px + sx * 0.2f, top / 2f, pz + sz * 0.2f), new Vector3(0.4f, top, 0.4f), hull);
+                var riser = new Vector3(px + sx * 0.55f, 0f, pz);
+                if (DressingModel(root, "ShipRiser", riser, yaw, hull, dark, glass) != null) continue;
+                riser.z += sz * 0.14f;
+                Pipe(root, riser, riser + Vector3.up * top, 0.07f);
+                foreach (var y in new[] { 0.35f, 1.9f, 3.45f })
+                    Shape(root, "Flange", PrimitiveType.Cylinder, riser + Vector3.up * y, Vector3.zero, new Vector3(0.22f, 0.03f, 0.22f), dark);
+            }
+
+            // sealed portholes: (centre, facing into the cabin)
+            var portholes = new (Vector3 at, Vector3 inward)[]
+            {
+                (new Vector3(w, 2.05f, -21.2f), Vector3.right),
+                (new Vector3(w, 2.05f, -16.6f), Vector3.right),
+                (new Vector3(-23.3f, 2.05f, n), Vector3.back),
+                (new Vector3(-19.6f, 2.05f, n), Vector3.back),
+                (new Vector3(-18.9f, 2.05f, so), Vector3.forward),
+            };
+            foreach (var (at, inward) in portholes) Porthole(root, at, inward, hull, dark, glass);
+        }
+
+        // A Blender-made dressing model (tools/blender/make_ship_dressing.py) placed with its front (+Z) facing
+        // `yaw`; its Hull / Dark / Glass / Pipe slots take the cabin's own materials. Null when it is missing.
+        private static GameObject DressingModel(Transform parent, string name, Vector3 worldPosition, float yaw, Material hull, Material dark, Material glass)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Art/Props/{name}/{name}.fbx");
+            if (model == null) return null;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPosition;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * model.transform.rotation; // keep the importer's axis fix
+            var pipe = Mat("PipeMetal", new Color(0.4f, 0.38f, 0.32f), tex: Texture("Rust"), tiling: 1f);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (var i = 0; i < mats.Length; i++)
+                    mats[i] = mats[i] == null ? dark : mats[i].name switch { "Hull" => hull, "Glass" => glass, "Pipe" => pipe, _ => dark };
+                r.sharedMaterials = mats;
+            }
+            return go;
+        }
+
+        private static void Porthole(Transform parent, Vector3 wallPoint, Vector3 inward, Material hull, Material dark, Material glass)
+        {
+            if (DressingModel(parent, "ShipPorthole", wallPoint, Quaternion.LookRotation(inward).eulerAngles.y, hull, dark, glass) != null) return;
+            var group = Group(parent, "SealedPorthole", parent.InverseTransformPoint(wallPoint), Quaternion.LookRotation(inward).eulerAngles.y);
+            // local +z points into the cabin
+            Shape(group, "Recess", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.01f), new Vector3(90f, 0f, 0f), new Vector3(0.62f, 0.01f, 0.62f), glass);
+            Shape(group, "Rim", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.05f), new Vector3(90f, 0f, 0f), new Vector3(0.78f, 0.04f, 0.78f), dark);
+            Shape(group, "Glass", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.07f), new Vector3(90f, 0f, 0f), new Vector3(0.58f, 0.04f, 0.58f), glass);
+            // two blast plates bolted across it, the lower one slightly skewed
+            Shape(group, "ShutterTop", PrimitiveType.Cube, new Vector3(0f, 0.12f, 0.12f), Vector3.zero, new Vector3(0.86f, 0.2f, 0.04f), hull);
+            Shape(group, "ShutterLow", PrimitiveType.Cube, new Vector3(0f, -0.13f, 0.12f), new Vector3(0f, 0f, -4f), new Vector3(0.86f, 0.18f, 0.04f), hull);
+            foreach (var x in new[] { -0.37f, 0.37f })
+            foreach (var y in new[] { 0.12f, -0.13f })
+                Shape(group, "Bolt", PrimitiveType.Cylinder, new Vector3(x, y, 0.15f), new Vector3(90f, 0f, 0f), new Vector3(0.05f, 0.015f, 0.05f), dark);
+        }
+
+        // Rebuilds only the cabin dressing in the open prototype scene (edit mode).
+        public static void RefreshShipDetail()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new System.InvalidOperationException("Stop Play Mode first.");
+            var room = GameObject.Find("Room_Ship");
+            if (room == null) throw new System.InvalidOperationException("Room_Ship not found");
+            ShipDetail(room.transform);
+            AssetDatabase.SaveAssets();
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(room.scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(room.scene);
         }
 
         // ---------------- furniture (hiding places have ~0.9 m of room underneath) ----------------
