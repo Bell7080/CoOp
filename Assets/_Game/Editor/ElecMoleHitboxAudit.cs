@@ -27,6 +27,13 @@ namespace CoOpHorror.Editor
             var sb = new StringBuilder();
             sb.AppendLine("object\tcolliders\tkinds\thitL\tmodelL\temptyL\temptyPct\tmissL\tmissPct\tflag");
             var flagged = new List<string>();
+            // Prefabs are measured in a scratch scene, so the audit never leaves the open scene modified (a dirty
+            // scene stops the 2-player test scenario at Unity's "save changes?" dialog).
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var scratch = UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Additive);
+            UnityEngine.SceneManagement.SceneManager.SetActiveScene(scratch);
+            try
+            {
             foreach (var folder in new[] { "Assets/_Game/Map/Net", "Assets/_Game/Map/Furniture", "Assets/_Game/Map/Decor", "Assets/_Game/Prefabs" })
             foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { folder }))
             {
@@ -40,6 +47,12 @@ namespace CoOpHorror.Editor
                     Line(sb, flagged, Measure(go, Path.GetFileNameWithoutExtension(path), bodyRoot));
                 }
                 finally { Object.DestroyImmediate(go); }
+            }
+            }
+            finally
+            {
+                UnityEngine.SceneManagement.SceneManager.SetActiveScene(active);
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scratch, true);
             }
             foreach (var name in ElecMoleHitboxes.ShipRoots.Concat(new[] { "Proto_ShipDoor", "Proto_Map" }))
             {

@@ -27,6 +27,14 @@ namespace CoOpHorror.Editor
         public const string HullName = "Hitbox";
 
         private const int GridCells = 28;          // voxel cells along an island's longest side
+        // Models full of small open detail (a sewing machine's arm over its bed, a VCR's slot and feet) that the
+        // default grid and budget leave too airy: cut on a finer grid with more pieces. Key: RigidKey(mesh).
+        private static readonly Dictionary<string, (int cells, int perMesh, int perIsland)> Fine = new()
+        {
+            ["pp_sewingmachine_pp_sewingmachine"] = (64, 256, 96),
+            ["ap_vcr_vcr"] = (64, 256, 96),
+        };
+        private static int gridCells = GridCells;
         private const int MaxPiecesPerIsland = 32;
         private const int MaxPiecesPerMesh = 96;
         private const int BonePieces = 6;
@@ -128,7 +136,14 @@ namespace CoOpHorror.Editor
             var path = $"{RigidDir}/{RigidKey(mesh)}.asset";
             var set = AssetDatabase.LoadAssetAtPath<HullSet>(path);
             if (set != null && set.Matches(mesh) && !force) return set;
-            var pieces = ConvexPieces(mesh);
+            List<List<Vector3>> pieces;
+            if (Fine.TryGetValue(RigidKey(mesh), out var fine))
+            {
+                gridCells = fine.cells;
+                try { pieces = ConvexPieces(mesh, fine.perMesh, fine.perIsland); }
+                finally { gridCells = GridCells; }
+            }
+            else pieces = ConvexPieces(mesh);
             if (set == null)
             {
                 set = ScriptableObject.CreateInstance<HullSet>();
@@ -155,7 +170,7 @@ namespace CoOpHorror.Editor
         private struct Tri { public Vector3 A, B, C; }
 
         // Convex pieces (point sets in mesh space) whose hulls together follow the mesh's solid.
-        public static List<List<Vector3>> ConvexPieces(Mesh mesh)
+        public static List<List<Vector3>> ConvexPieces(Mesh mesh, int perMesh = MaxPiecesPerMesh, int perIsland = MaxPiecesPerIsland)
         {
             var verts = mesh.vertices;
             var tris = new List<int>();
@@ -164,7 +179,7 @@ namespace CoOpHorror.Editor
                 var topo = mesh.GetTopology(s);
                 if (topo == MeshTopology.Triangles) tris.AddRange(mesh.GetTriangles(s));
             }
-            return ConvexPieces(verts, tris, null);
+            return ConvexPieces(verts, tris, null, perMesh, perIsland);
         }
 
         // tris: the part to cut. wholeTris (optional, same space): the closed body that part belongs to (a bone's share
@@ -291,7 +306,7 @@ namespace CoOpHorror.Editor
         // front panel is a separate piece) is solid inside: its own grid alone would see it open and hollow.
         private static List<List<Vector3>> Decompose(List<Tri> tris, Bounds bounds, MeshCollider probe, int budget, Grid whole, float meshSize)
         {
-            var grid = MakeGrid(tris, bounds, GridCells);
+            var grid = MakeGrid(tris, bounds, gridCells);
             var cell = grid.Cell;
             if (whole != null)
                 for (var x = 0; x < grid.N.x; x++) for (var y = 0; y < grid.N.y; y++) for (var z = 0; z < grid.N.z; z++)

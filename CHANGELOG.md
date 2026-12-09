@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.20.1] - 2026-12-09
+
+2-player auto test follows the generated map; sewing machine and VCR hitboxes tightened
+
+### 변경
+
+- tools/e2e-elecmole.ps1 reads the run's transmitter target, picks appliances by power near the ship door, and finds the nearest desk or table to hide under, instead of fixed names and numbers
+- The test stops drinking when the nose tank (500 W) is full, and waits for a clone editor that is still recompiling
+- Sewing machine (11% to 6% empty) and VCR (13% to 0%) are cut on a finer grid with more pieces
+- CoOp/Audit/Hitboxes measures prefabs in a scratch scene, so it no longer leaves the open scene modified
+
+### 검증
+
+- tools/e2e-elecmole.ps1: 47/47 passed twice
+- CoOp/Audit/Hitboxes: clean (0 flagged)
+
+### 남은 항목
+
+- Carrying a body into the ship failed once in three test runs (dropped near where it died); passed the other two
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.20.1.md)
+
 ## [0.20.0] - 2026-12-09
 
 Hitboxes match every model exactly; a wedged player can squeeze or jump back out
