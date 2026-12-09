@@ -52,8 +52,9 @@ namespace CoOpHorror.Editor
             public static readonly Vector3 Panel = new(-21.2f, 0f, -22.35f);
             public static readonly Vector3 Launch = new(-25.2f, 0f, -15.8f);
             public static readonly Vector3 Spawn = new(-21.5f, 1.05f, -18.4f);
-            // the final power transmitter, against the north hull in the middle (faces into the cabin)
-            public static readonly Vector3 Transmitter = new(-22f, 0f, -15.62f);
+            // the main energy tank against the rear (west) hull, its axis 1 m off the wall (faces the door)
+            public static readonly Vector3 Transmitter = new(-25f, 0f, -19f);
+            public const float TransmitterYaw = 90f;
         }
 
 
@@ -331,8 +332,7 @@ namespace CoOpHorror.Editor
                 Shape(root, "RibN", PrimitiveType.Cube, new Vector3(x, 2f, n - 0.1f), Vector3.zero, new Vector3(0.3f, 4f, 0.2f), dark);
                 Shape(root, "RibTop", PrimitiveType.Cube, new Vector3(x, 3.75f, cz), Vector3.zero, new Vector3(0.3f, 0.25f, depth), dark);
             }
-            // (the north wall's middle is the final power transmitter, built with the gameplay objects)
-            Pipe(root, new Vector3(w + 0.3f, 3.4f, n - 1f), new Vector3(w + 0.3f, 3.4f, so + 1f), 0.18f);
+            // (the rear wall holds the main energy tank, built with the gameplay objects)
             Pipe(root, new Vector3(w + 0.5f, 3.55f, so + 0.35f), new Vector3(e - 1f, 3.55f, so + 0.35f), 0.13f);
             Crate(root, new Vector3(e - 0.8f, 0f, n - 0.8f), 0.8f); // one crate in the corner by the door
             Stripe(root, new Vector3(e - 0.9f, 0.01f, Ship.Door.z), new Vector3(0.35f, 0.02f, DoorWidth));
@@ -442,7 +442,13 @@ namespace CoOpHorror.Editor
             {
                 var mats = r.sharedMaterials;
                 for (var i = 0; i < mats.Length; i++)
-                    mats[i] = mats[i] == null ? dark : mats[i].name switch { "Hull" => hull, "Glass" => glass, "Pipe" => pipe, _ => dark };
+                    mats[i] = mats[i] == null ? dark : mats[i].name switch
+                    {
+                        "Hull" => hull, "Glass" => glass, "Pipe" => pipe,
+                        "Red" => Mat("SocketRed", new Color(0.75f, 0.08f, 0.06f)),
+                        "Cable" => Mat("TankCable", new Color(0.05f, 0.05f, 0.05f)),
+                        _ => dark,
+                    };
                 r.sharedMaterials = mats;
             }
             return go;

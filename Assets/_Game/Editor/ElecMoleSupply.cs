@@ -10,8 +10,8 @@ namespace CoOpHorror.Editor
     {
         private static readonly Vector3 SupplyStationPosition = new(-35.4f, 0f, -1f);
         private const float SupplyStationYaw = 90f; // faces east, into the dorm
-        private static readonly Vector3 SupplyKioskPosition = new(-25.55f, 0f, -18.6f); // ship, west wall
-        private const float SupplyKioskYaw = 90f;
+        private static readonly Vector3 SupplyKioskPosition = new(-22f, 0f, -15.3f); // ship, north wall (the rear wall holds the energy tank)
+        private const float SupplyKioskYaw = 180f;
 
         private static void BuildSupply()
         {
