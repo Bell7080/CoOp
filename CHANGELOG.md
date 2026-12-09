@@ -27,6 +27,48 @@ Hitboxes match every model exactly; a wedged player can squeeze or jump back out
 
 [개발 로그](Docs/Devlog/2026-12-09-v0.20.0.md)
 
+## [0.19.14] - 2026-12-09
+
+Performance: CCTV feeds no longer re-render the map every frame
+
+### 변경
+
+- The ship's CCTV wall redraws one camera tile 12 times a second instead of every frame
+- The desk monitor feed redraws 15 times a second while nobody sits at it (live every frame while viewing)
+- The CCTV renderer no longer runs SSAO and its depth-normals pass
+
+### 검증
+
+- Profiled a hosted play session in the ship (batch mode, PC quality): main thread 15.3 ms -> 4.7 ms per frame; CctvWall.Update 5.2 ms -> 0.3 ms, desk monitor camera 3.7 ms -> 0.1 ms
+
+### 남은 항목
+
+- The main game camera is not in the batch-mode measurement; its own render was measured separately at 2-9 ms on this PC
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.14.md)
+
+## [0.19.13] - 2026-12-09
+
+Two-player testing on one PC: frame cap, smoother remote players
+
+### 변경
+
+- In the editor the main player is capped at 60 fps and a Multiplayer Play Mode virtual player at 30, so two editors no longer starve each other (builds unchanged)
+- Remote players are interpolated with NGO's Lerp mode, which keeps a steady delay when frames or packets arrive unevenly
+- Walk/run and idle/walk clip switches have a little hysteresis, so a remote mole no longer flickers between clips
+- The mole's arm cheer reads a smoothed ground speed, so remote arms no longer jerk up and down
+
+### 검증
+
+- Project compiles in batch mode
+- Not yet run with two players: needs a Multiplayer Play Mode session on the test PC
+
+### 남은 항목
+
+- Two editors on a 16 GB PC with a GTX 1060 stay heavy; testing on two PCs or a build plus the editor is lighter
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.13.md)
+
 ## [0.19.12] - 2026-12-09
 
 ElecMole: nose gulps back to the original look

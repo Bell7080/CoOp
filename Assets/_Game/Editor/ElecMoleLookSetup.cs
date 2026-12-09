@@ -110,7 +110,9 @@ namespace CoOpHorror.Editor
             if (!AssetDatabase.CopyAsset(RendererPath, CctvRendererPath)) return;
             var cctv = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(CctvRendererPath);
             foreach (var f in cctv.rendererFeatures)
-                if (f != null && f.name == FeatureName) { f.SetActive(false); EditorUtility.SetDirty(f); }
+                // no PS1 pass (it crushes dark rooms) and no SSAO: a grainy security feed shows none of it, and
+                // the depth-normals pass SSAO needs doubled the cost of every camera tile
+                if (f != null && (f.name == FeatureName || f.name == "ScreenSpaceAmbientOcclusion")) { f.SetActive(false); EditorUtility.SetDirty(f); }
             EditorUtility.SetDirty(cctv);
             var so = new SerializedObject(pipeline);
             var list = so.FindProperty("m_RendererDataList");

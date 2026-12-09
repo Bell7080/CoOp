@@ -35,7 +35,7 @@ namespace CoOpHorror.Player
         private Vector3[] rest, curve;
         private Quaternion[] restRotation;
         private PlayerInteractor interactor;
-        private float armReach, cheer, cheerVelocity, stride;
+        private float armReach, cheer, cheerVelocity, stride, groundSpeed;
         private Vector3 lastPosition;
         private PlayerAvatarVisual avatar;
 
@@ -154,8 +154,11 @@ namespace CoOpHorror.Player
             var dt = Mathf.Max(Time.deltaTime, 0.0001f);
             var moved = transform.position - lastPosition;
             lastPosition = transform.position;
-            var speed = new Vector2(moved.x, moved.z).magnitude / dt;
-            if (speed > 30f) speed = 0f;   // a teleport or respawn, not a run
+            var raw = new Vector2(moved.x, moved.z).magnitude / dt;
+            if (raw > 30f) raw = 0f;   // a teleport or respawn, not a run
+            // smoothed: a remote mole's interpolated positions arrive unevenly, and the raw speed would jerk the arms
+            groundSpeed = Mathf.Lerp(groundSpeed, raw, 1f - Mathf.Exp(-6f * dt));
+            var speed = groundSpeed;
             stride += speed * dt * 2.2f;
             var running = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ExcitedFrom, ExcitedAt, speed));
             var bliss = avatar != null ? avatar.Bliss : 0f;
