@@ -25,7 +25,7 @@ namespace CoOpHorror.UI
         private Transform shaken;
         private Vector3 shakeOffset;
 
-        public const float VignetteStrength = 0.5f;
+        public const float VignetteStrength = 0.75f; // 2026-12-09 응태: stronger
 
         private void Awake()
         {

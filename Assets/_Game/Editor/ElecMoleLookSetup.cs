@@ -49,7 +49,8 @@ namespace CoOpHorror.Editor
             }
             material.SetFloat("_Levels", 22f);
             material.SetFloat("_Dither", 0.6f);
-            material.SetFloat("_Vignette", 1.1f);
+            material.SetFloat("_Vignette", 1.8f);
+            material.SetFloat("_Barrel", 0.12f);
             material.SetFloat("_Lift", 0.75f);
             material.SetFloat("_Outline", 0.55f);
             material.SetFloat("_OutlineThreshold", 0.12f);

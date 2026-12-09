@@ -9,13 +9,14 @@ Shader "CoOp/PS1Screen"
     {
         _Levels ("Colour levels per channel", Float) = 22
         _Dither ("Dither strength", Range(0, 1.5)) = 0.85
-        _Vignette ("Vignette", Range(0, 2)) = 1.1
+        _Vignette ("Vignette", Range(0, 3)) = 1.8
         _Lift ("Shadow lift (gamma)", Range(0.3, 1)) = 0.7
         _Outline ("Depth outline strength", Range(0, 1)) = 0.55
         _OutlineThreshold ("Outline depth ratio", Range(0.01, 0.5)) = 0.12
         _OutlineFade ("Outline fade distance", Float) = 22
         _Aberration ("Chromatic aberration", Range(0, 0.02)) = 0.004
         _Grain ("Film grain", Range(0, 0.3)) = 0.06
+        _Barrel ("Barrel (eye curve)", Range(0, 0.3)) = 0.12
     }
 
     SubShader
@@ -46,6 +47,7 @@ Shader "CoOp/PS1Screen"
             float _OutlineFade;
             float _Aberration;
             float _Grain;
+            float _Barrel;
             #include "WorldVision.hlsl"
 
             float EyeDepth(float2 uv) { return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
@@ -62,7 +64,10 @@ Shader "CoOp/PS1Screen"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float2 uv = input.texcoord;
+                // a slight barrel curve, like the eye's lens (2026-12-09 응태): the centre swells a little and
+                // the edges bend in; scaled so the corners still land on the corners (no black border)
+                float2 d0 = input.texcoord - 0.5;
+                float2 uv = 0.5 + d0 * (1.0 + _Barrel * dot(d0, d0)) / (1.0 + _Barrel * 0.5);
                 float2 d = uv - 0.5;
                 float peripheral = smoothstep(0.08, 0.62, length(d));
                 float treatment = lerp(0.18, 1.0, peripheral);
@@ -105,7 +110,9 @@ Shader "CoOp/PS1Screen"
                 // Quantize scalar illumination rather than independently crushing RGB hues.
                 float band = floor(lum * _Levels + 0.5 + threshold * _Dither * treatment) / _Levels;
                 colour = lerp(unquantized, colour * band / max(lum, 0.015), treatment * 0.6);
-                colour *= max(0.3, 1.0 - dot(d, d) * _Vignette);
+                // stronger at the sides than top/bottom (2026-12-09 응태)
+                float2 dv = d * float2(1.3, 1.0);
+                colour *= max(0.08, 1.0 - dot(dv, dv) * _Vignette);
                 float visibility = ElecVisibility(world);
                 float fogNoise = (Hash(floor(input.positionCS.xy / 2.0) + floor(_Time.y * 8.0)) - 0.5) * 0.004;
                 float3 fogColour = float3(0.006,0.008,0.009) + fogNoise * treatment;
