@@ -372,6 +372,7 @@ namespace CoOpHorror.Editor
                     (r.name == "MoleEyes" ? details : r.name == "MoleNose" ? nose : skinParts).Add(r);
                 }
                 root.GetComponent<PlayerAvatarVisual>().Nose = nose.ToArray();
+                AttachEyeballs(root, model, details); // separate eyeballs that roll where the player looks
                 rig.MoveState = "Walk";
                 rig.FastState = "Run";
                 rig.CrouchState = "Crouch";

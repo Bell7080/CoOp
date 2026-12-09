@@ -15,3 +15,9 @@ Re-export: `blender --background --python tools/blender/rig_animate.py -- tools/
 The level builder (`Assets/_Game/Editor/ElecMoleCharacters.cs`) sets the importer up, builds the Animator
 Controllers and spawns the models; `RigAnimator` picks clips from movement and adds floppy nose/arm motion.
 The mole's texture is pale so the player colour tints it.
+
+`MoleEyeballs.fbx` holds the mole's two painted eyes as separate meshes (`MoleEyeL`, `MoleEyeR`), each with its
+origin at the centre of its eyeball, so they can roll: `blender --background --python tools/blender/make_eyeballs.py
+-- MoleAlien.fbx MoleEyeballs.fbx [preview_dir]` (re-run it whenever MoleAlien.fbx changes). The level builder
+(`ElecMoleEyeballs.cs`) hangs them on the Spine bone, paints the body's own eye patch dark as the socket, and
+`MoleEyeballs.cs` turns them where the player looks.
