@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.19.12] - 2026-12-09
+
+ElecMole: nose gulps back to the original look
+
+### 변경
+
+- Removed the yellow liquid lumps from the nose
+- Drinking uses the original nose tint and gulping bulges again; the face still keeps the player's own colour
+
+### 검증
+
+- Rebuilt the player prefab in batch mode; no compile errors and no juice objects left in it
+
+### 남은 항목
+
+- None
+
+[개발 로그](Docs/Devlog/2026-12-09-v0.19.12.md)
+
 ## [0.19.11] - 2026-12-09
 
 ElecMole: mole's back no longer dents in when running

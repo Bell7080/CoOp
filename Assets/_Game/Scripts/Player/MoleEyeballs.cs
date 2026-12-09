@@ -10,7 +10,7 @@ namespace CoOpHorror.Player
     // The eyes are also the mole's bulbs: with the torch on they glow warm white, a small light at them lights
     // the face around, and everyone else sees the torch beam come out of them. While the nose drinks power in,
     // they go into bliss: "whoaaa, the current, it feels SO good!": rolled up, half shut and fluttering, swollen,
-    // swaying happily and glowing bulb yellow with every gulp, while yellow gulps of power travel up the nose (MoleRig).
+    // swaying happily and glowing bulb yellow with every gulp, while the nose gulps it in.
     // Not scary: drunk on electricity.
     // Everything here but blinks is driven by replicated state (torch on, nose flow, aim pitch), so every player
     // sees the same. Purely presentational; never writes gameplay state.
