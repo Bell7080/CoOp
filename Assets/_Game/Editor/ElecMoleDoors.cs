@@ -1,10 +1,11 @@
-﻿using CoOpHorror.Gameplay;
+using CoOpHorror.Gameplay;
 using UnityEditor;
 using UnityEngine;
 
 namespace CoOpHorror.Editor
 {
-    // Hinged wooden doors in some of the 3 m doorways: double doors, or a single leaf next to a short wall.
+    // Hinged wooden doors in some of the generated map's doorways (MapPlan.DoorWidth, 2 m since 2026-12-10): double
+    // doors, or a single leaf next to a short wall.
     // They are NetworkObjects at the scene root (built after the NavMesh bake, so paths go straight through
     // and monsters shove them open).
     public static partial class ElecMolePrototypeSetup
@@ -142,7 +143,8 @@ namespace CoOpHorror.Editor
             var frame = Mat("DoorFrame", new Color(0.82f, 0.78f, 0.7f), tex: Texture("Wood"), tiling: 1f);
             var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
             const float height = CoOpHorror.Map.MapPlan.DoorHeight - 0.05f; // (2.35 m: doorways are 2.4 m since the 3 m homes)
-            var half = DoorWidth / 2f;
+            const float doorWidth = CoOpHorror.Map.MapPlan.DoorWidth; // the generated map's doorways (not the ship's 3 m one)
+            var half = doorWidth / 2f;
             // frame posts (visual)
             foreach (var x in new[] { -half, half })
                 Shape(root.transform, "Jamb", PrimitiveType.Cube, new Vector3(x, height / 2f, 0f), Vector3.zero, new Vector3(0.1f, height, WallThickness + 0.06f), frame);
@@ -174,16 +176,16 @@ namespace CoOpHorror.Editor
             else
             {
                 // a short wall piece on one side, one wide leaf on the other
-                const float filler = 1.3f;
+                const float filler = doorWidth * 0.43f; // (1.3 m of the old 3 m doorways)
                 var wall = Box(root.transform, "Filler", new Vector3(half - filler / 2f, height / 2f, 0f), new Vector3(filler, height, WallThickness), Mat("WallPlaster", new Color(0.62f, 0.6f, 0.55f), tex: Texture("Wallpaper"), tiling: 6f, tilingY: 1.5f));
                 var obstacle = wall.AddComponent<UnityEngine.AI.NavMeshObstacle>(); // paths keep to the open half
                 obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
                 obstacle.center = Vector3.zero;
                 obstacle.size = Vector3.one;
                 obstacle.carving = true;
-                door.LeafWidth = DoorWidth - filler;
+                door.LeafWidth = doorWidth - filler;
                 door.SideA = 1f;
-                door.LeafA = Leaf("LeafA", half - filler, 1f, DoorWidth - filler);
+                door.LeafA = Leaf("LeafA", half - filler, 1f, doorWidth - filler);
             }
         }
     }

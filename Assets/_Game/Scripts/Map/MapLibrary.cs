@@ -126,7 +126,7 @@ namespace CoOpHorror.Map
         // these anchor sets, laid out like a room of that kind ("Dining:kn_round_set" = a dining corner,
         // "Shop:konbini_shelf,konbini_shelf" = more aisles, "Office:desk,desk" = another desk row). Drawn in turn.
         public string[] Zones = Array.Empty<string>();
-        public int OptionalMax = 4;                    // accessories per 8 m cell
+        public int OptionalMax = 4;                    // accessories per 5 m cell
         public int ItemsMin = 2, ItemsMax = 4;
     }
 
@@ -186,7 +186,7 @@ namespace CoOpHorror.Map
     [Serializable]
     public sealed class LevelDef
     {
-        public int Columns = 6, Rows = 4;        // 8 m cells east of the ship
+        public int Columns = 6, Rows = 4;        // 5 m cells east of the ship
         public int ExtraLoops = 1;               // doorways added on top of the spanning tree
         public float CorridorShare = 0.3f;       // share of cells that are corridors
         public int BigRooms = 1;                 // merged double cells

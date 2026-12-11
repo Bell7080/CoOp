@@ -24,16 +24,18 @@ Dev tools: restart = same level, new map; "next level" = level + 1; "other count
 
 ## Layout
 
-- 12 m cells east of the ship, `Columns x Rows` from the level table. The lobby cell sits in front of the
-  ship door.
-- Tall 2x2 halls (`Structures`): `Mezzanine` (decks 3.6 m up along two walls, a 30° ramp along the wall) or,
-  from level 4, `PitHall` (a pit ring around a 4 x 4 island, one full bridge and one half bridge).
+- 5 m cells east of the ship (2026-12-10; were 8 m, before that 12 m), `Columns x Rows` from the level
+  table. Corridors and doorways are 2 m wide. The lobby cell sits in front of the ship door. The ship itself
+  is unchanged.
+- Tall 3x3 halls, 15 m (`Structures`): `Mezzanine` (3 m decks 3.6 m up along two walls, a 30° ramp along the
+  wall, its foot moved 2.4 m in when a doorway approach blocks it) or, from level 4, `PitHall` (a pit ring
+  around a 2.4 x 2.4 island, one full bridge and one half bridge).
 - Merged 2x1 rooms (`BigRooms`), corridors (`CorridorShare`), a randomized spanning tree of doorways plus
   `ExtraLoops`; `DoorChance` of the doorways get swing doors.
 - Pits (`PitRooms`): holes 12 m deep (falling below -20 kills), L-shaped from level 3. `CorridorGaps`
-  break a corridor arm and leave a 1.6 m bridge.
+  break a corridor arm and leave a 1.2 m bridge.
 - Side rooms: some single rooms are split by a partition with an inner doorway. Every bath is one: a
-  4.2 x 2.2 m room at one end of the strip behind a bedroom, office, restaurant or shop (never a whole cell),
+  2.4 x 1.3 m room at one end of the strip behind a bedroom, office, restaurant or shop (never a whole cell),
   its doorway near one end so the toilet and basin stand together; the rest of the strip is a closet with its
   own doorway or walled off.
 - Ceiling lamps: corridors and the lobby hang a caged fluorescent fitting, a bare bulb or an enamel factory

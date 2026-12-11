@@ -4,11 +4,11 @@ using UnityEngine;
 namespace CoOpHorror.Map
 {
     // Lays out a stage map (Docs/MAP_GENERATION.md) from a seed, the country and the difficulty level:
-    //  1. a grid of 8 m cells east of the ship (bigger on higher levels), the ship's door opening onto cell
+    //  1. a grid of 5 m cells east of the ship (bigger on higher levels), the ship's door opening onto cell
     //     (0, EntranceRow);
     //  2. tall 2x2 structure halls (mezzanine decks with stairs, a pit with bridges and an island) and merged
     //     double rooms, the rest single cells;
-    //  3. corridors: a random walk from the entrance plus scattered cells, drawn as 4 m strips to their doorways;
+    //  3. corridors: a random walk from the entrance plus scattered cells, drawn as 2 m strips to their doorways;
     //  4. doorways: a random spanning tree from the entrance, plus extra loops;
     //  5. what every room is (the country's room recipes; leaves get bedrooms, baths and storerooms);
     //  6. side rooms split off some rooms behind a partition with its own doorway;
@@ -102,7 +102,7 @@ namespace CoOpHorror.Map
             lobby.Entrance = true;
             plan.EntranceRoom = lobby.Index;
 
-            // tall halls (3x3 cells = 24 m), never touching the lobby's column
+            // tall halls (3x3 cells = 15 m), never touching the lobby's column
             const int n = MapPlan.StructureCells;
             for (var s = 0; s < plan.Def.Structures; s++)
             {
@@ -339,7 +339,7 @@ namespace CoOpHorror.Map
                         if (room.DoorIds.Count == 1 && (r.Area & (MapArea.Bedroom | MapArea.Bath | MapArea.Storage)) != 0) w *= 2f;
                         if (counts.TryGetValue(r.Area, out var n)) w /= 1f + n * 1.5f; // variety
                         if (room.Structure != StructureKind.None && (r.Area & (MapArea.Storage | MapArea.Workshop | MapArea.Shop | MapArea.Utility)) == 0) w *= 0.15f;
-                        // a whole 8 m cell is far too big for a toilet: baths only come as small rooms off another
+                        // a whole cell is too big for a toilet: baths only come as small rooms off another
                         // room (SideRooms), with their fittings close together (2026-12-06)
                         if (r.Area == MapArea.Bath) w = 0f;
                         weights.Add(w);
@@ -372,8 +372,8 @@ namespace CoOpHorror.Map
         // toilet off a bedroom, an office, a restaurant or a shop. Small rooms with one way in are where things
         // pile up. A bath takes only one end of the strip (BathLength), so its fittings stand close together;
         // the rest of the strip is a closet with its own doorway, or walled off (2026-12-06).
-        public const float SideDepth = 2.2f;
-        public const float BathLength = 4.2f;
+        public const float SideDepth = 1.3f;   // < (Cell - DoorWidth) / 2: the partition meets solid wall
+        public const float BathLength = 2.4f;
 
         private static void SideRooms(MapPlan plan, System.Random random)
         {
@@ -384,7 +384,7 @@ namespace CoOpHorror.Map
             {
                 var room = plan.Rooms[i];
                 if (room.Corridor || room.Entrance || room.Structure != StructureKind.None || room.CellCount != 1) continue;
-                // (8 m cells: a kitchen run or a TV + sofa set does not fit the 5.8 m left, so not off those)
+                // (a kitchen run or a TV + sofa set does not fit what is left of a 5 m cell, so not off those)
                 const MapArea hosts = MapArea.Bedroom | MapArea.Office | MapArea.Workshop | MapArea.Dining | MapArea.Shop;
                 if ((room.Area & hosts) == 0) continue;
                 var bathHost = hasBath && (room.Area & (MapArea.Bedroom | MapArea.Office | MapArea.Dining | MapArea.Shop)) != 0;
@@ -406,8 +406,8 @@ namespace CoOpHorror.Map
                 foreach (var side in sides)
                 {
                     if (HasDoorOnSide(plan, room, side)) continue;
-                    // 2.2 m: the partition must meet solid wall. A doorway in the walls it runs into sits at the
-                    // cell's middle (2.5 m from the corner on an 8 m cell); a 3 m partition split that doorway and
+                    // SideDepth: the partition must meet solid wall. A doorway in the walls it runs into sits at the
+                    // cell's middle (1.5 m from the corner on a 5 m cell); a deeper partition split that doorway and
                     // left a 35 cm see-through slit between the jamb and the partition.
                     const float depth = SideDepth;
                     var r = room.Rect;
@@ -529,8 +529,8 @@ namespace CoOpHorror.Map
             return false;
         }
 
-        // Rectangles kept clear in front of a room's doorways (2.6 m deep, the doorway plus 0.6 m each side).
-        public static List<Rect> DoorApproaches(MapPlan plan, PlanRoom room, float depth = 2.6f)
+        // Rectangles kept clear in front of a room's doorways (1.6 m deep, the doorway plus 0.6 m each side).
+        public static List<Rect> DoorApproaches(MapPlan plan, PlanRoom room, float depth = 1.6f)
         {
             var list = new List<Rect>();
             foreach (var id in room.DoorIds)
@@ -540,7 +540,7 @@ namespace CoOpHorror.Map
                 var half = d.Width / 2f + 0.6f;
                 var reach = depth;
                 // inside a small side room (a bath, a closet) only a step in from its doorway is kept clear: the
-                // full 2.6 m would leave nowhere for its fittings
+                // full depth would leave nowhere for its fittings
                 if (d.Inner && room.IsSide) { half = d.Width / 2f + 0.15f; reach = Mathf.Min(depth, 1.1f); }
                 var a = d.Mid;
                 var b = d.Mid + into * reach;
@@ -566,14 +566,14 @@ namespace CoOpHorror.Map
             {
                 if (room.Structure == StructureKind.None) continue;
                 var r = room.Rect;
-                var approaches = DoorApproaches(plan, room, 3f);
+                var approaches = DoorApproaches(plan, room, 2f);
                 if (room.Structure == StructureKind.PitHall)
                 {
-                    // a pit through the middle, a 4 m walkway around it, an island with a bridge or two, and a
+                    // a pit through the middle, a walkway around it, an island with a bridge or two, and a
                     // bridge straight across
-                    const float ring = 6.4f; // wide enough for a deck (4 m) and a walkway beside it
+                    const float ring = 4.6f; // wide enough for a deck (3 m) and a walkway beside it
                     var pit = Rect.MinMaxRect(r.xMin + ring, r.yMin + ring, r.xMax - ring, r.yMax - ring);
-                    var island = new Rect(pit.center.x - 2f, pit.center.y - 2f, 4f, 4f);
+                    var island = new Rect(pit.center.x - 1.2f, pit.center.y - 1.2f, 2.4f, 2.4f);
                     var bridgeAlongX = random.Next(2) == 0;
                     var bridges = new List<Rect>();
                     if (bridgeAlongX) bridges.Add(new Rect(pit.xMin - 0.2f, island.center.y - 0.8f, pit.width + 0.4f, 1.6f));
@@ -586,11 +586,16 @@ namespace CoOpHorror.Map
                 }
                 // decks along two walls; the first stops short of one end, where a straight ramp of stairs runs
                 // up along the wall onto it (the first layout that keeps every doorway approach clear)
-                const float deckDepth = 4f;
+                const float deckDepth = 3f;
                 var rampLength = MapPlan.DeckHeight / Mathf.Tan(30f * Mathf.Deg2Rad); // ~6.2 m at 30 degrees
                 var sides = new List<int> { 0, 1, 2, 3 };
                 Shuffle(sides, random);
-                foreach (var first in sides)
+                // 5 m cells put a doorway in the middle of every cell edge, so a ramp starting right at the far
+                // wall usually lands in a doorway's approach: if no side works, the ramp's foot moves 2.4 m in
+                var tries = new List<(int first, float foot)>();
+                foreach (var s in sides) tries.Add((s, 0.4f));
+                foreach (var s in sides) tries.Add((s, 2.4f));
+                foreach (var (first, foot) in tries)
                 {
                     var second = first < 2 ? 2 + random.Next(2) : random.Next(2);
                     // the first deck runs along its wall from the second deck's end and stops rampLength + 0.4 m
@@ -599,13 +604,13 @@ namespace CoOpHorror.Map
                     Rect deckA;
                     PlanRamp ramp;
                     const float width = 1.8f;
-                    var cut = rampLength + 0.4f;
+                    var cut = rampLength + foot;
                     if (first < 2)
                     {
                         var x = full.center.x;
                         var openNorth = second == 2; // the second deck is at the south end, the ramp at the north
                         deckA = openNorth ? Rect.MinMaxRect(full.xMin, full.yMin, full.xMax, full.yMax - cut) : Rect.MinMaxRect(full.xMin, full.yMin + cut, full.xMax, full.yMax);
-                        var bottom = new Vector3(x, 0f, openNorth ? r.yMax - 0.4f : r.yMin + 0.4f);
+                        var bottom = new Vector3(x, 0f, openNorth ? r.yMax - foot : r.yMin + foot);
                         var dir = openNorth ? Vector3.back : Vector3.forward;
                         ramp = new PlanRamp { Bottom = bottom, Direction = dir, Width = width, Length = rampLength, Rise = MapPlan.DeckHeight };
                     }
@@ -614,7 +619,7 @@ namespace CoOpHorror.Map
                         var z = full.center.y;
                         var openEast = second == 0;
                         deckA = openEast ? Rect.MinMaxRect(full.xMin, full.yMin, full.xMax - cut, full.yMax) : Rect.MinMaxRect(full.xMin + cut, full.yMin, full.xMax, full.yMax);
-                        var bottom = new Vector3(openEast ? r.xMax - 0.4f : r.xMin + 0.4f, 0f, z);
+                        var bottom = new Vector3(openEast ? r.xMax - foot : r.xMin + foot, 0f, z);
                         var dir = openEast ? Vector3.left : Vector3.right;
                         ramp = new PlanRamp { Bottom = bottom, Direction = dir, Width = width, Length = rampLength, Rise = MapPlan.DeckHeight };
                     }
@@ -713,7 +718,7 @@ namespace CoOpHorror.Map
 
         // ---------- 7. pits ----------
 
-        // Holes in the floor of ordinary rooms: one or two rectangles kept 2.6 m away from the walls, so a walkway
+        // Holes in the floor of ordinary rooms: one or two rectangles kept 1.2 m away from the walls, so a walkway
         // goes all round them and every doorway approach stays whole. Falling in is death.
         private static void Pits(MapPlan plan, System.Random random)
         {
@@ -728,11 +733,11 @@ namespace CoOpHorror.Map
             {
                 if (placed >= plan.Def.PitRooms) break;
                 var r = room.Rect;
-                const float inset = 2.6f;
+                const float inset = 1.2f;
                 var inner = Rect.MinMaxRect(r.xMin + inset, r.yMin + inset, r.xMax - inset, r.yMax - inset);
-                if (inner.width < 2.5f || inner.height < 2.5f) continue;
-                var w = Mathf.Lerp(2f, inner.width, 0.35f + 0.5f * (float)random.NextDouble());
-                var d = Mathf.Lerp(2f, inner.height, 0.35f + 0.5f * (float)random.NextDouble());
+                if (inner.width < 2.2f || inner.height < 2.2f) continue;
+                var w = Mathf.Lerp(1.4f, inner.width, 0.35f + 0.5f * (float)random.NextDouble());
+                var d = Mathf.Lerp(1.4f, inner.height, 0.35f + 0.5f * (float)random.NextDouble());
                 var x = Mathf.Lerp(inner.xMin, inner.xMax - w, (float)random.NextDouble());
                 var z = Mathf.Lerp(inner.yMin, inner.yMax - d, (float)random.NextDouble());
                 room.Holes.Add(new Rect(x, z, w, d));
@@ -768,15 +773,15 @@ namespace CoOpHorror.Map
                 var into = door.Into(room);
                 var c = room.Center;
                 var half = MapPlan.CorridorWidth / 2f;
-                // gap 1.4 m long, starting 0.7 m in from the doorway (within the arm: 8 m cell, 3 m middle)
-                var a = door.Mid + into * 0.7f;
-                var b = door.Mid + into * 2.1f;
+                // gap 0.9 m long, starting 0.3 m in from the doorway (within the 1.5 m arm: 5 m cell, 2 m middle)
+                var a = door.Mid + into * 0.3f;
+                var b = door.Mid + into * 1.2f;
                 Rect across;
                 if (door.AlongZ) across = Rect.MinMaxRect(Mathf.Min(a.x, b.x), c.z - half, Mathf.Max(a.x, b.x), c.z + half);
                 else across = Rect.MinMaxRect(c.x - half, Mathf.Min(a.z, b.z), c.x + half, Mathf.Max(a.z, b.z));
                 Rect bridge;
-                if (door.AlongZ) bridge = new Rect(across.xMin - 0.2f, c.z - 0.8f, across.width + 0.4f, 1.6f);
-                else bridge = new Rect(c.x - 0.8f, across.yMin - 0.2f, 1.6f, across.height + 0.4f);
+                if (door.AlongZ) bridge = new Rect(across.xMin - 0.2f, c.z - 0.6f, across.width + 0.4f, 1.2f);
+                else bridge = new Rect(c.x - 0.6f, across.yMin - 0.2f, 1.2f, across.height + 0.4f);
                 room.Holes.AddRange(Subtract(across, bridge));
                 room.Bridges.Add(bridge);
                 placed++;
