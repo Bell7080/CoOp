@@ -58,7 +58,7 @@ namespace CoOpHorror.Localization
             // HUD
             ["hud.health"] = "체력 {0} / {1}",
             ["hud.healthLabel"] = "HP",
-            ["hud.controls"] = "WASD 이동 · Shift 달리기 · Ctrl 웅크리기(숨기) · Space 점프 · 좌클릭 코 뻗기(꾹: 전력 흡수) · 우클릭 꾹: 전력 주입(송신기·가전·전등·CCTV) · V 무전 · F 손전등 · F1 개발 도구",
+            ["hud.controls"] = "WASD 이동 · Shift 달리기 · Ctrl 웅크리기(숨기) · Space 점프 · 좌클릭 코 뻗기(꾹: 전력 흡수) · 우클릭 꾹: 전력 주입(송신기·가전·전등·CCTV) · V 무전 · F 손전등 · Tab 꾹: 지도 · F1 개발 도구",
             ["hud.discharged"] = "방전되었습니다 — 유령이 되어 동료를 관전합니다",
             ["hud.cursorFree"] = "커서 해제됨 — 게임 화면을 클릭하면 조작으로 돌아갑니다",
             ["hud.scoreLine"] = "플레이어 {0}{1}   체력 {2}",
@@ -242,6 +242,7 @@ namespace CoOpHorror.Localization
 
             // Stage maps (Docs/MAP_GENERATION.md)
             ["map.banner"] = "{0} · 레벨 {1}",
+            ["map.unknown"] = "?",
             ["map.country.Korea"] = "한국",
             ["map.country.Japan"] = "일본",
             ["map.country.China"] = "중국",

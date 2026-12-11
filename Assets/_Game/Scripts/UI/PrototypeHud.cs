@@ -138,7 +138,7 @@ namespace CoOpHorror.UI
             staminaIcon = BoltIcon(staminaGroup, new Vector2(6, -6), 32f);
             staminaNumber = new RollingNumber(staminaGroup, "StaminaNumber", 3, 40, new Vector2(0, 1), new Vector2(52, 0), new Vector2(0, 1));
             staminaMax = MakeText("StaminaMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(60 + staminaNumber.Width, -staminaNumber.Height + 5), new Vector2(80, 24), new Vector2(0, 0), staminaGroup);
-            staminaMax.text = "/100";
+            staminaMax.text = "/" + Mathf.RoundToInt(FirstPersonController.StartMaxStamina);
             staminaMax.gameObject.AddComponent<Outline>().effectColor = Dim(StaminaGreen, 0.7f);
             healthNumber.Color = HealthRed;
             staminaNumber.Color = StaminaGreen;
@@ -258,11 +258,14 @@ namespace CoOpHorror.UI
             healthMax.color = Dim(red, 0.7f);
             foreach (var part in healthIcon) part.color = red;
 
-            var stamina = motor != null ? motor.Stamina : 1f;
+            var stamina = motor != null ? motor.Stamina : FirstPersonController.StartMaxStamina;
+            var staminaCap = motor != null ? motor.MaxStamina : FirstPersonController.StartMaxStamina;
+            var capText = "/" + Mathf.RoundToInt(staminaCap);
+            if (staminaMax.text != capText) staminaMax.text = capText;
             var tired = motor != null && motor.Exhausted;
             var green = tired ? Color.Lerp(StaminaGreen, new Color(1f, 0.5f, 0.2f), 0.6f + 0.4f * Mathf.PingPong(Time.time * 3f, 1f)) : StaminaGreen;
             staminaNumber.Color = green;
-            staminaNumber.Show(stamina * 100f);
+            staminaNumber.Show(stamina);
             staminaMax.color = Dim(green, 0.7f);
             foreach (var part in staminaIcon) part.color = green;
         }

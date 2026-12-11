@@ -107,6 +107,8 @@ namespace CoOpHorror.Player
                 var v = 1f - u;
                 curve[i] = v * v * start + 2f * v * u * control + u * u * last;
             }
+            if (avatar != null && avatar.IsOwnerView) KeepClearOfEye(curve, avatar.OwnBodyHidden ? 0 : anchor + 1, n);
+
             // Orientations by parallel transport along the curve (each segment turns from the previous one's
             // tangent to its own, keeping the resting twist between them), so the nose never twists flat.
             Quaternion previous = Quaternion.identity;
@@ -143,6 +145,39 @@ namespace CoOpHorror.Player
                     thickness *= 1f + 0.5f * Mathf.Exp(-Mathf.Pow((wave - 0.5f) * 6f, 2f));
                 }
                 s.localScale = new Vector3(thickness, 1f, thickness);
+            }
+        }
+
+        // The owner's camera sits just in front of the face (FirstPersonController.FaceOffset) - crouched, right
+        // under the snout - so the stretched nose (about 0.1 m thick) ran along just above or below the eye and
+        // the near plane cut it open: its lower part went missing and you looked into the tube (2026-12-10, 우성).
+        // Points of the curve are kept out of a cone around the view axis - EyeClearNear wide at the eye,
+        // narrowing to EyeClearFar a metre out - on the side the nose already is, so it passes around the camera
+        // (below it standing, above it crouched) and still reaches its goal. Crouched, the owner's head is hidden,
+        // so the nose's root segments (inside the snout) move too.
+        public const float EyeClearNear = 0.3f, EyeClearFar = 0.1f, EyeClearReach = 0.9f;
+        public static Transform OwnerEye;   // the owner's view (null: Camera.main)
+
+        private static void KeepClearOfEye(Vector3[] curve, int first, int n)
+        {
+            var eyeTransform = OwnerEye != null ? OwnerEye : Camera.main != null ? Camera.main.transform : null;
+            if (eyeTransform == null) return;
+            var eye = eyeTransform.position;
+            var forward = eyeTransform.forward;
+            // the side of the view axis the nose comes from (its root)
+            var rootOffset = curve[0] - eye;
+            var side = rootOffset - forward * Vector3.Dot(rootOffset, forward);
+            side = side.sqrMagnitude > 1e-6f ? side.normalized : -eyeTransform.up;
+            for (var i = Mathf.Max(0, first); i < n; i++)
+            {
+                var offset = curve[i] - eye;
+                var along = Vector3.Dot(offset, forward);
+                if (along < -0.1f) continue;   // behind the eye: never in view
+                var need = Mathf.Lerp(EyeClearNear, EyeClearFar, Mathf.Clamp01(along / EyeClearReach));
+                var perp = offset - forward * along;
+                if (perp.sqrMagnitude >= need * need) continue;
+                var dir = perp.sqrMagnitude > 1e-6f && Vector3.Dot(perp, side) > 0f ? perp.normalized : side;
+                curve[i] = eye + forward * along + dir * need;
             }
         }
 

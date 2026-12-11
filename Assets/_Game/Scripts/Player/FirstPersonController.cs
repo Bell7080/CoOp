@@ -23,10 +23,12 @@ namespace CoOpHorror.Player
         public const float Gravity = -20f;
         public const float MaxPitch = 85f;
         public const float LookSensitivity = 0.08f;
-        public const float StaminaDrain = 0.3f;     // per second while running (about 3.3 s from full)
-        public const float StaminaRegen = 0.07f;    // per second after the delay (about 14 s back to full)
+        // Stamina in points (2026-12-10, 우성: start at a max of about 30). MaxStamina can grow later (upgrades).
+        public const float StartMaxStamina = 30f;
+        public const float StaminaDrain = 15f;      // points per second while running (about 2 s from a full 30)
+        public const float StaminaRegen = 3f;       // points per second after the delay (about 10 s back to a full 30)
         public const float StaminaRegenDelay = 1.6f;
-        public const float StaminaResume = 0.35f;   // after running dry, wait until this much is back
+        public const float StaminaResume = 0.35f;   // after running dry, wait until this share of the max is back
         public const float CrouchSpeed = 1.0f;
         public const float StandHeight = 1.5f;      // CharacterController; the root sits 1 m above the feet
         public const float StandCenterY = -0.25f;
@@ -57,8 +59,9 @@ namespace CoOpHorror.Player
 
         public Transform AimPivot;
 
-        // Owner-local stamina 0..1 (presentation and movement only; not replicated).
-        public float Stamina { get; private set; } = 1f;
+        // Owner-local stamina in points, 0..MaxStamina (presentation and movement only; not replicated).
+        public float MaxStamina { get; private set; } = StartMaxStamina;
+        public float Stamina { get; private set; } = StartMaxStamina;
         public bool Boosted => Time.time < boostUntil;   // adrenaline: running costs no stamina
         private float boostUntil;
 
@@ -67,7 +70,7 @@ namespace CoOpHorror.Player
         public void BoostRpc(float seconds)
         {
             boostUntil = Time.time + seconds;
-            Stamina = 1f;
+            Stamina = MaxStamina;
             Exhausted = false;
         }
         public bool Exhausted { get; private set; }
@@ -306,8 +309,8 @@ namespace CoOpHorror.Player
             }
             else if (Time.time >= staminaRestAt)
             {
-                Stamina = Mathf.Min(1f, Stamina + StaminaRegen * dt);
-                if (Exhausted && Stamina >= StaminaResume) Exhausted = false;
+                Stamina = Mathf.Min(MaxStamina, Stamina + StaminaRegen * dt);
+                if (Exhausted && Stamina >= StaminaResume * MaxStamina) Exhausted = false;
             }
 
             var move = (transform.right * input.x + transform.forward * input.y);
