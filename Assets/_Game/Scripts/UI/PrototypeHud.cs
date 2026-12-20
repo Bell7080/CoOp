@@ -234,6 +234,8 @@ namespace CoOpHorror.UI
         private void UpdateVitals(PlayerHealth health, FirstPersonController motor)
         {
             var hp = health != null && health.IsSpawned ? health.Health.Value : 0;
+            var hpCap = "/" + (health != null && health.IsSpawned ? health.Max : PlayerHealth.MaxHealth);
+            if (healthMax.text != hpCap) healthMax.text = hpCap;
             if (lastHp >= 0f && hp < lastHp)
             {
                 hurt = Mathf.Clamp01(Mathf.Max(hurt, 0.55f + (lastHp - hp) / 40f));
@@ -357,7 +359,13 @@ namespace CoOpHorror.UI
                 case StagePhase.Escaped:
                     var aboard = health != null && stage.IsAboard(health.OwnerClientId);
                     banner = aboard ? GameText.Format("proto.escaped", stage.Earned.Value) : GameText.Get("proto.leftBehind");
+                    if (ShopArea.Instance != null && stage.ShopAt.Value > 0d) banner += "\n" + GameText.Format("proto.toShop", Mathf.CeilToInt(stage.ShopRemaining));
                     bannerColor = aboard ? new Color(0.45f, 1f, 0.6f) : new Color(1f, 0.35f, 0.25f);
+                    break;
+                case StagePhase.Shop:
+                    // for a few seconds after docking (the shop's boards show the money after that)
+                    if (stage.NetTime - stage.ShopAt.Value < 6d) banner = GameText.Format("proto.inShop", stage.Money.Value);
+                    bannerColor = new Color(1f, 0.85f, 0.35f);
                     break;
                 case StagePhase.Defeat:
                     banner = GameText.Get("proto.defeat");

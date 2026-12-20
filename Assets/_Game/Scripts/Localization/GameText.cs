@@ -79,6 +79,45 @@ namespace CoOpHorror.Localization
             ["proto.launching"] = "출발까지 {0}초 — 모두 우주선 안으로!",
             ["proto.escaped"] = "탈출 성공! 정산 {0}W",
             ["proto.leftBehind"] = "우주선이 떠났습니다… 전류가 바닥나고 있다",
+            ["proto.toShop"] = "{0}초 뒤 상점 도착",
+            ["proto.inShop"] = "상점 · 팀 돈 ${0} · 출발 버튼을 누르면 다음 판",
+
+            // Shop between stages (store), its gambling corner (gacha, pachinko)
+            ["store.moneyBoard"] = "팀 돈  ${0}",
+            ["store.healthBooster"] = "체력 증진제",
+            ["store.staminaBooster"] = "스태미나 증진제",
+            ["store.healthEffect"] = "최대 체력 +{0} (계속 유지)",
+            ["store.staminaEffect"] = "최대 스태미나 +{0} (계속 유지)",
+            ["store.buy"] = "${0} 구매",
+            ["store.tag"] = "{0}\n${1}",
+            ["store.noMoney"] = "돈이 부족합니다",
+            ["store.restocking"] = "재입고 중...",
+            ["store.depart"] = "출발 — 다음 판으로",
+            ["store.departHover"] = "누르면 바로 다음 판이 시작됩니다\n팀 돈과 강화는 그대로 유지",
+            ["gacha.name"] = "전기 뽑기",
+            ["gacha.hover"] = "한 번 ${0} · 꽝부터 ${1} 잭팟까지",
+            ["gacha.pull"] = "${0} 뽑기",
+            ["gacha.busy"] = "뽑는 중...",
+            ["gacha.nothing"] = "꽝...",
+            ["gacha.coins"] = "${0} 당첨",
+            ["gacha.stamina"] = "스태미나 +{0}!",
+            ["gacha.health"] = "체력 +{0}!",
+            ["gacha.jackpot"] = "잭팟! ${0}",
+            ["gacha.mega"] = "대박!! 체력 +{0} 스태미나 +{1}",
+            ["gacha.forOther"] = "{0} (뽑은 사람)",
+            ["pachinko.name"] = "전기 파칭코",
+            ["pachinko.hover"] = "구슬 하나 ${0} · 가운데는 $1, 양 끝은 ${1}",
+            ["pachinko.shoot"] = "${0} 구슬 발사",
+            ["pachinko.busy"] = "구슬 굴러가는 중...",
+            ["pachinko.win"] = "${0} 당첨",
+            ["pachinko.jackpot"] = "잭팟! ${0}",
+            ["pachinko.slot"] = "${0}",
+            ["pachinko.title"] = "두더지 대박",
+            ["gacha.sticker"] = "한 판 ${0}",
+            ["store.moneyScreen"] = "${0}",
+            ["store.poster1"] = "이번 주\n잭팟 3번!",
+            ["store.poster2"] = "외상 사절",
+            ["store.poster3"] = "전기 1W도\n돈이다",
             ["proto.defeat"] = "전원 방전 — 패배",
             ["proto.reviveProgress"] = "재세동 {0}% — 동료가 시체를 때리거나 우주선으로 옮겨야 합니다",
             ["proto.spectating"] = "유령 관전 중: 플레이어 {0} · 좌/우클릭: 전환",
@@ -223,6 +262,7 @@ namespace CoOpHorror.Localization
             ["dev.map"] = "맵 {0} · 시드 {1}",
             ["dev.toTransmitter"] = "송신기로 이동",
             ["dev.toShip"] = "우주선으로 이동",
+            ["dev.toShop"] = "상점으로 이동 (+$200)",
             ["dev.close"] = "닫기",
 
             // Appliances (placeholder set)
@@ -348,6 +388,20 @@ namespace CoOpHorror.Localization
 
         // Fusion Pixel is drawn on a 12 px grid: snap sizes so the glyphs stay crisp (12, 24, 36...).
         public static int PixelSize(int size) => Mathf.Max(12, Mathf.RoundToInt(size / 12f) * 12);
+
+        // The shop's signs and popups only: Do Hyeon, a bold sign-painter face (IBM Plex Sans KR fills the symbols it
+        // lacks). Everything else keeps UiFont.
+        private static Font shopFont;
+
+        public static Font ShopFont
+        {
+            get
+            {
+                if (Current is GameLanguage.Japanese or GameLanguage.ChineseSimplified) return UiFont;
+                if (shopFont == null) shopFont = Resources.Load<Font>("Fonts/Korean/DoHyeon-Regular");
+                return shopFont != null ? shopFont : UiFont;
+            }
+        }
 
         public static Font NumberFont
         {

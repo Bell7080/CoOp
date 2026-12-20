@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.23.0] - 2026-12-20
+
+ElecMole: shop between stages with a gambling corner
+
+### 변경
+
+- Shop between stages (StagePhase.Shop, ShopFlow): 8 s after an escape everyone, the dead and the left-behind included, is brought to the shop; the depart button starts the next stage with the team money and upgrades kept
+- Shelf boosters: max health +20 for $40, max stamina +10 for $30, kept across stages (PlayerHealth.HealthBonus, FirstPersonController.StaminaBonus); HUD shows the raised caps
+- Gambling corner: gacha machines ($5 a pull) and pachinko machines ($2 a ball)
+- Shop models made in Blender (tools/blender/make_shop.py), shop materials, the ceiling tile surface back from _Unused, shop room built by CoOp/Setup/Build ElecMole shop
+- Shop signs and popups use Do Hyeon with IBM Plex Sans KR as fallback (GameText.ShopFont); the rest of the game keeps its font
+- Dev tools: go to the shop with +$200; the hitbox audit also covers the shop
+
+### 검증
+
+- Git review only in this commit step: no compile, play check or Unity batch run (the Editor was open)
+
+### 남은 항목
+
+- Play check, hitbox audit and two-player (MPPM) run not done for this update
+- RoomLimits.ProtocolVersion left at 9 although the shop adds replicated values; players must be on the same version
+
+[개발 로그](Docs/Devlog/2026-12-20-v0.23.0.md)
+
 ## [0.22.0] - 2026-12-11
 
 ElecMole: smaller map (5 m cells, 2 m corridors), stamina points, nose clear of the eye, Tab map

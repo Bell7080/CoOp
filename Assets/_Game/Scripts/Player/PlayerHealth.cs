@@ -28,6 +28,11 @@ namespace CoOpHorror.Player
         public readonly NetworkVariable<int> Health = new(MaxHealth);
         public readonly NetworkVariable<bool> IsDead = new(false);
         public readonly NetworkVariable<int> ReviveCharge = new(0);
+        // Permanent max-health upgrades from the shop (health boosters, gacha prizes). Kept across stages.
+        public readonly NetworkVariable<int> HealthBonus = new(0);
+
+        // This player's health cap: MaxHealth plus the shop upgrades.
+        public int Max => MaxHealth + (IsSpawned ? HealthBonus.Value : 0);
 
         public static PlayerHealth Local { get; private set; }
         public event Action<int, int> HealthChanged;
@@ -159,11 +164,26 @@ namespace CoOpHorror.Player
             var body = Body;
             if (body != null && body.IsSpawned) body.NetworkObject.Despawn(true);
             ReviveCharge.Value = 0;
-            Health.Value = MaxHealth;
+            Health.Value = Max;
             IsDead.Value = false;
             if (TryGetComponent<PlayerNose>(out var nose)) { nose.ServerDetach(); nose.ServerTake(nose.Energy.Value); }
             if (TryGetComponent<PlayerFlashlight>(out var torch)) torch.On.Value = false;
             RespawnRpc(position, transform.eulerAngles.y);
+        }
+
+        // Server only: a shop upgrade. The new room is filled straight away.
+        public void ServerAddMaxHealth(int amount)
+        {
+            if (!IsServer || !IsSpawned || amount <= 0) return;
+            HealthBonus.Value += amount;
+            if (!IsDead.Value) Health.Value = Mathf.Min(Max, Health.Value + amount);
+        }
+
+        // Server only: moves a living player (the trip to the shop).
+        public void ServerTeleport(Vector3 position, float yaw)
+        {
+            if (!IsServer || !IsSpawned) return;
+            RespawnRpc(position, yaw);
         }
 
         // Server only. Brings the player back, at their body when it exists (atBody) or at position.
@@ -191,7 +211,7 @@ namespace CoOpHorror.Player
             reviving = false;
             if (!IsSpawned) yield break;
             ReviveCharge.Value = 0;
-            Health.Value = Mathf.Clamp(health, 1, MaxHealth);
+            Health.Value = Mathf.Clamp(health, 1, Max);
             IsDead.Value = false;
         }
 

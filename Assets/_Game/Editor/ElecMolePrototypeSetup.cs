@@ -61,6 +61,7 @@ namespace CoOpHorror.Editor
             BakeNavMesh(map);
             BuildGameplay(sun, Array.Empty<Light>());
             BuildMapKit(prefabs, map);
+            BuildShop(); // the shop between stages, far south of the map (ElecMoleShop.cs)
             ElecMoleHitboxes.FitShip(); // HIGHEST RULE (AGENTS.md): the cabin's colliders are its own meshes
             Ensure<PrototypeHud>("PrototypeHud");
             Ensure<ChargeGaugeHud>("ChargeGaugeHud");

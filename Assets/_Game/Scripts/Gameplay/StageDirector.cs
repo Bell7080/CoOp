@@ -4,13 +4,15 @@ using UnityEngine;
 
 namespace CoOpHorror.Gameplay
 {
-    public enum StagePhase : byte { Exploring, Blackout, Launching, Escaped, Defeat }
+    public enum StagePhase : byte { Exploring, Blackout, Launching, Escaped, Defeat, Shop }
 
     // Host-owned stage flow: exploration (fill the transmitter; once it is full the launch button works and the
     // surplus can be exchanged for money) -> launch pressed: the transmitter fires, the facility blacks out and
     // the countdown runs -> escape. (StagePhase.Blackout is no longer entered; kept for the enum's order.)
     // Everyone dead at any point is a defeat. Players left outside when the ship leaves lose their link to the
     // ship's power and slowly die. Every peer applies the matching lighting from the replicated phase.
+    // A few seconds after the escape the ship docks at the shop (ShopFlow, StagePhase.Shop): everyone, the dead
+    // and the left-behind too, is brought there; the depart button starts the next stage with the money kept.
     public sealed class StageDirector : NetworkBehaviour
     {
         public const float LaunchWait = 10f;           // countdown when pressed before everyone is aboard
@@ -53,6 +55,14 @@ namespace CoOpHorror.Gameplay
         }
         public NetworkList<ulong> Aboard; // OwnerClientIds inside the ship when it left
 
+        // Seconds from the escape to the trip to the shop.
+        public const float ShopDelay = 8f;
+        public readonly NetworkVariable<double> ShopAt = new(0d);
+        public float ShopRemaining => Mathf.Max(0f, (float)(ShopAt.Value - NetTime));
+        // Host: the team's money handed over to the next stage (the shop's depart button restarts the scene
+        // objects, this one included). Read once in OnNetworkSpawn.
+        public static int CarryMoney;
+
         private float[] roomIntensity;
         private float sunIntensity;
         private Color ambient;
@@ -89,7 +99,9 @@ namespace CoOpHorror.Gameplay
             LaunchAt.Value = 0d;
             Earned.Value = 0;
             Level.Value = Mathf.Max(1, CoOpHorror.Map.StageMap.NextLevel); // the dev tools' "next level" survives the restart
-            Money.Value = 0;
+            Money.Value = Mathf.Max(0, CarryMoney);
+            CarryMoney = 0;
+            ShopAt.Value = 0d;
             Aboard.Clear();
         }
 
@@ -156,7 +168,7 @@ namespace CoOpHorror.Gameplay
         private void ServerTick()
         {
             var phase = Phase.Value;
-            if (phase == StagePhase.Defeat) return;
+            if (phase == StagePhase.Defeat || phase == StagePhase.Shop) return;
 
             var anyPlayer = false;
             var anyAlive = false;
@@ -172,6 +184,11 @@ namespace CoOpHorror.Gameplay
 
             if (phase == StagePhase.Escaped)
             {
+                if (ShopArea.Instance != null && ShopAt.Value > 0d && NetTime >= ShopAt.Value)
+                {
+                    ShopFlow.ServerEnterShop();
+                    return;
+                }
                 if (Time.time < nextDrain) return;
                 nextDrain = Time.time + DrainInterval;
                 foreach (var p in PlayerHealth.All)
@@ -222,6 +239,7 @@ namespace CoOpHorror.Gameplay
             Earned.Value = earned;
             if (Transmitter.Instance != null) Transmitter.Instance.ServerFinish();
             Phase.Value = aliveAboard > 0 ? StagePhase.Escaped : StagePhase.Defeat;
+            if (aliveAboard > 0) ShopAt.Value = NetTime + ShopDelay;
             Debug.Log($"[ElecMole] Ship left with {aliveAboard} living player(s) aboard");
         }
 

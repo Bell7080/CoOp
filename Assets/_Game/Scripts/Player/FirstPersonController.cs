@@ -62,6 +62,9 @@ namespace CoOpHorror.Player
         // Owner-local stamina in points, 0..MaxStamina (presentation and movement only; not replicated).
         public float MaxStamina { get; private set; } = StartMaxStamina;
         public float Stamina { get; private set; } = StartMaxStamina;
+        // Permanent max-stamina upgrades from the shop, in points (host-written, kept across stages). The owner
+        // folds it into MaxStamina each frame (and gets the new points straight away).
+        public readonly NetworkVariable<float> StaminaBonus = new(0f);
         public bool Boosted => Time.time < boostUntil;   // adrenaline: running costs no stamina
         private float boostUntil;
 
@@ -299,6 +302,14 @@ namespace CoOpHorror.Player
             if (Flat.Value != flat) Flat.Value = flat;
             ApplyStance(); // resize before this frame's movement, not one frame later
             if (ViewLocked) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); }
+
+            var cap = StartMaxStamina + Mathf.Max(0f, StaminaBonus.Value);
+            if (!Mathf.Approximately(cap, MaxStamina))
+            {
+                if (cap > MaxStamina) Stamina += cap - MaxStamina;
+                MaxStamina = cap;
+                Stamina = Mathf.Min(Stamina, MaxStamina);
+            }
 
             var running = run && !Exhausted && !Slowed && input != Vector2.zero;
             if (running)
