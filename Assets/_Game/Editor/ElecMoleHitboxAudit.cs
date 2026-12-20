@@ -70,6 +70,18 @@ namespace CoOpHorror.Editor
                 }
                 Line(sb, flagged, Measure(go, name, null));
             }
+            // the shop between stages: its room and every machine in it
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (!root.name.StartsWith("Proto_Shop", System.StringComparison.Ordinal)) continue;
+                if (root.GetComponent<ShopArea>() == null) { Line(sb, flagged, Measure(root, root.name, null)); continue; }
+                foreach (Transform child in root.transform)
+                {
+                    var solid = child.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger).ToList();
+                    if (solid.Count == 0 && child.GetComponentInChildren<Renderer>() == null) continue;
+                    Line(sb, flagged, RunOn(root.name + "/" + child.name, solid, Visible(child)));
+                }
+            }
             foreach (var guid in AssetDatabase.FindAssets("t:HullSet", new[] { ElecMoleHitboxes.SkinnedDir }))
             {
                 var set = AssetDatabase.LoadAssetAtPath<HullSet>(AssetDatabase.GUIDToAssetPath(guid));

@@ -129,8 +129,8 @@ namespace CoOpHorror.Gameplay
             if (Item.Value == SupplyItem.Medkit)
             {
                 var health = who.GetComponent<PlayerHealth>();
-                if (health == null || health.IsDead.Value || health.Health.Value >= PlayerHealth.MaxHealth) return;
-                health.Health.Value = Mathf.Min(PlayerHealth.MaxHealth, health.Health.Value + MedkitHeal);
+                if (health == null || health.IsDead.Value || health.Health.Value >= health.Max) return;
+                health.Health.Value = Mathf.Min(health.Max, health.Health.Value + MedkitHeal);
             }
             else
             {

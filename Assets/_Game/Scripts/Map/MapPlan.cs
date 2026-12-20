@@ -8,22 +8,24 @@ namespace CoOpHorror.Map
     // The layout of one stage map, worked out from (seed, country, level) by MapGenerator. Every peer builds the
     // same plan from the replicated seed, so walls, floors, holes and furniture line up without being sent;
     // only the networked things (appliances, lamps, CCTV, doors, creatures) are spawned by the host.
-    // World layout: 8 m cells east of the crashed ship. Cell (0, EntranceRow) opens onto the ship's door.
+    // World layout: 5 m cells east of the crashed ship. Cell (0, EntranceRow) opens onto the ship's door.
     // (2026-11-29: was 12 m; rooms read as empty halls. A single cell is now a real-sized room, a merged pair a
     // 16 x 8 m shop / restaurant / office, a tall hall 3 x 3 cells = the same 24 m as before.)
     public sealed class MapPlan
     {
-        public const float Cell = 8f;
+        // (2026-12-10, 우성: rooms, corridors and halls were uselessly wide: 8 m -> 5 m cells, 3 m -> 2 m corridors
+        // and doorways. A single cell is a small real room, a merged pair 10 x 5 m, a tall hall 3 x 3 cells = 15 m.)
+        public const float Cell = 5f;
         public const int StructureCells = 3;       // tall halls are StructureCells x StructureCells
         public const float StoreyHeight = 4f;      // ordinary rooms (shops, offices, restaurants, storage, garages, corridors, lobby)
         public const float HomeHeight = 3f;        // homes: living rooms, bedrooms, kitchens, dining rooms, baths (2026-11-29)
         public const float TallHeight = 8f;        // structure halls
         public const float DeckHeight = 3.6f;      // decks and catwalks in the tall halls
-        public const float DoorWidth = 3f;         // doorways between rooms (swing doors fit them)
-        public const float InnerDoorWidth = 2f;    // doorways inside a room (side rooms)
+        public const float DoorWidth = 2f;         // doorways between rooms (swing doors fit them)
+        public const float InnerDoorWidth = 1.1f;  // doorways inside a room (side rooms)
         public const float DoorHeight = 2.4f;      // every doorway (was 3.2; the 3 m homes need it, one door leaf fits all)
         public const float WallThickness = 0.4f;
-        public const float CorridorWidth = 3f;     // no narrower than a doorway (the swing doors are 3 m)
+        public const float CorridorWidth = 2f;     // no narrower than a doorway (the swing doors are 2 m)
         public const float PitDepth = 12f;         // visible shaft; falling past PlayerHealth.FallKillHeight kills
 
         // The ship's cell (static, built in the scene) and its door in the east wall.

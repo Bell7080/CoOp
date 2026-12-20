@@ -343,7 +343,7 @@ namespace CoOpHorror.Map
 
         // ---------------- corridors ----------------
 
-        // A corridor cell is a 4 m cross: the middle square, an arm to every doorway, the rest filled in.
+        // A corridor cell is a cross (CorridorWidth wide): the middle square, an arm to every doorway, the rest filled in.
         public static List<Rect> CorridorSolids(MapPlan plan, PlanRoom room)
         {
             var list = new List<Rect>();
@@ -1192,7 +1192,7 @@ namespace CoOpHorror.Map
             // (2026-11-29: the map is darker - the player has a flashlight. The lobby is always lit; a small room
             // gets a lamp one time in three (two in three next to the lobby, so the way back to the ship and
             // the transmitter is never all dark); a merged room 1-2, a tall hall 2-3; corridor lamps at least
-            // 14 m apart, so most corridor cells have none.)
+            // 9 m apart since the 5 m cells, so most corridor cells have none.)
             var corridorLamps = new List<Vector2>();
             var lampOrder = new List<PlanRoom>(plan.Rooms);
             lampOrder.Sort((a, b) => a.Depth.CompareTo(b.Depth) != 0 ? a.Depth.CompareTo(b.Depth) : a.Index.CompareTo(b.Index));
@@ -1228,7 +1228,7 @@ namespace CoOpHorror.Map
                     {
                         var c = r.center;
                         var near = false;
-                        foreach (var q in corridorLamps) if ((q - c).sqrMagnitude < 14f * 14f) { near = true; break; }
+                        foreach (var q in corridorLamps) if ((q - c).sqrMagnitude < 9f * 9f) { near = true; break; }
                         if (!near) { Add(c); if (spots.Count > 0) corridorLamps.Add(new Vector2(spots[0].x, spots[0].z)); }
                     }
                     else if (room.Entrance) Add(r.center);

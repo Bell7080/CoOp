@@ -148,23 +148,15 @@ namespace CoOpHorror.Testing
         // Quick restart (host): the stage starts over in the same room, without reconnecting. Every object
         // placed in the scene is despawned and spawned again (each resets itself in OnNetworkSpawn), bodies are
         // removed, and every player is put back at a spawn slot alive, full health, with an empty tank.
-        private static void QuickRestart()
+        private static void QuickRestart() => ShopFlow.ServerRestart();
+
+        // Straight to the shop with $200 to spend (host).
+        private static void GoToShop()
         {
-            var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.IsServer) return;
-            // (the stage map is a scene object too: it draws a new random map from StageMap.NextLevel/NextCountry)
-            foreach (var body in new System.Collections.Generic.List<Corpse>(Corpse.Bodies))
-                if (body != null && body.IsSpawned) body.NetworkObject.Despawn(true);
-            var sceneObjects = new System.Collections.Generic.List<NetworkObject>();
-            foreach (var obj in nm.SpawnManager.SpawnedObjectsList)
-                if (obj != null && obj.IsSceneObject == true) sceneObjects.Add(obj);
-            foreach (var p in PlayerHealth.All)
-                if (p != null && p.IsSpawned && p.TryGetComponent<PlayerInteractor>(out var who)) who.ServerLetGoOfEverything();
-            foreach (var obj in sceneObjects) obj.Despawn(false);
-            foreach (var obj in sceneObjects) obj.Spawn();
-            foreach (var p in PlayerHealth.All)
-                if (p != null && p.IsSpawned) p.ServerResetForRestart(RoomController.PickRespawnPosition(p.transform));
-            Debug.Log($"[ElecMole] Quick restart: respawned {sceneObjects.Count} scene objects");
+            var stage = StageDirector.Instance;
+            if (!IsHost || stage == null || !stage.IsSpawned || ShopArea.Instance == null) return;
+            stage.ServerAddMoney(200);
+            ShopFlow.ServerEnterShop();
         }
 
         private static void ChargeEverything()
@@ -268,7 +260,7 @@ namespace CoOpHorror.Testing
             rect.SetParent(canvas.transform, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(-20f, -20f);
-            rect.sizeDelta = new Vector2(360f, 760f);
+            rect.sizeDelta = new Vector2(360f, 800f);
             panel.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.05f, 0.92f);
             var layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(12, 12, 12, 12);
@@ -311,6 +303,7 @@ namespace CoOpHorror.Testing
 
             Button(rect, GameText.Get("dev.toTransmitter"), GoToTransmitter);
             Button(rect, GameText.Get("dev.toShip"), GoToShip);
+            Button(rect, GameText.Get("dev.toShop"), GoToShop);
             Button(rect, GameText.Get("dev.close"), () => SetOpen(false));
             canvas.enabled = false;
         }

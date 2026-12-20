@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.23.0] - 2026-12-20
+
+ElecMole: shop between stages with a gambling corner
+
+### 변경
+
+- Shop between stages (StagePhase.Shop, ShopFlow): 8 s after an escape everyone, the dead and the left-behind included, is brought to the shop; the depart button starts the next stage with the team money and upgrades kept
+- Shelf boosters: max health +20 for $40, max stamina +10 for $30, kept across stages (PlayerHealth.HealthBonus, FirstPersonController.StaminaBonus); HUD shows the raised caps
+- Gambling corner: gacha machines ($5 a pull) and pachinko machines ($2 a ball)
+- Shop models made in Blender (tools/blender/make_shop.py), shop materials, the ceiling tile surface back from _Unused, shop room built by CoOp/Setup/Build ElecMole shop
+- Shop signs and popups use Do Hyeon with IBM Plex Sans KR as fallback (GameText.ShopFont); the rest of the game keeps its font
+- Dev tools: go to the shop with +$200; the hitbox audit also covers the shop
+
+### 검증
+
+- Git review only in this commit step: no compile, play check or Unity batch run (the Editor was open)
+
+### 남은 항목
+
+- Play check, hitbox audit and two-player (MPPM) run not done for this update
+- RoomLimits.ProtocolVersion left at 9 although the shop adds replicated values; players must be on the same version
+
+[개발 로그](Docs/Devlog/2026-12-20-v0.23.0.md)
+
+## [0.22.0] - 2026-12-11
+
+ElecMole: smaller map (5 m cells, 2 m corridors), stamina points, nose clear of the eye, Tab map
+
+### 변경
+
+- Map scale: 8 m -> 5 m cells, corridors and doorways 3 m -> 2 m, inner doorways 1.1 m, tall halls 3x3 cells = 15 m, baths 2.4 x 1.3 m, smaller pit island and decks; swing door prefabs rebuilt from MapPlan.DoorWidth; the ship is unchanged
+- Stamina in points: starts at a max of 30 (FirstPersonController.StartMaxStamina, MaxStamina can grow later), about 2 s of running from full, about 10 s back; HUD shows /30
+- First person: the stretched nose no longer cuts through the camera (MoleRig.KeepClearOfEye keeps it out of a cone around the view axis)
+- Tab map (hold Tab, PlayerMapView): R.E.P.O.-style analog camcorder/CRT look (Resources/MapCamcorder.shader) in a plastic monitor case; only visited rooms outlined, the current room filled, unvisited rooms behind a doorway as ?, player-centred and rotated with the view; a deck page in halls with decks, switched by height; only appliances the player has aimed at (yellow outline) appear as dots
+
+### 검증
+
+- Batch-mode captures of the Tab map pages and of the first-person nose (local capture tools)
+- Compile and play check left to 우성's play test (not run in this commit step)
+
+### 남은 항목
+
+- Hitbox audit and two-player (MPPM) run not done for this update
+- The Tab map was only seen locally; it sends nothing over the network
+
+[개발 로그](Docs/Devlog/2026-12-11-v0.22.0.md)
+
 ## [0.21.0] - 2026-12-09
 
 ElecMole: clock spider webs, thread drop, ringing latch, four-joint legs

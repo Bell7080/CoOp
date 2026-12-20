@@ -96,7 +96,7 @@ namespace CoOpHorror.UI
             if (bound == null) return;
 
             healthText.enabled = !PrototypeHud.Visible;
-            healthText.text = GameText.Format("hud.health", bound.Health.Value, PlayerHealth.MaxHealth);
+            healthText.text = GameText.Format("hud.health", bound.Health.Value, bound.Max);
             healthText.color = bound.Health.Value > 30 ? new Color(0.9f, 0.96f, 0.95f) : new Color(1f, 0.4f, 0.35f);
             var paused = !FirstPersonController.CursorCaptured;
             centerText.text = bound.IsDead.Value ? GameText.Get("hud.discharged") : paused ? GameText.Get("hud.cursorFree") : "";

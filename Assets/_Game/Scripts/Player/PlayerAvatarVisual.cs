@@ -101,6 +101,12 @@ namespace CoOpHorror.Player
 
         public Color NoseColor => noseColor;
 
+        // This mole is the local player's own (seen from its first-person camera).
+        public bool IsOwnerView => isOwnerView;
+
+        // Crouched, the owner sees only the shadow of their own body and head (HideOwnBodyWhileCrouched).
+        public bool OwnBodyHidden => ownBodyHidden;
+
         // While power flows through the nose (PlayerNose) it glows in this colour, pulsing.
         public Color? NoseFlowTint { get; set; }
 
