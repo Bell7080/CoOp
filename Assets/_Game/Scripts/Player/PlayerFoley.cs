@@ -6,6 +6,7 @@ namespace CoOpHorror.Player
     // Every peer hears the observed players. Cosmetic cadence does not send movement/gameplay RPCs.
     public sealed class PlayerFoley : MonoBehaviour
     {
+        public const float RubberSoles=0.6f; // footstep noise radius with rubber soles (shop): -40 %
         private FirstPersonController motor;
         private PlayerHealth health;
         private Vector3 previous;
@@ -37,10 +38,11 @@ namespace CoOpHorror.Player
             stride%=1f;StepPhase=Mathf.Floor(StepPhase)+1f+stride;
             var stage=StageDirector.Instance;
             var metal=stage!=null&&position.x>=stage.ShipMin.x&&position.x<=stage.ShipMax.x&&position.z>=stage.ShipMin.z&&position.z<=stage.ShipMax.z;
-            var volume=motor.Crouched.Value?0.09f:speed>FirstPersonController.WalkSpeed+0.6f?0.42f:0.24f;
+            var soles=PlayerItems.Level(this,Perk.RubberSoles)>0?RubberSoles:1f; // rubber soles (shop): quieter steps
+            var volume=(motor.Crouched.Value?0.09f:speed>FirstPersonController.WalkSpeed+0.6f?0.42f:0.24f)*Mathf.Lerp(1f,soles,0.5f);
             ProtoAudio.PlayPitched(metal?ProtoSound.FootstepMetal:ProtoSound.FootstepConcrete,floor.point,volume,Random.Range(0.92f,1.08f));
             // Host: footsteps are a noise the fan crawler hunts by (crouching is silent).
-            if(motor.IsServer&&!motor.Crouched.Value)Noise.Emit(floor.point,speed>FirstPersonController.WalkSpeed+0.6f?Noise.RunRadius:Noise.WalkRadius,NoiseKind.Footstep);
+            if(motor.IsServer&&!motor.Crouched.Value)Noise.Emit(floor.point,(speed>FirstPersonController.WalkSpeed+0.6f?Noise.RunRadius:Noise.WalkRadius)*soles,NoiseKind.Footstep);
         }
     }
 }

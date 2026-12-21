@@ -6,8 +6,14 @@ using UnityEngine;
 namespace CoOpHorror.Gameplay
 {
     public enum SupplyPhase : byte { Idle, Incoming, Open }
-    public enum SupplyItem : byte { Medkit, Adrenaline }
-    public enum SupplyCategory : byte { Medical }
+    // Only append (sent over the network as bytes).
+    public enum SupplyItem : byte
+    {
+        Medkit, Adrenaline,
+        DecoyBulb, DecoyCassette, Emp, Mat, Breaker, Clamp, DoorLock, PortableBattery,   // v0.25: shop consumables, dearer
+        Horn,                                                                            // v0.25: the ship's horn (no drop)
+    }
+    public enum SupplyCategory : byte { Medical, Tools, Defense, Ship }
 
     // Item support station: a drop box out in the facility. Someone in the ship buys an item on the ship's
     // supply terminal (paid with the team's money); a few seconds later the box's beacon spins, its hatch flips up
@@ -17,44 +23,107 @@ namespace CoOpHorror.Gameplay
     public sealed class SupplyStation : Interactable
     {
         public const float IncomingSeconds = 5f;
+        public const float FastIncomingSeconds = 2f;   // with fast delivery (ship upgrade)
+        public const float TerminalMarkup = 1.2f;      // consumables cost a fifth more out here than in the shop
+        public static float Incoming => StageDirector.Has(ShipUpgrade.FastDelivery) ? FastIncomingSeconds : IncomingSeconds;
         public const int MedkitHeal = 40;
         public const float AdrenalineSeconds = 20f;
 
         // What the ship's supply terminal sells, in list order, and the prices in dollars (the team's money,
         // exchanged from surplus power at the transmitter).
-        public static readonly SupplyItem[] Catalog = { SupplyItem.Medkit, SupplyItem.Adrenaline };
-
-        public static int Price(SupplyItem item) => item switch
+        public static readonly SupplyItem[] Catalog =
         {
-            SupplyItem.Medkit => 40,
-            _ => 25,
+            SupplyItem.Medkit, SupplyItem.Adrenaline,
+            SupplyItem.DecoyBulb, SupplyItem.DecoyCassette, SupplyItem.Emp, SupplyItem.Breaker,
+            SupplyItem.Mat, SupplyItem.Clamp, SupplyItem.DoorLock, SupplyItem.PortableBattery,
+            SupplyItem.Horn,
         };
 
-        public static string NameKey(SupplyItem item) => item switch
+        // The shop good a consumable here is (its price, name, effect and slot item).
+        public static ShopGood? Good(SupplyItem item) => item switch
         {
-            SupplyItem.Medkit => "supply.medkit",
-            _ => "supply.adrenaline",
+            SupplyItem.DecoyBulb => ShopGood.DecoyBulb,
+            SupplyItem.DecoyCassette => ShopGood.DecoyCassette,
+            SupplyItem.Emp => ShopGood.Emp,
+            SupplyItem.Mat => ShopGood.Mat,
+            SupplyItem.Breaker => ShopGood.Breaker,
+            SupplyItem.Clamp => ShopGood.Clamp,
+            SupplyItem.DoorLock => ShopGood.DoorLock,
+            SupplyItem.PortableBattery => ShopGood.PortableBattery,
+            _ => null,
         };
 
-        public static string EffectKey(SupplyItem item) => item switch
+        public static int Price(SupplyItem item)
         {
-            SupplyItem.Medkit => "hover.medkitEffect",
-            _ => "hover.adrenalineEffect",
-        };
+            var good = Good(item);
+            if (good.HasValue) return Mathf.RoundToInt(ShopShelfItem.Price(good.Value) * TerminalMarkup);
+            return item switch
+            {
+                SupplyItem.Medkit => 40,
+                SupplyItem.Horn => 0,
+                _ => 25,
+            };
+        }
+
+        public static string NameKey(SupplyItem item)
+        {
+            var good = Good(item);
+            if (good.HasValue) return ShopShelfItem.NameKey(good.Value);
+            return item switch
+            {
+                SupplyItem.Medkit => "supply.medkit",
+                SupplyItem.Horn => "supply.horn",
+                _ => "supply.adrenaline",
+            };
+        }
+
+        // The terminal's footer line for an item.
+        public static string Effect(SupplyItem item)
+        {
+            var good = Good(item);
+            if (good.HasValue) return ShopShelfItem.Effect(good.Value, PlayerItems.Local);
+            return item switch
+            {
+                SupplyItem.Medkit => GameText.Get("hover.medkitEffect"),
+                SupplyItem.Horn => GameText.Get(StageDirector.Has(ShipUpgrade.Horn) ? "supply.hornEffect" : "supply.hornLocked"),
+                _ => GameText.Get("hover.adrenalineEffect"),
+            };
+        }
 
         // The terminal's tabs, in order, and which tab each item is listed under.
-        public static readonly SupplyCategory[] Categories = { SupplyCategory.Medical };
-        public static SupplyCategory Category(SupplyItem item) => SupplyCategory.Medical;
-        public static string CategoryKey(SupplyCategory category) => "shop.tabMedical";
+        public static readonly SupplyCategory[] Categories = { SupplyCategory.Medical, SupplyCategory.Tools, SupplyCategory.Defense, SupplyCategory.Ship };
+        public static SupplyCategory Category(SupplyItem item) => item switch
+        {
+            SupplyItem.Medkit or SupplyItem.Adrenaline => SupplyCategory.Medical,
+            SupplyItem.DecoyBulb or SupplyItem.DecoyCassette or SupplyItem.Breaker or SupplyItem.PortableBattery => SupplyCategory.Tools,
+            SupplyItem.Horn => SupplyCategory.Ship,
+            _ => SupplyCategory.Defense,
+        };
+        public static string CategoryKey(SupplyCategory category) => category switch
+        {
+            SupplyCategory.Tools => "shop.tabTools",
+            SupplyCategory.Defense => "shop.tabDefense",
+            SupplyCategory.Ship => "shop.tabShip",
+            _ => "shop.tabMedical",
+        };
+
+        // Not a drop: done at once from the terminal.
+        public static bool Instant(SupplyItem item) => item == SupplyItem.Horn;
 
         // Can this be ordered now?
-        public bool Available(SupplyItem item) => true;
+        public bool Available(SupplyItem item)
+        {
+            if (item != SupplyItem.Horn) return true;
+            var stage = StageDirector.Instance;
+            return stage != null && stage.HasUpgrade(ShipUpgrade.Horn) && stage.NetTime >= stage.HornReadyAt.Value;
+        }
 
         public static SupplyStation Instance { get; private set; }
 
         public Transform Hatch;        // pivot on the top edge, opens about local X
         public Transform Tray;         // slides out along local Z
         public GameObject MedkitModel, AdrenalineModel;
+        public GameObject[] ItemModels = System.Array.Empty<GameObject>();   // by SupplyItem (v0.25 consumables on the tray)
         public Renderer Lamp;
         public Light Beacon;
 
@@ -117,7 +186,7 @@ namespace CoOpHorror.Gameplay
             if (!IsSpawned) return string.Empty;
             return Phase.Value switch
             {
-                SupplyPhase.Open => GameText.Get(NameKey(Item.Value)) + "\n" + GameText.Get(EffectKey(Item.Value)),
+                SupplyPhase.Open => GameText.Get(NameKey(Item.Value)) + "\n" + Effect(Item.Value),
                 SupplyPhase.Incoming => GameText.Get("supply.sending"),
                 _ => GameText.Get("hover.supplyIdle"),
             };
@@ -126,7 +195,14 @@ namespace CoOpHorror.Gameplay
         public override void ServerUse(PlayerInteractor who)
         {
             if (Phase.Value != SupplyPhase.Open) return;
-            if (Item.Value == SupplyItem.Medkit)
+            var good = Good(Item.Value);
+            if (good.HasValue)
+            {
+                // a consumable: into one of the slots, or it stays on the tray
+                var items = who.GetComponent<PlayerItems>();
+                if (items == null || !items.ServerGive(ShopShelfItem.Consumable(good.Value))) { FullRpc(who.OwnerClientId); return; }
+            }
+            else if (Item.Value == SupplyItem.Medkit)
             {
                 var health = who.GetComponent<PlayerHealth>();
                 if (health == null || health.IsDead.Value || health.Health.Value >= health.Max) return;
@@ -142,12 +218,18 @@ namespace CoOpHorror.Gameplay
             PhaseStart.Value = NetTime;
         }
 
+        [Rpc(SendTo.ClientsAndHost)]
+        private void FullRpc(ulong client)
+        {
+            if (NetworkManager.LocalClientId == client) CoOpHorror.UI.ItemHud.Notice(GameText.Get("store.slotsFull"), true);
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
             var phase = Phase.Value;
             var elapsed = (float)(NetTime - PhaseStart.Value);
-            if (IsServer && phase == SupplyPhase.Incoming && elapsed >= IncomingSeconds)
+            if (IsServer && phase == SupplyPhase.Incoming && elapsed >= Incoming)
             {
                 Phase.Value = SupplyPhase.Open;
                 PhaseStart.Value = NetTime;
@@ -161,6 +243,8 @@ namespace CoOpHorror.Gameplay
             var showItem = phase == SupplyPhase.Open || open > 0.01f && phase != SupplyPhase.Idle;
             if (MedkitModel != null) MedkitModel.SetActive(showItem && Item.Value == SupplyItem.Medkit);
             if (AdrenalineModel != null) AdrenalineModel.SetActive(showItem && Item.Value == SupplyItem.Adrenaline);
+            for (var i = 0; i < ItemModels.Length; i++)
+                if (ItemModels[i] != null) ItemModels[i].SetActive(showItem && (int)Item.Value == i);
 
             // beeping and a spinning amber beacon while the drop is on its way
             if (phase == SupplyPhase.Incoming && Time.time >= nextBeep)

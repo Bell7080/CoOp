@@ -58,7 +58,7 @@ namespace CoOpHorror.Localization
             // HUD
             ["hud.health"] = "체력 {0} / {1}",
             ["hud.healthLabel"] = "HP",
-            ["hud.controls"] = "WASD 이동 · Shift 달리기 · Ctrl 웅크리기(숨기) · Space 점프 · 좌클릭 코 뻗기(꾹: 전력 흡수) · 우클릭 꾹: 전력 주입(송신기·가전·전등·CCTV) · V 무전 · F 손전등 · Tab 꾹: 지도 · F1 개발 도구",
+            ["hud.controls"] = "WASD 이동 · Shift 달리기 · Ctrl 웅크리기(숨기) · Space 점프 · 좌클릭 코 뻗기(꾹: 전력 흡수) · 우클릭 꾹: 전력 주입(송신기·가전·전등·CCTV) · 1~4 소모품 고르기 · R 소모품 쓰기 · 우클릭: 괴물 방전(방전 코) · V 무전 · F 손전등 · Tab 꾹: 지도 · F1 개발 도구",
             ["hud.discharged"] = "방전되었습니다 — 유령이 되어 동료를 관전합니다",
             ["hud.cursorFree"] = "커서 해제됨 — 게임 화면을 클릭하면 조작으로 돌아갑니다",
             ["hud.scoreLine"] = "플레이어 {0}{1}   체력 {2}",
@@ -88,6 +88,32 @@ namespace CoOpHorror.Localization
             ["store.staminaBooster"] = "스태미나 증진제",
             ["store.healthEffect"] = "최대 체력 +{0} (계속 유지)",
             ["store.staminaEffect"] = "최대 스태미나 +{0} (계속 유지)",
+            ["store.bigTank"] = "대용량 에너지 통",
+            ["store.bigTankEffect"] = "에너지 통 용량 +{0}W (계속 유지)",
+            ["store.fur"] = "절연 고무 털",
+            ["store.furEffect"] = "맞았을 때 새는 전력 {0}% → {1}% (계속 유지)",
+            ["store.furMax"] = "맞았을 때 새는 전력 {0}% (최대)",
+            ["store.shocker"] = "방전 코",
+            ["store.shockerEffect"] = "괴물에게 우클릭: 내 전력 {0}W로 {1}초 기절 (계속 유지)",
+            ["store.meter"] = "멀티미터",
+            ["store.meterEffect"] = "{0}m 안 가전의 남은 전력이 벽 너머로 보임 (계속 유지)",
+            ["store.slot"] = "소모품 칸 확장",
+            ["store.slotEffect"] = "소모품 칸 {0} → {1} (계속 유지)",
+            ["store.slotMax"] = "소모품 칸 {0} (최대)",
+            ["store.decoyBulb"] = "미끼 전구",
+            ["store.decoyBulbEffect"] = "소모품 · 던지면 {0}초 동안 밝게 빛나 TV 괴물을 부름",
+            ["store.decoyCassette"] = "미끼 카세트",
+            ["store.decoyCassetteEffect"] = "소모품 · 던지면 {0}초 동안 음악이 나와 선풍기 괴물을 부름",
+            ["store.defib"] = "제세동 패드",
+            ["store.defibEffect"] = "소모품 · 동료 시체에 쓰면 그 자리에서 체력 {0}으로 부활",
+            ["store.slotsFull"] = "소모품 칸이 가득 찼습니다",
+            ["store.owned"] = "이미 가지고 있습니다",
+            ["store.maxed"] = "더 강화할 수 없습니다",
+            ["items.needBody"] = "동료의 시체를 보고 쓰세요",
+            ["items.shockWait"] = "방전 코 충전 중",
+            ["items.shockWeak"] = "전력 부족 — {0}W 필요",
+            ["meter.watts"] = "{0}W",
+            ["meter.unknown"] = "???",
             ["store.buy"] = "${0} 구매",
             ["store.tag"] = "{0}\n${1}",
             ["store.noMoney"] = "돈이 부족합니다",
@@ -356,6 +382,7 @@ namespace CoOpHorror.Localization
             if (Tables.TryGetValue(Current, out var table) && table.TryGetValue(key, out var value)) return value;
             if (Korean.TryGetValue(key, out var fallback)) return fallback;
             if (ApplianceKorean.TryGetValue(key, out var appliance)) return appliance;
+            if (ShopKorean.TryGetValue(key, out var shop)) return shop;
             Debug.LogWarning($"Missing text key: {key}");
             return key;
         }

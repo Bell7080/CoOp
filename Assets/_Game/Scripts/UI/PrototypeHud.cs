@@ -17,7 +17,7 @@ namespace CoOpHorror.UI
         private const float MapBannerTime = 7f;
         private const float RingSize = 150f;
         private const float BatteryHeight = 270f, BatteryWidth = 40f, BatteryPad = 4f;
-        private const int Cells = 10;
+        private const float CellWatts = 50f; // one battery cell
 
         public static bool Visible { get; private set; }
 
@@ -44,7 +44,8 @@ namespace CoOpHorror.UI
         private Image[] batteryFrame;
         private RectTransform markerRect;
         private Text markerNumber;
-        private float tankShown;
+        private float tankShown, tankCapacity;
+        private RectTransform batteryScale;   // seams, ticks and the top label, rebuilt when the tank grows (shop)
 
         // stage power (bottom-left)
         private RectTransform stageGroup;
@@ -153,28 +154,12 @@ namespace CoOpHorror.UI
             var body = Group("Battery", Left, new Vector2(34, 30), new Vector2(BatteryWidth, BatteryHeight), new Vector2(0, 0.5f));
             MakeImage("Back", body, new Color(0f, 0f, 0f, 0.55f), Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, stretch: true);
             batteryFill = MakeImage("Fill", body, TankYellow, new Vector2(0.5f, 0f), new Vector2(0, BatteryPad), new Vector2(BatteryWidth - BatteryPad * 2, 0), new Vector2(0.5f, 0f));
-            // the cells inside the battery: a dark line every 50 W
-            for (var i = 1; i < Cells; i++)
-                MakeImage("Seam" + i, body, new Color(0f, 0f, 0f, 0.55f), new Vector2(0.5f, 0f),
-                    new Vector2(0, BatteryPad + (BatteryHeight - BatteryPad * 2) * i / Cells), new Vector2(BatteryWidth - BatteryPad * 2, 2), new Vector2(0.5f, 0.5f));
+            batteryScale = Place(new GameObject("Scale", typeof(RectTransform)), body, Vector2.zero, Vector2.zero, Vector2.zero);
+            batteryScale.anchorMax = Vector2.one;
+            batteryScale.offsetMin = batteryScale.offsetMax = Vector2.zero;
+            BuildBatteryScale(PlayerNose.TankCapacity);
             batteryFrame = Frame(body, Dim(TankYellow, 0.75f), 2f);
             batteryCap = MakeImage("Cap", body, Dim(TankYellow, 0.75f), new Vector2(0.5f, 1f), new Vector2(0, 2), new Vector2(BatteryWidth * 0.45f, 8), new Vector2(0.5f, 0f));
-
-            // thermometer scale: a tick every 50 W, longer every 100 W; only the ends are labelled
-            var scaleX = BatteryWidth + 6f;
-            var inner = BatteryHeight - BatteryPad * 2;
-            for (var i = 0; i <= Cells; i++)
-            {
-                var major = i % 2 == 0;
-                MakeImage("Tick" + i, body, Dim(TankYellow, major ? 0.6f : 0.35f), new Vector2(0f, 0f),
-                    new Vector2(scaleX, BatteryPad + inner * i / Cells), new Vector2(major ? 12 : 6, 2), new Vector2(0f, 0.5f));
-            }
-            foreach (var end in new[] { Cells }) // the top (the cap); the marker shows the rest
-            {
-                var label = MakeNumberText("Scale" + end, 12, new Vector2(0f, 0f), new Vector2(scaleX + 16, BatteryPad + inner * end / Cells), new Vector2(0f, 0.5f), body);
-                label.text = Mathf.RoundToInt(PlayerNose.TankCapacity * end / Cells).ToString();
-                label.color = Dim(TankYellow, 0.4f);
-            }
 
             var marker = new GameObject("Marker", typeof(RectTransform));
             markerRect = Place(marker, body, new Vector2(0f, 0f), new Vector2(BatteryWidth + 2, BatteryPad), new Vector2(120, 30));
@@ -182,6 +167,28 @@ namespace CoOpHorror.UI
             markerLine = MakeImage("Line", markerRect, TankYellow, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(20, 4), new Vector2(0f, 0.5f));
             markerNumber = MakeNumberText("Watts", 22, new Vector2(0f, 0.5f), new Vector2(24, 0), new Vector2(0f, 0.5f), markerRect);
             markerNumber.color = TankYellow;
+        }
+
+        // The battery's cells and its thermometer scale for a tank of `capacity` watts: a dark line and a tick every
+        // 50 W, a longer tick every 100 W; only the top is labelled (the marker shows the rest).
+        private void BuildBatteryScale(float capacity)
+        {
+            tankCapacity = capacity;
+            for (var i = batteryScale.childCount - 1; i >= 0; i--) Destroy(batteryScale.GetChild(i).gameObject);
+            var cells = Mathf.Max(1, Mathf.RoundToInt(capacity / CellWatts));
+            var scaleX = BatteryWidth + 6f;
+            var inner = BatteryHeight - BatteryPad * 2;
+            for (var i = 0; i <= cells; i++)
+            {
+                var y = BatteryPad + inner * i / cells;
+                if (i > 0 && i < cells)
+                    MakeImage("Seam" + i, batteryScale, new Color(0f, 0f, 0f, 0.55f), new Vector2(0.5f, 0f), new Vector2(0, y), new Vector2(BatteryWidth - BatteryPad * 2, 2), new Vector2(0.5f, 0.5f));
+                var major = i % 2 == 0;
+                MakeImage("Tick" + i, batteryScale, Dim(TankYellow, major ? 0.6f : 0.35f), new Vector2(0f, 0f), new Vector2(scaleX, y), new Vector2(major ? 12 : 6, 2), new Vector2(0f, 0.5f));
+            }
+            var label = MakeNumberText("ScaleTop", 12, new Vector2(0f, 0f), new Vector2(scaleX + 16, BatteryPad + inner), new Vector2(0f, 0.5f), batteryScale);
+            label.text = Mathf.RoundToInt(capacity).ToString();
+            label.color = Dim(TankYellow, 0.4f);
         }
 
         // Bottom-left: what the transmitter holds / what this stage needs.
@@ -277,7 +284,9 @@ namespace CoOpHorror.UI
             var energy = tank != null && tank.IsSpawned ? tank.Energy.Value : 0f;
             tankShown = Mathf.Lerp(tankShown, energy, 1f - Mathf.Exp(-Time.deltaTime * 10f));
             if (Mathf.Abs(tankShown - energy) < 0.5f) tankShown = energy;
-            var fraction = Mathf.Clamp01(tankShown / PlayerNose.TankCapacity);
+            var capacity = tank != null ? tank.Capacity : PlayerNose.TankCapacity;
+            if (!Mathf.Approximately(capacity, tankCapacity)) BuildBatteryScale(capacity);
+            var fraction = Mathf.Clamp01(tankShown / capacity);
             var inner = BatteryHeight - BatteryPad * 2;
             batteryFill.rectTransform.sizeDelta = new Vector2(BatteryWidth - BatteryPad * 2, inner * fraction);
             var flow = tank != null && tank.IsSpawned ? tank.Flow.Value : PlayerNose.FlowNone;
@@ -549,6 +558,11 @@ namespace CoOpHorror.UI
             if (TempMonster.LocalPinned) return "[ A ]  [ D ]"; // shake the clock spider off your back
             if (PlayerReviver.LocalLookingAtBody) keys.Add("[ HOLD E ]");
             if (me.Target is ShipMic) keys.Add("[ HOLD V ]");
+            var items = PlayerItems.Local;
+            if (items != null && items.ItemAt(items.Selected) == ItemKind.Defib && PlayerReviver.LocalLookingAtBody) keys.Add("[ R ]");
+            // the discharge nose on a creature (a "desk fan" must not give itself away here)
+            if (items != null && items.ShockReady && me.Target is TempMonster monster && monster.Alive && monster.Mode.Value != CreatureMode.Disguised)
+                keys.Add("[ RIGHT MOUSE ]");
             // anything the nose drinks from (or the fan crawler posing as one) only gets the yellow outline
             if (me.Target is IChargeGauge || me.Target is Transmitter)
                 return string.Join("   ", keys);

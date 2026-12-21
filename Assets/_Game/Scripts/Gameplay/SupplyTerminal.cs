@@ -114,8 +114,13 @@ namespace CoOpHorror.Gameplay
             var health = who != null ? who.GetComponent<PlayerHealth>() : null;
             if (who == null || (health != null && health.IsDead.Value) || !ServerInRange(who)) return BuyResult.TooFar;
             var station = SupplyStation.Instance;
-            if (station == null || !station.IsSpawned || station.IsBusy) return BuyResult.Busy;
             var item = SupplyStation.Catalog[index];
+            if (SupplyStation.Instant(item))
+            {
+                if (station == null || !station.Available(item) || StageDirector.Instance == null || !StageDirector.Instance.ServerHorn()) return BuyResult.Busy;
+                return BuyResult.Ok;
+            }
+            if (station == null || !station.IsSpawned || station.IsBusy) return BuyResult.Busy;
             if (!station.Available(item)) return BuyResult.Busy;
             var price = SupplyStation.Price(item);
             var stage = StageDirector.Instance;
@@ -146,6 +151,15 @@ namespace CoOpHorror.Gameplay
         {
             selected = index;
             var station = SupplyStation.Instance;
+            var item = SupplyStation.Catalog[index];
+            if (SupplyStation.Instant(item))
+            {
+                // the horn: no price, no drop, no question
+                if (station != null && !station.Available(item)) { ShowMessage(GameText.Get(StageDirector.Has(ShipUpgrade.Horn) ? "shop.busy" : "supply.hornLocked"), true); return; }
+                BuyRpc(index);
+                Beep(1.5f);
+                return;
+            }
             if (station != null && station.IsBusy) { ShowMessage(GameText.Get("shop.busy"), true); return; }
             if (station != null && !station.Available(SupplyStation.Catalog[index])) { ShowMessage(GameText.Get("shop.soldOut"), true); return; }
             page = Page.Confirm;
@@ -262,7 +276,7 @@ namespace CoOpHorror.Gameplay
                 var station = SupplyStation.Instance;
                 string footer;
                 var focus = listButtons.IndexOf(hovered);
-                if (focus >= 0) footer = GameText.Get(SupplyStation.EffectKey(SupplyStation.Catalog[focus]));
+                if (focus >= 0) footer = SupplyStation.Effect(SupplyStation.Catalog[focus]);
                 else if (station != null && station.IsSpawned && station.Phase.Value == SupplyPhase.Incoming) footer = GameText.Get("supply.sending");
                 else if (station != null && station.IsSpawned && station.Phase.Value == SupplyPhase.Open) footer = GameText.Get("supply.waiting");
                 else footer = GameText.Get("shop.hint");
@@ -346,10 +360,10 @@ namespace CoOpHorror.Gameplay
                 var index = i;
                 var item = SupplyStation.Catalog[i];
                 var b = MakeButton(listPage.transform, "Row" + i, new Rect(8, RowsTop, w - 26, 24), 15, TextAnchor.MiddleLeft,
-                    () => SupplyStation.Instance == null || (!SupplyStation.Instance.IsBusy && SupplyStation.Instance.Available(item)), () => Pick(index));
+                    () => SupplyStation.Instance == null || ((SupplyStation.Instant(item) || !SupplyStation.Instance.IsBusy) && SupplyStation.Instance.Available(item)), () => Pick(index));
                 b.Label.text = "  " + GameText.Get(SupplyStation.NameKey(item));
                 var price = Label(b.Rect, "Price", new Rect(0, 0, w - 36, 24), 15, TextAnchor.MiddleRight, Green);
-                price.text = "$" + SupplyStation.Price(item);
+                price.text = SupplyStation.Instant(item) ? string.Empty : "$" + SupplyStation.Price(item);
                 listButtons.Add(b);
             }
             scrollTrack = Block(listPage.transform, "ScrollTrack", new Rect(w - 14, RowsTop, 5, VisibleRows * RowStep - 2f), new Color(0.1f, 0.25f, 0.12f)).rectTransform;

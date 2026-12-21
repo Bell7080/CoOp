@@ -1002,6 +1002,8 @@ GameObject:
   - component: {fileID: 5694370377750474077}
   - component: {fileID: 8746169303785594917}
   - component: {fileID: 3337500631276909734}
+  - component: {fileID: 5454729020552732534}
+  - component: {fileID: 562439972723109755}
   m_Layer: 0
   m_Name: ConnectionAvatar
   m_TagString: Untagged
@@ -1399,6 +1401,38 @@ MonoBehaviour:
   BlissSize: 1.25
   BlissLids: 0.45
   BlissRamp: 0.25
+--- !u!114 &5454729020552732534
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8627508373892010549}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40660f5321cc1564bb083bf6e4e0882a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CoOpHorror.Player.PlayerItems
+  ShowTopMostFoldoutHeaderGroup: 1
+  BulbPrefab: {fileID: 3308434566518031278, guid: 257c47eec6ccf5b44bd34f6026572a5c, type: 3}
+  CassettePrefab: {fileID: 4771970219699939090, guid: 1f616cedd1c081e42b8eb0d1860fd12d, type: 3}
+  MatPrefab: {fileID: 719335177553626222, guid: 42fd12a1a11b305468997b612690d511, type: 3}
+  EmpPrefab: {fileID: 1596722746474702110, guid: 06014d45086cf2c45818dee48aa917d7, type: 3}
+  BatteryPrefab: {fileID: 5319099445208539014, guid: d0136dcb007afed41b39c61f3f646e30, type: 3}
+  KettlePrefab: {fileID: 2184181984521463904, guid: 2c3aeae777640d2428343c359272a801, type: 3}
+--- !u!114 &562439972723109755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8627508373892010549}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6103e4d7f75b9914a8a0e8090792952c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CoOpHorror.Player.PlayerTankTap
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1001 &1304700145888135354
 PrefabInstance:
   m_ObjectHideFlags: 0

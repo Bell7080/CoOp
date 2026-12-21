@@ -163,7 +163,7 @@ namespace CoOpHorror.Testing
         {
             if (!IsHost) return;
             foreach (var nose in UnityEngine.Object.FindObjectsByType<PlayerNose>(FindObjectsSortMode.None))
-                if (nose.IsSpawned) nose.ServerAdd(PlayerNose.GaugeWatts);
+                if (nose.IsSpawned) nose.ServerAdd(nose.Capacity);
         }
 
         // Later stages drain faster and have harder maps (level 1..5): the next stage's map, from the ship.

@@ -1,4 +1,5 @@
-﻿using CoOpHorror.Player;
+﻿using CoOpHorror.Localization;
+using CoOpHorror.Player;
 using UnityEngine;
 
 namespace CoOpHorror.Gameplay
@@ -20,6 +21,43 @@ namespace CoOpHorror.Gameplay
         public bool OneWay;
 
         public static readonly System.Collections.Generic.List<SwingDoor> All = new();
+
+        // Electronic door lock (shop): shut and immovable until then; a TV charging into it is stunned twice as long.
+        public const float LockSeconds = 60f;
+        public readonly Unity.Netcode.NetworkVariable<double> LockedUntil = new(0d);
+        public float LockLeft => IsSpawned && NetworkManager != null ? Mathf.Max(0f, (float)(LockedUntil.Value - NetworkManager.ServerTime.Time)) : 0f;
+        public bool Locked => LockLeft > 0f;
+
+        // Host: lock it (not wardrobes: somebody could be shut inside for a minute).
+        public bool ServerLock()
+        {
+            if (!IsServer || !IsSpawned || IsWardrobe) return false;
+            LockedUntil.Value = NetworkManager.ServerTime.Time + LockSeconds;
+            ServerHoldShut();
+            LockFxRpc(true);
+            return true;
+        }
+
+        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Everyone, InvokePermission = Unity.Netcode.RpcInvokePermission.Server)]
+        private void LockFxRpc(bool locking)
+        {
+            ProtoAudio.PlayPitched(ProtoSound.DoorLatch, transform.position + Vector3.up, 0.8f, locking ? 1.3f : 0.9f);
+            ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position + Vector3.up * 1.2f, 0.5f, locking ? 1.4f : 0.9f);
+        }
+
+        private bool wasLocked;
+
+        public override InteractKind Describe(PlayerInteractor who, out string prompt)
+        {
+            if (Locked)
+            {
+                prompt = GameText.Format("door.locked", Mathf.CeilToInt(LockLeft));
+                return InteractKind.None;
+            }
+            return base.Describe(who, out prompt);
+        }
+
+        public override bool ServerHold(PlayerInteractor who, float dt) => !Locked && base.ServerHold(who, dt);
 
         // Walk-in wardrobes (jangnong) are swing doors too, built as "Wardrobe_NN" (ElecMoleDoors).
         // (the models are made to these sizes: tools/blender/make_wardrobes.py)
@@ -62,6 +100,13 @@ namespace CoOpHorror.Gameplay
 
         protected override void FixedUpdate()
         {
+            if (IsServer && IsSpawned)
+            {
+                var locked = Locked;
+                if (wasLocked && !locked) LockFxRpc(false);
+                wasLocked = locked;
+                if (locked) { ServerHoldShut(); return; }
+            }
             if (!LeavesTogether || LeafB == null || !IsServer || !IsSpawned || Positions.Count != 2) { base.FixedUpdate(); return; }
             if (Grabs.Count > 0) SetLeader(Grabs[0].Part);
             else if (float.IsNaN(ServerShove(leader)) && !float.IsNaN(ServerShove(1 - leader))) SetLeader(1 - leader);
@@ -109,6 +154,7 @@ namespace CoOpHorror.Gameplay
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            if (IsServer) LockedUntil.Value = 0d;
             var style = CurrentStyle != null ? CurrentStyle() : -1;
             ShowLook(style);
             if (style >= 0 && style < StyleModels.Length && StyleModels[style] != null && style != appliedStyle)
@@ -192,7 +238,7 @@ namespace CoOpHorror.Gameplay
         // Host: a gust (the fan crawler) flings it open.
         public void ServerBlow(Vector3 from)
         {
-            if (!IsServer || IsOpen) return;
+            if (!IsServer || IsOpen || Locked) return;
             var away = Vector3.Dot(from - transform.position, transform.forward) > 0f ? -1f : 1f;
             if (OneWay) away = 1f;
             ServerKick(0, Mathf.Sign(OpenAngle(SideA, away)) * GustSpeed);

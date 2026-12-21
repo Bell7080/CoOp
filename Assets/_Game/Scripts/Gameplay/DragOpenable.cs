@@ -225,6 +225,19 @@ namespace CoOpHorror.Gameplay
             velocity[part] += speed;
         }
 
+        // Host: every part snaps shut and stays still; noses biting it let go (an electronic door lock).
+        protected void ServerHoldShut()
+        {
+            if (!IsServer || !IsSpawned || Positions.Count != Parts.Length) return;
+            for (var i = 0; i < Parts.Length; i++)
+            {
+                velocity[i] = 0f;
+                if (Positions[i] != 0f) Positions[i] = 0f;
+            }
+            if (grabbers.Count == 0) return;
+            foreach (var who in new List<PlayerInteractor>(grabbers.Values)) if (who != null) who.ServerForceEndHold(this);
+        }
+
         // Host: extra drive on a part this tick (subclasses: bodies walking into a door). Returns a speed the
         // part is shoved towards (degrees or metres per second), or NaN for none.
         protected virtual float ServerShove(int part) => float.NaN;

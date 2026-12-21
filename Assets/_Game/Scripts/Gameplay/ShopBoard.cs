@@ -31,13 +31,14 @@ namespace CoOpHorror.Gameplay
             text = Make(transform, Vector3.zero, Size, FontSize, Color);
             text.alignment = Align;
             if (!string.IsNullOrEmpty(TextKey)) text.text = Arg != int.MinValue ? GameText.Format(TextKey, Arg) : GameText.Get(TextKey);
-            else if (PriceTag) text.text = "$" + ShopShelfItem.Price(TagGood); // the LCD tag in front of a product (its name is on hover)
+            else if (PriceTag) ShowPrice(); // the LCD tag in front of a product (its name is on hover)
             else if (!string.IsNullOrEmpty(FixedText)) text.text = FixedText;
         }
 
         private void Update()
         {
             if (text == null) return;
+            if (PriceTag) ShowPrice();
             if (ShowMoney && shownMoney != ShopFlow.Money)
             {
                 shownMoney = ShopFlow.Money;
@@ -48,6 +49,21 @@ namespace CoOpHorror.Gameplay
                 var flicker = Mathf.PerlinNoise(Time.time * 3f, transform.position.x) > 0.25f ? 1f : 0.35f;
                 text.color = new Color(Color.r * flicker, Color.g * flicker, Color.b * flicker, Color.a);
             }
+        }
+
+        // What it costs the player looking at this screen (the slot pouch gets dearer with every one you own).
+        // On sale it turns red with the discount; out of stock it says so.
+        private string shownTag;
+        private void ShowPrice()
+        {
+            var item = ShopShelfItem.Of(TagGood);
+            var price = item != null ? item.PriceFor(CoOpHorror.Player.PlayerItems.Local) : ShopShelfItem.PriceFor(TagGood, CoOpHorror.Player.PlayerItems.Local);
+            var sale = item != null && item.IsSpawned ? item.SalePercent.Value : 0;
+            var tag = item != null && item.SoldOut ? GameText.Get("store.soldOut") : sale > 0 ? GameText.Format("store.saleTag", sale, price) : "$" + price;
+            if (shownTag == tag) return;
+            shownTag = tag;
+            text.text = tag;
+            text.color = item != null && item.SoldOut ? new Color(0.5f, 0.5f, 0.5f) : sale > 0 ? new Color(1f, 0.3f, 0.25f) : Color;
         }
 
         // A text box of `size` metres centred on localPosition, facing the parent's +Z.

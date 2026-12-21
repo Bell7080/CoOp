@@ -19,6 +19,7 @@ namespace CoOpHorror.Player
         // a clearly slow crouch, and stamina that runs out sooner and comes back much later.
         public const float WalkSpeed = 2.8f;
         public const float RunSpeed = 4.1f;
+        public const float SprintLegsScale = 1.1f;   // sprint legs (shop): +10 % running speed
         public const float JumpHeight = 1.1f;
         public const float Gravity = -20f;
         public const float MaxPitch = 85f;
@@ -320,12 +321,14 @@ namespace CoOpHorror.Player
             }
             else if (Time.time >= staminaRestAt)
             {
-                Stamina = Mathf.Min(MaxStamina, Stamina + StaminaRegen * dt);
+                // crouch charge (shop): stamina comes back twice as fast while crouched
+                var regen = StaminaRegen * (crouch && PlayerItems.Level(this, Perk.CrouchCharge) > 0 ? 2f : 1f);
+                Stamina = Mathf.Min(MaxStamina, Stamina + regen * dt);
                 if (Exhausted && Stamina >= StaminaResume * MaxStamina) Exhausted = false;
             }
 
             var move = (transform.right * input.x + transform.forward * input.y);
-            move = Vector3.ClampMagnitude(move, 1f) * (flat ? FlatSpeed : crouch ? CrouchSpeed : running ? RunSpeed : WalkSpeed) * (Slowed ? slowFactor : 1f);
+            move = Vector3.ClampMagnitude(move, 1f) * (flat ? FlatSpeed : crouch ? CrouchSpeed : running ? RunSpeed * (PlayerItems.Level(this, Perk.SprintLegs) > 0 ? SprintLegsScale : 1f) : WalkSpeed) * (Slowed ? slowFactor : 1f);
             var grounded = controller.isGrounded;
             if (grounded && verticalVelocity <= 0f)
             {

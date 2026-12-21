@@ -5,7 +5,8 @@ using UnityEngine;
 
 namespace CoOpHorror.Gameplay
 {
-    public enum GachaPrize : byte { Nothing, Refund, Coins, Stamina, Health, Jackpot, Mega }
+    // Only append. v0.25: consumables, a very rare permanent upgrade, and the cash they turn into when they cannot be given.
+    public enum GachaPrize : byte { Nothing, Refund, Coins, Stamina, Health, Jackpot, Mega, Bulb, FakeKettle, Transformer, SlotsFullCash, OwnedCash }
 
     // The shop's capsule-toy machine (gambling corner). Left-click pays Price from the team's money: the crank
     // turns, a capsule rolls out into the tray and pops open with the prize: nothing, some money back, a
@@ -22,10 +23,12 @@ namespace CoOpHorror.Gameplay
         // Prize table, out of 1000 (cash pays to the team, upgrades go to the one who pulled).
         private static readonly (GachaPrize prize, int weight)[] Table =
         {
-            (GachaPrize.Nothing, 430), (GachaPrize.Refund, 250), (GachaPrize.Coins, 150), (GachaPrize.Stamina, 80),
-            (GachaPrize.Health, 55), (GachaPrize.Jackpot, 30), (GachaPrize.Mega, 5),
+            (GachaPrize.Nothing, 400), (GachaPrize.Refund, 230), (GachaPrize.Coins, 140), (GachaPrize.Stamina, 70),
+            (GachaPrize.Health, 50), (GachaPrize.Jackpot, 28), (GachaPrize.Mega, 5),
+            (GachaPrize.Bulb, 35), (GachaPrize.FakeKettle, 35), (GachaPrize.Transformer, 7),
         };
         public const int RefundDollars = 3, CoinsDollars = 10, JackpotDollars = 50;
+        public const int SlotsFullDollars = 8, OwnedDollars = 50;   // a prize that cannot be given turns into cash
         public const int HealthPrize = 10, MegaHealth = 20;
         public const float StaminaPrize = 5f, MegaStamina = 10f;
 
@@ -71,10 +74,20 @@ namespace CoOpHorror.Gameplay
         {
             if (Busy || !ShopFlow.ServerCanUse(who) || !ServerInRange(who)) return;
             if (!ShopFlow.ServerPay(Price)) { NoMoneyRpc(who.OwnerClientId); return; }
-            Prize.Value = Roll();
+            Prize.Value = Settle(Roll(), who);
             Puller.Value = who.OwnerClientId;
             PullAt.Value = NetTime;
             Pulls.Value++;
+        }
+
+        // Host: an item prize for somebody with full slots, or the transformer for somebody who has it, is cash.
+        private static GachaPrize Settle(GachaPrize prize, Component who)
+        {
+            var items = who != null ? who.GetComponent<PlayerItems>() : null;
+            if (items == null) return prize;
+            if ((prize == GachaPrize.Bulb || prize == GachaPrize.FakeKettle) && items.FreeSlot < 0) return GachaPrize.SlotsFullCash;
+            if (prize == GachaPrize.Transformer && items.PerkLevel(Perk.Transformer) > 0) return GachaPrize.OwnedCash;
+            return prize;
         }
 
         private static GachaPrize Roll()
@@ -110,6 +123,18 @@ namespace CoOpHorror.Gameplay
                     ShopFlow.ServerGiveHealth(who, MegaHealth);
                     ShopFlow.ServerGiveStamina(who, MegaStamina);
                     break;
+                case GachaPrize.SlotsFullCash: ShopFlow.ServerGiveMoney(SlotsFullDollars); break;
+                case GachaPrize.OwnedCash: ShopFlow.ServerGiveMoney(OwnedDollars); break;
+                case GachaPrize.Bulb:
+                case GachaPrize.FakeKettle:
+                case GachaPrize.Transformer:
+                {
+                    var items = who != null ? who.GetComponent<PlayerItems>() : null;
+                    if (items == null) break;
+                    if (Prize.Value == GachaPrize.Transformer) items.ServerAddPerk(Perk.Transformer);
+                    else if (!items.ServerGive(Prize.Value == GachaPrize.Bulb ? ItemKind.DecoyBulb : ItemKind.FakeKettle)) ShopFlow.ServerGiveMoney(SlotsFullDollars);
+                    break;
+                }
             }
         }
 
@@ -121,6 +146,11 @@ namespace CoOpHorror.Gameplay
             GachaPrize.Health => GameText.Format("gacha.health", HealthPrize),
             GachaPrize.Jackpot => GameText.Format("gacha.jackpot", JackpotDollars),
             GachaPrize.Mega => GameText.Format("gacha.mega", MegaHealth, Mathf.RoundToInt(MegaStamina)),
+            GachaPrize.Bulb => GameText.Format("gacha.item", GameText.Get("store.decoyBulb")),
+            GachaPrize.FakeKettle => GameText.Format("gacha.item", GameText.Get("store.fakeKettle")),
+            GachaPrize.Transformer => GameText.Format("gacha.rare", GameText.Get("store.transformer")),
+            GachaPrize.SlotsFullCash => GameText.Format("gacha.slotsFullCash", SlotsFullDollars),
+            GachaPrize.OwnedCash => GameText.Format("gacha.ownedCash", OwnedDollars),
             _ => GameText.Get("gacha.nothing"),
         };
 
@@ -132,6 +162,9 @@ namespace CoOpHorror.Gameplay
             GachaPrize.Health => new Color(1f, 0.25f, 0.2f),
             GachaPrize.Jackpot => new Color(1f, 0.7f, 0.1f),
             GachaPrize.Mega => new Color(1f, 0.4f, 0.85f),
+            GachaPrize.Bulb or GachaPrize.FakeKettle => new Color(0.4f, 0.9f, 1f),
+            GachaPrize.Transformer => new Color(1f, 0.85f, 0.2f),
+            GachaPrize.SlotsFullCash or GachaPrize.OwnedCash => new Color(0.3f, 0.85f, 0.35f),
             _ => new Color(0.45f, 0.45f, 0.45f),
         };
 
@@ -182,10 +215,10 @@ namespace CoOpHorror.Gameplay
             var prize = Prize.Value;
             var at = transform.TransformPoint(CapsuleTo) + Vector3.up * 0.5f;
             var good = prize != GachaPrize.Nothing;
-            ProtoAudio.PlayPitched(good ? ProtoSound.TransmitterFull : ProtoSound.Buzz, at, good ? 0.7f : 0.4f, prize >= GachaPrize.Jackpot ? 1.4f : 1f);
+            ProtoAudio.PlayPitched(good ? ProtoSound.TransmitterFull : ProtoSound.Buzz, at, good ? 0.7f : 0.4f, prize is GachaPrize.Jackpot or GachaPrize.Mega or GachaPrize.Transformer ? 1.4f : 1f);
             var line = PrizeText(prize);
             var me = NetworkManager.LocalClientId == Puller.Value;
-            if (!me && (prize == GachaPrize.Health || prize == GachaPrize.Stamina || prize == GachaPrize.Mega))
+            if (!me && (prize is GachaPrize.Health or GachaPrize.Stamina or GachaPrize.Mega or GachaPrize.Bulb or GachaPrize.FakeKettle or GachaPrize.Transformer))
                 line = GameText.Format("gacha.forOther", line);
             ShopPopup.Show(at, line, PrizeColor(prize));
         }

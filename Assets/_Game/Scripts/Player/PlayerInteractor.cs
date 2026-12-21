@@ -316,12 +316,13 @@ namespace CoOpHorror.Player
         {
             Interactable best = null;
             var bestScore = float.MaxValue;
+            var assistRange = NoseAssistRange + (PlayerItems.Level(this, Perk.LongNose) > 0 ? PlayerNose.LongNoseExtra : 0f); // stretchy nose (shop)
             void Consider(Interactable target, INoseTarget nosed)
             {
                 var point = nosed.NosePoint(ray.origin);
                 var offset = point - ray.origin;
                 var distance = offset.magnitude;
-                if (distance > NoseAssistRange || distance >= blockedAt + 0.3f || distance < 0.01f) return;
+                if (distance > assistRange || distance >= blockedAt + 0.3f || distance < 0.01f) return;
                 var angle = Vector3.Angle(ray.direction, offset);
                 if (angle > NoseAssistAngle) return;
                 if (SkinnedHitboxes.Cast(ray.origin, offset / distance, distance - 0.05f, target.transform, transform, out var hit)
@@ -333,6 +334,7 @@ namespace CoOpHorror.Player
             foreach (var d in InstalledDevice.Devices) if (d != null && d.IsSpawned) Consider(d, d);
             foreach (var m in TempMonster.All) if (m != null && m.NoseDrainable) Consider(m, m); // creatures (their power is their health)
             foreach (var b in CreatureBattery.All) if (b != null && b.NoseDrainable) Consider(b, b); // batteries dead creatures left
+            foreach (var g in Gadget.All) if (g != null && g.NoseDrainable) Consider(g, g);             // shop gadgets with power in them
             return best;
         }
 

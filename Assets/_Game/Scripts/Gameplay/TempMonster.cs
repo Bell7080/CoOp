@@ -465,8 +465,9 @@ namespace CoOpHorror.Gameplay
             var push = Flat(offset).normalized * Knockback + Vector3.up * KnockUp;
             p.ServerApplyDamage(AttackDamage, push);
             HitFxRpc(p.OwnerClientId);
-            // The hit spills part of the victim's energy tank.
-            if (p.TryGetComponent<PlayerNose>(out var tank)) tank.ServerLeak(PlayerNose.LeakOnHit);
+            // The hit spills part of the victim's energy tank (less with insulating fur).
+            if (p.TryGetComponent<PlayerNose>(out var tank)) tank.ServerLeak(tank.LeakShare);
+            PlayerItems.ServerStaticFur(p, this); // static fur (shop) zaps it back
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]

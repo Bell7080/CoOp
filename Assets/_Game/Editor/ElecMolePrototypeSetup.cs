@@ -135,6 +135,7 @@ namespace CoOpHorror.Editor
                 if (root.GetComponent<PlayerNose>() == null) root.AddComponent<PlayerNose>();
                 if (root.GetComponent<PlayerRadio>() == null) root.AddComponent<PlayerRadio>();
                 if (root.GetComponent<PlayerReviver>() == null) root.AddComponent<PlayerReviver>();
+                if (root.GetComponent<PlayerItems>() == null) root.AddComponent<PlayerItems>(); // (its decoys: ConfigurePlayerItems)
                 root.GetComponent<PlayerHealth>().CorpsePrefab = corpse;
                 BuildMoleModel(root);
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
