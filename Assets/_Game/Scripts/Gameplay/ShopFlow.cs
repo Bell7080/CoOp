@@ -13,8 +13,8 @@ namespace CoOpHorror.Gameplay
     // Host only: a few seconds after the escape every player (the dead and the left-behind brought back) is moved
     // to the shop's arrival spots and the stage turns to StagePhase.Shop. The depart button starts the next stage:
     // the scene objects restart (the dev quick restart), the team's money is carried over and the stage number
-    // goes up. Shop upgrades live on the player objects (PlayerHealth.HealthBonus, FirstPersonController.StaminaBonus),
-    // which are not restarted, so they stay.
+    // goes up. Shop upgrades live on the player objects (PlayerHealth.HealthBonus, FirstPersonController.StaminaBonus,
+    // PlayerNose.TankBonus / Fur, PlayerItems), which are not restarted, so they stay, and so do unused consumables.
     public static class ShopFlow
     {
         public static bool InShop => StageDirector.Instance != null && StageDirector.Instance.IsSpawned && StageDirector.Instance.Phase.Value == StagePhase.Shop;
@@ -25,6 +25,9 @@ namespace CoOpHorror.Gameplay
             var area = ShopArea.Instance;
             if (stage == null || !stage.IsServer || area == null) return;
             stage.Phase.Value = StagePhase.Shop;
+            DecoyDevice.ServerClear();
+            Gadget.ServerClear();
+            ShopShelfItem.ServerNewVisit();   // new prices, one shelf on sale, small stocks
             stage.ShopAt.Value = stage.NetTime; // when we docked (the HUD's welcome line)
             var i = 0;
             foreach (var p in new List<PlayerHealth>(PlayerHealth.All))
@@ -48,6 +51,7 @@ namespace CoOpHorror.Gameplay
             if (stage == null || !stage.IsServer || stage.Phase.Value != StagePhase.Shop || departing) return;
             departing = true;
             StageDirector.CarryMoney = stage.Money.Value;
+            StageDirector.CarryShip = stage.Ship.Value;
             StageMap.NextLevel = stage.Level.Value + 1;
             StageMap.NextCountry = null;
             Runner.Instance.StartCoroutine(DepartNextFrame());
@@ -72,6 +76,8 @@ namespace CoOpHorror.Gameplay
             if (nm == null || !nm.IsServer) return;
             foreach (var body in new List<Corpse>(Corpse.Bodies))
                 if (body != null && body.IsSpawned) body.NetworkObject.Despawn(true);
+            DecoyDevice.ServerClear();
+            Gadget.ServerClear();
             var sceneObjects = new List<NetworkObject>();
             foreach (var obj in nm.SpawnManager.SpawnedObjectsList)
                 if (obj != null && obj.InScenePlaced) sceneObjects.Add(obj);

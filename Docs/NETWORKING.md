@@ -54,6 +54,8 @@ com.unity.transport version: "2.7.4"
 | `PlayerCombat` | 소유자 좌/우클릭 → `PunchRpc(손, 조준 방향)` 요청. **서버**가 손별 쿨다운(클라 0.4초, 서버 허용 0.3초), 몸 방향 기준 조준 제한(89°), 머리 위치에서 반경 0.3m·거리 2.2m SphereCast, 자기 자신·사망자 제외를 검증한 뒤 피해 적용. 펀치 연출은 `NotOwner` RPC, 적중 표시는 공격자 `Owner` RPC. |
 | `PlayerHealth` | 서버만 쓰는 `Health`(100)·`IsDead`. 서버가 피해(10~15), 피해자 소유자에게 넉백 RPC, 0이면 사망 → 3초 뒤 가장 먼 스폰 슬롯으로 소유자 대상 순간이동 RPC → 체력 100 복구. 바닥 아래(-20m)로 떨어지면 서버가 사망 처리. |
 | `PlayerAvatarVisual` | 캡슐 몸·머리·양 주먹 표시, 펀치 잽 애니메이션, 피격 빨간 깜빡임, 사망 시 숨김. 소유자는 몸/머리를 그림자만 남기고 주먹만 본다. 게임 상태를 쓰지 않는다. |
+| `PlayerItems` | 산 사람 전용 상점 아이템. 방장만 쓰는 소모품 칸 수·칸 내용·방전 코·멀티미터 보유·방전 재사용 시각. 소유자는 던지기·제세동·방전을 요청만 하고, 방장이 보유·거리·시야·전력·재사용을 확인한다. 통 용량과 털 단계는 `PlayerNose`의 방장 전용 변수다. |
+| `DecoyDevice` | 던진 미끼 전구·카세트. 방장이 스폰·물리·종료를 맡고 끝나는 시각만 복제한다. 빛과 음악은 각자 재생한다. |
 | `CombatHud` | 실행 시 생성하는 십자선·적중 표시·내 체력·피격 화면 붉은 효과·조작 안내·전체 체력 목록. |
 | `GameText` | 한국어 기본 문구 표. [LOCALIZATION.md](LOCALIZATION.md). |
 | `DevelopmentRoomPanel` | 방 코드 UI, 상태·인원·체력·게임 버전 표시. 커서가 잠긴 접속 중에는 숨고 Esc로 다시 표시. |
@@ -62,7 +64,7 @@ Steam 구현 시에는 `IRoomGateway` 구현만 만드는 것으로 끝나지 �
 
 ## 권한과 상태
 
-- `RoomLimits.MaxPlayers = 6`, `RecommendedPlayers = 2`, `TickRate = 30`, `ProtocolVersion = 2`(0.2.0에서 플레이어 프리팹·RPC 변경으로 올림). `RoomController`가 실행 시 이 값을 NetworkConfig에 적용한다.
+- `RoomLimits.MaxPlayers = 6`, `RecommendedPlayers = 2`, `TickRate = 30`, `ProtocolVersion = 11`(0.25.0에서 상점 2차(강화·소모품 장치·문 잠금·전등 끄기·우주선 업그레이드·세일·재고·룰렛·슬롯·푸셔) 변수·RPC 추가로 올림. 이력은 `RoomLimits.cs` 주석). `RoomController`가 실행 시 이 값을 NetworkConfig에 적용한다.
 - `SessionOptions.MaxPlayers`와 서버 승인 슬롯 모두 6인 상한을 적용한다.
 - 서버가 빈 슬롯을 선택하고 스폰 위치를 정한다. 클라이언트가 슬롯을 임의 지정하지 않는다.
 - 신호는 요청 RPC → 서버 속도 제한 → 서버 `NetworkVariable` 변경 → 모든 참가자 수신이다.

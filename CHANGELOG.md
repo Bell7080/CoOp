@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.25.0] - 2026-12-22
+
+ElecMole: shop part two - character upgrades, monster counters, ship upgrades, roulette, 777 slots and a coin pusher
+
+### 변경
+
+- Character upgrades (buyer only, kept): turbo suction motor $45 (+15% suck speed, stacks to 4), stretchy nose $35 (latch 2.3 -> 2.8 m, free reach 1.7 -> 2.2 m), mole eyes $40 (+30% dark vision), high-beam flashlight $25/$60/$120 (brighter and longer, the TV notices it 6 m further per tier), crouch charge $30 (stamina regen x2 crouched), sprint legs $40 (+10% run), rubber soles $40 (footstep radius -40%), radio antenna $50 (teammates and bodies on the Tab map), static fur $120 (a monster that hits you is stunned 1 s, 10 s cooldown), nose-to-nose $20 (suck from a teammate tank)
+- Monster counters: overvoltage mat $25 (stun 4 s, stores the monster 200 W), EMP grenade $30 (6 m, 3 s stun, lamps off 20 s), wind-up clamp $20 (spider off your own head), electronic door lock $20 (60 s, a TV charging into it is stunned twice as long), breaker remote $25 (lamps within 10 m off 30 s), portable battery $35 (200 W thrown), transformer adapter $100 (permanent, monster share 10% -> 25%), fake appliance $10 (a 1500 W kettle look-alike, -5 HP and a scream), return beacon $80 (back to the ship after 5 s with a carried body)
+- Ship upgrades for the team: rescue teleporter $300 (T on a ship CCTV feed pulls a teammate or body home, 45 s), horn $150 (terminal Ship tab, map-wide, 30 s), fast delivery $150 (5 s -> 2 s), efficient exchanger $400 (10 W -> 8 W per $1)
+- Shop rules: prices 90-115% per visit with one 30-50% sale, rebuying an upgrade +25% each time, EMP and beacon stock 1-2, bounty $20-50 for draining a monster to death, gacha prizes add decoy bulb, fake kettle and a very rare transformer, the ship terminal gets Tools/Defense/Ship tabs at +20%
+- Gambling corner: electric roulette wheel ($5/$10/$25 buttons, 24 slices, x2/x5/x10, return 0.96), three 777 slot machines ($3, three reels, 777 x100, return 0.93), battery-cell pusher ($1, 0-15 cells at $1, return 0.93); host decides, team money pays
+- Models and HUD icons made in Blender (tools/blender/make_casino.py); four more display counters; builder ElecMoleCasino.cs (CoOp/Setup/Build ElecMole shop v0.25), gadget prefabs, PlayerTankTap on the player, consumables on the supply station tray
+- RoomLimits.ProtocolVersion 10 -> 11: every player needs this version
+
+### 검증
+
+- Batch-mode compile without errors; CoOp/Audit/Hitboxes: nothing flagged
+- Scripted play run as a single host: all ten upgrades and the ship upgrades bought by looking and clicking (rebuy price and sale checked, slots-full refusal checked), roulette, slots and pusher played with the money settled, and on a real map EMP and mat stunned a TV walker, the mat and the battery held 200 W, the fake kettle hurt 5 HP, the door lock held 60 s, the breaker turned 2 lamps off and the beacon brought the player 39 m home
+
+### 남은 항목
+
+- No run with two real players: client-side requests and displays (roulette button choice, tank tap, rescue teleporter, antenna dots) are untested
+- Not play-tested: clamp on a real spider latch, static fur on a real hit, rescue teleporter, horn, locked-door TV charge stun, bounty payout
+- Monsters do not path around a locked door; prices and odds are first guesses
+
+[개발 로그](Docs/Devlog/2026-12-22-v0.25.0.md)
+
+## [0.24.0] - 2026-12-20
+
+ElecMole: eight new shop items and consumable slots
+
+### 변경
+
+- Shop shelves: big tank $50 (+100 W, stackable), insulating fur $45 (leak on hit 25 -> 15 -> 5 %), discharge nose $90 (right click, 50 W, 2 s stun, 3 s cooldown), multimeter $40 (watts left within 8 m, through walls; a disguised fan reads ???), slot pouch $80 then $100 (+1 slot, 4 at most)
+- Consumables: decoy bulb $15 (30 s of light, lures the TV walker), decoy cassette $15 (20 s of music, lures the fan crawler), defib pads $60 (a dead teammate stands up on the spot with 30 health)
+- Consumable slots (PlayerItems, ItemHud): 2 to start with, keys 1-4 pick, R uses; a full set refuses the purchase, dying empties them
+- Permanent upgrades belong to the buyer only and stay across stages; looking at a shelf item shows its name, price and effect (ItemHud product card)
+- Models made in Blender (tools/blender/make_shop_items.py), two more shop counters, menu CoOp/Setup/Build ElecMole shop items
+- RoomLimits.ProtocolVersion 9 -> 10: every player needs this version
+
+### 검증
+
+- Batch-mode compile without errors; CoOp/Audit/Hitboxes: nothing flagged
+- Scripted play run as a single host: every item bought by looking and clicking, then used; refusals (slots full, maxed, no money, under 50 W) and the carry-over to the next stage checked
+
+### 남은 항목
+
+- No run with two real players: the defib test used a stand-in teammate on the host, and client-side display and requests are untested
+- Multimeter tags can overlap each other and the tank gauge when many appliances are close
+- Prices and durations are first guesses, not balanced by play
+
+[개발 로그](Docs/Devlog/2026-12-20-v0.24.0.md)
+
 ## [0.23.0] - 2026-12-20
 
 ElecMole: shop between stages with a gambling corner

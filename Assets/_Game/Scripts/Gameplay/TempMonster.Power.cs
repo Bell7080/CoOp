@@ -1,5 +1,6 @@
 using CoOpHorror.Localization;
 using CoOpHorror.Player;
+using CoOpHorror.UI;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -16,6 +17,7 @@ namespace CoOpHorror.Gameplay
     public sealed partial class TempMonster : IChargeGauge
     {
         public const float TankShare = 0.1f;      // share of the drained power that reaches the drinker's tank
+        public const float TransformerShare = 0.25f; // ... with the transformer adapter (shop)
         public const float BatteryShare = 0.2f;   // share of its power the dead creature leaves in its battery
         public const int DisguiseWatts = 50;      // what the disguised fan claims to hold
 
@@ -36,6 +38,7 @@ namespace CoOpHorror.Gameplay
         };
 
         public int Capacity => senses != null ? senses.Watts : 1000;
+        public float FootRadius => body != null ? body.radius : 0.45f;   // (gadgets on the floor)
         private int RemainingWatts => Mathf.CeilToInt(Power.Value - 0.01f);
         private int DisguiseRemaining => Mathf.Max(1, Mathf.CeilToInt(DisguiseWatts - ambushProgress * PlayerNose.SuckRate));
         public bool Alive => IsSpawned && Mode.Value != CreatureMode.Dead;
@@ -106,9 +109,9 @@ namespace CoOpHorror.Gameplay
             if (Power.Value <= 0.5f) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
-            var drained = Mathf.Min(PlayerNose.SuckRate * dt, Power.Value);
+            var drained = Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Power.Value);
             Power.Value = Mathf.Max(0f, Power.Value - drained);
-            nose.ServerAdd(drained * TankShare);
+            nose.ServerAdd(drained * (PlayerItems.Level(who, Perk.Transformer) > 0 ? TransformerShare : TankShare));
             nose.ServerSetFlow(drained > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
             if (drained <= 0f) return true;
             if (Time.time >= nextDrainNoise)
@@ -152,6 +155,84 @@ namespace CoOpHorror.Gameplay
             StunFxRpc();
         }
 
+        // Host: a discharge nose (PlayerItems) shocked it: it stands stunned for `seconds`, whatever it was doing. A
+        // spider on somebody's head is knocked off (not by its own victim), one on the ceiling falls, and a "desk
+        // fan" gives itself away.
+        public bool ServerShock(PlayerInteractor who, float seconds)
+        {
+            if (!IsServer || !Alive || who == null) return false;
+            switch (Mode.Value)
+            {
+                case CreatureMode.Latched:
+                    if (victim == null || who.gameObject == victim.gameObject) return false;
+                    ServerRelease(true, Flat(victim.transform.position - who.transform.position));
+                    return true;
+                case CreatureMode.Disguised:
+                    ServerWake(false);
+                    break;
+                case CreatureMode.Stunned:
+                    modeUntil = Mathf.Max(modeUntil, Time.time + seconds);
+                    return true;
+            }
+            ServerStun(seconds);
+            return true;
+        }
+
+        // Host: a gadget zaps it (EMP grenade, overvoltage mat, static fur): stunned for `seconds` whatever it was
+        // doing. A spider on somebody's head is knocked off; a "desk fan" gives itself away.
+        public bool ServerZap(float seconds)
+        {
+            if (!IsServer || !Alive) return false;
+            switch (Mode.Value)
+            {
+                case CreatureMode.Latched:
+                    ServerRelease(true, victim != null ? -victim.transform.forward : transform.forward);
+                    modeUntil = Mathf.Max(modeUntil, Time.time + seconds);
+                    return true;
+                case CreatureMode.Disguised:
+                    ServerWake(false);
+                    break;
+                case CreatureMode.Stunned:
+                    modeUntil = Mathf.Max(modeUntil, Time.time + seconds);
+                    StunFxRpc();
+                    return true;
+            }
+            ServerStun(seconds);
+            return true;
+        }
+
+        // Host: the wind-up clamp (shop): the spider on this player's head lets go at once, ringing and all.
+        public static bool ServerClampOff(PlayerHealth p)
+        {
+            if (p == null) return false;
+            foreach (var m in All)
+            {
+                if (m == null || !m.IsSpawned || m.Mode.Value != CreatureMode.Latched || m.LatchedTo.Value != p.NetworkObjectId) continue;
+                m.ServerRelease(true, -p.transform.forward);
+                return true;
+            }
+            return false;
+        }
+
+        // Host: up to `watts` of its power is taken out of it (the overvoltage mat). Returns what was taken.
+        public float ServerTakePower(float watts)
+        {
+            if (!IsServer || !Alive || watts <= 0f) return 0f;
+            var taken = Mathf.Min(watts, Power.Value);
+            Power.Value = Mathf.Max(0f, Power.Value - taken);
+            if (Power.Value <= 0.5f) ServerDie();
+            return taken;
+        }
+
+        // Bounty for a creature drained to death, paid to the team (2026-12-21 plan: spider low, TV high).
+        public int Bounty => Kind switch
+        {
+            CreatureKind.ClockSpider => 20,
+            CreatureKind.FanCrawler => 35,
+            CreatureKind.TvWalker => 50,
+            _ => 25,
+        };
+
         // Drained to nothing: it keels over, fades out (every peer, TempMonster.Creatures) and leaves a battery.
         private void ServerDie()
         {
@@ -171,6 +252,11 @@ namespace CoOpHorror.Gameplay
             Mode.Value = CreatureMode.Dead;
             if (Battery != null) Battery.ServerDrop(dropAt + Flat(transform.right).normalized * 0.6f, Mathf.RoundToInt(Capacity * BatteryShare));
             DeathFxRpc();
+            if (StageDirector.Instance != null && StageDirector.Instance.Phase.Value != StagePhase.Shop)
+            {
+                StageDirector.Instance.ServerAddMoney(Bounty);
+                BountyFxRpc(Bounty);
+            }
         }
 
         // Back to the usual brain. A target it had before a stun or its gust is still remembered as just seen
@@ -215,6 +301,15 @@ namespace CoOpHorror.Gameplay
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void StunFxRpc() => ProtoAudio.Play(ProtoSound.Buzz, transform.position + Vector3.up, 0.6f);
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void BountyFxRpc(int dollars)
+        {
+            var at = transform.position + Vector3.up * 1.2f;
+            ProtoAudio.PlayPitched(ProtoSound.Charge, at, 0.6f, 1.6f);
+            ShopPopup.Show(at, GameText.Format("bounty.paid", dollars), new Color(1f, 0.85f, 0.3f), 0.5f);
+            ItemHud.Notice(GameText.Format("bounty.notice", DisplayName, dollars), false);
+        }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void DeathFxRpc()

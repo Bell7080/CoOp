@@ -84,6 +84,7 @@ namespace CoOpHorror.UI
         private readonly HashSet<long> visitedDecks = new();
         private readonly HashSet<Appliance> seen = new();
         private readonly Dictionary<Appliance, Image> icons = new();
+        private readonly List<Image> mates = new();
 
         private MapPlan trackedPlan;
         private bool dirty = true, hasUpper, open, blocked;
@@ -293,6 +294,26 @@ namespace CoOpHorror.UI
                 icon.color = app.IsEmpty ? new Color(0.35f, 0.5f, 0.38f, 0.8f) : new Color(1f, 0.88f, 0.35f, 0.75f + 0.25f * pulse);
             }
 
+            // teammates (radio antenna, shop): where each one is right now, green alive, red down (at the body)
+            var used = 0;
+            if (PlayerItems.Local != null && PlayerItems.Local.PerkLevel(Perk.Antenna) > 0)
+                foreach (var p in PlayerHealth.All)
+                {
+                    if (p == null || !p.IsSpawned || p == PlayerHealth.Local) continue;
+                    var dead = p.IsDead.Value;
+                    var at = dead && p.Body != null ? p.Body.transform.position : p.transform.position;
+                    var floor = at.y > UpperFloorFeet ? 1 : 0;
+                    while (mates.Count <= used) mates.Add(MakeImage("Teammate", floors[0], circle));
+                    var dot = mates[used++];
+                    if (dot.rectTransform.parent != floors[floor]) dot.rectTransform.SetParent(floors[floor], false);
+                    dot.gameObject.SetActive(true);
+                    dot.rectTransform.SetAsLastSibling();
+                    dot.rectTransform.sizeDelta = dead ? new Vector2(13f, 13f) : new Vector2(15f, 15f);
+                    dot.rectTransform.anchoredPosition = ToUi(at.x, at.z);
+                    dot.color = dead ? new Color(1f, 0.25f, 0.2f, 0.6f + 0.4f * pulse) : new Color(0.35f, 1f, 0.5f, 0.85f + 0.15f * pulse);
+                }
+            for (var i = used; i < mates.Count; i++) if (mates[i] != null) mates[i].gameObject.SetActive(false);
+
             me.color = playerFloor == shownFloor ? Color.white : new Color(1f, 1f, 1f, 0.35f);
             led.color = new Color(1f, 0.15f, 0.1f, Mathf.PingPong(Time.unscaledTime * 1.5f, 1f) > 0.5f ? 1f : 0.35f);
         }
@@ -325,6 +346,7 @@ namespace CoOpHorror.UI
             hallsAbove.Clear();
             unknowns.Clear();
             icons.Clear();
+            mates.Clear();
             ship = null;
             for (var f = 0; f < 2; f++)
             {

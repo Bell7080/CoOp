@@ -36,7 +36,9 @@ namespace CoOpHorror.Gameplay
         public const float TvWindup = 1f;
         public const float TvWallStun = 2.5f;
         public const float TvDoorStun = 4f;
+        public const float LockedDoorStunScale = 2f;
         public const float BeamNoticeRange = 20f;
+        public const float BulbNoticeRange = 20f;   // a decoy bulb in plain sight
         public const float BeamHalfAngle = 31f;      // the flashlight's spot cone
         public const float LitThreshold = 0.3f;
         public const float JamRange = 10f;           // CCTV static around a TV walker
@@ -115,11 +117,16 @@ namespace CoOpHorror.Gameplay
             get
             {
                 var me = PlayerInteractor.Local;
-                if (me == null || !me.IsSpawned) return false;
-                foreach (var m in All)
-                    if (m != null && m.IsSpawned && m.Mode.Value == CreatureMode.Latched && m.LatchedTo.Value == me.NetworkObjectId) return true;
-                return false;
+                return me != null && me.IsSpawned && Pinned(me.NetworkObjectId);
             }
+        }
+
+        // Any peer: a clock spider clings to this player object.
+        public static bool Pinned(ulong player)
+        {
+            foreach (var m in All)
+                if (m != null && m.IsSpawned && m.Mode.Value == CreatureMode.Latched && m.LatchedTo.Value == player) return true;
+            return false;
         }
 
         // Any peer: how much static a TV walker puts on a camera at this spot (0..JamStrength).
@@ -290,11 +297,11 @@ namespace CoOpHorror.Gameplay
             if (agent.hasPath) agent.ResetPath();
             agent.isStopped = true;
             var step = chargeDirection * (LungeSpeed * Time.deltaTime);
-            if (ChargeBlocked(out var door))
+            if (ChargeBlocked(out var door, out var locked))
             {
                 lungeUntil = 0f;
                 ImpactFxRpc();
-                ServerStun(door ? TvDoorStun : TvWallStun);
+                ServerStun(locked ? TvDoorStun * LockedDoorStunScale : door ? TvDoorStun : TvWallStun);
                 return true;
             }
             var before = transform.position;
@@ -312,9 +319,10 @@ namespace CoOpHorror.Gameplay
         }
 
         // Host, TV: something solid (not a player) right ahead of the charge. "door": a shut sliding door.
-        private bool ChargeBlocked(out bool door)
+        // "locked": a hinged door shut with an electronic lock (shop): it does not give, and the TV is out twice as long.
+        private bool ChargeBlocked(out bool door, out bool locked)
         {
-            door = false;
+            door = locked = false;
             var origin = transform.position + Vector3.up * Mathf.Max(0.6f, EyeHeight * 0.6f);
             var reach = (body != null ? body.radius : 0.45f) + 0.3f;
             var count = Physics.SphereCastNonAlloc(origin, 0.3f, chargeDirection, CastHits, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -322,7 +330,9 @@ namespace CoOpHorror.Gameplay
             {
                 var c = CastHits[i].collider;
                 if (c == null || c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerHealth>() != null) continue;
-                if (c.GetComponentInParent<SwingDoor>() != null) continue; // it barges through hinged doors
+                var hinged = c.GetComponentInParent<SwingDoor>();
+                if (hinged != null && !hinged.Locked) continue; // it barges through hinged doors
+                locked = hinged != null;
                 if (CastHits[i].distance <= 0f && CastHits[i].point == Vector3.zero) continue; // started inside (floor contact)
                 door = c.GetComponentInParent<PoweredDoor>() != null;
                 return true;
@@ -417,7 +427,7 @@ namespace CoOpHorror.Gameplay
         // Host, TV: a flashlight beam on it from anywhere it can be seen from: it turns and comes for the light.
         private void ServerNoticeBeams()
         {
-            if (Kind != CreatureKind.TvWalker || investigating) return;
+            if (Kind != CreatureKind.TvWalker || ServerNoticeBulbs() || investigating) return;
             var me = transform.position + Vector3.up * EyeHeight;
             foreach (var p in PlayerHealth.All)
             {
@@ -426,7 +436,7 @@ namespace CoOpHorror.Gameplay
                 if (!p.TryGetComponent<PlayerInteractor>(out var aim)) continue;
                 var eye = aim.EyePosition;
                 var toMe = me - eye;
-                if (toMe.magnitude > BeamNoticeRange || Vector3.Angle(aim.AimForward, toMe) > BeamHalfAngle) continue;
+                if (toMe.magnitude > BeamNoticeRange + PlayerFlashlight.ExtraNotice(p) || Vector3.Angle(aim.AimForward, toMe) > BeamHalfAngle) continue;
                 if (SkinnedHitboxes.Linecast(eye, me, transform, p.transform, out var hit)
                     && !hit.collider.transform.IsChildOf(transform) && !hit.collider.transform.IsChildOf(p.transform)) continue;
                 investigating = true;
@@ -434,6 +444,26 @@ namespace CoOpHorror.Gameplay
                 lingerUntil = 0f;
                 return;
             }
+        }
+
+        // Host, TV: a burning decoy bulb it can see. It walks over and stays by it until the bulb dies (or someone
+        // walks into its sight). A light beats whatever it was on its way to look at.
+        private bool ServerNoticeBulbs()
+        {
+            var me = transform.position + Vector3.up * EyeHeight;
+            foreach (var d in DecoyDevice.All)
+            {
+                if (d == null || !d.IsSpawned || d.Kind != DecoyKind.Bulb || !d.On) continue;
+                var at = d.LightPosition;
+                if (investigating && (noisePosition - at).sqrMagnitude < 1f) return true; // already going there
+                if ((at - me).sqrMagnitude > BulbNoticeRange * BulbNoticeRange) continue;
+                if (SkinnedHitboxes.Linecast(me, at, transform, d.transform, out var hit) && !hit.collider.transform.IsChildOf(d.transform)) continue;
+                investigating = true;
+                noisePosition = at;
+                lingerUntil = 0f;
+                return true;
+            }
+            return false;
         }
 
         // ---------- spider: clinging ----------
@@ -461,6 +491,7 @@ namespace CoOpHorror.Gameplay
             if (p.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(LatchMaxSeconds + 1f, LatchSlow);
             p.ServerApplyDamage(LatchDamage, Vector3.zero);
             LatchFxRpc(p.OwnerClientId);
+            if (PlayerItems.ServerStaticFur(p, this)) ServerRelease(true, -p.transform.forward);
         }
 
         private void ServerTickLatched()

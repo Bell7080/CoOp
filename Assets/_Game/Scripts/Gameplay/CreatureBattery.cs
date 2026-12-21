@@ -94,7 +94,7 @@ namespace CoOpHorror.Gameplay
             }
             if (PlayerNose.TankFull(who))
             {
-                prompt = PlayerNose.FullPrompt;
+                prompt = PlayerNose.FullPrompt(who);
                 return InteractKind.None;
             }
             prompt = GameText.Format("interact.suck", GameText.Get("item.battery"), Remaining);
@@ -107,7 +107,7 @@ namespace CoOpHorror.Gameplay
             if (!Dropped.Value || IsEmpty || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
-            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRate * dt, Power.Value));
+            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Power.Value));
             Power.Value = Mathf.Max(0f, Power.Value - taken);
             nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
             if (taken > 0f && Time.time >= nextNoise)

@@ -308,6 +308,7 @@ namespace CoOpHorror.UI
                 if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) Select(index - 1);
                 for (var n = 0; n < 9 && n < cams.Count; n++)
                     if (k[Key.Digit1 + n].wasPressedThisFrame) Select(n);
+                if (k.tKey.wasPressedThisFrame && !minimapPage && StageDirector.Has(ShipUpgrade.Teleporter) && index < cams.Count && cams[index].Online) TryRescue(cams[index]);
             }
 
             var cam = cams[index];
@@ -325,6 +326,35 @@ namespace CoOpHorror.UI
             var scroll = m.scroll.ReadValue().y;
             if (Mathf.Abs(scroll) > 0.01f) zoom = Mathf.Clamp(zoom * (scroll > 0f ? 1.12f : 1f / 1.12f), MinZoom, MaxZoom);
             cam.LocalAim(yaw, pitch);
+        }
+
+        // Rescue teleporter (ship upgrade): the teammate or body nearest the middle of the picture comes home.
+        private void TryRescue(CctvCamera cam)
+        {
+            var me = PlayerItems.Local;
+            if (me == null || cam.Lens == null) return;
+            var eye = cam.Lens.position;
+            var forward = cam.Lens.forward;
+            var limit = 30f / Mathf.Max(1f, zoom);
+            Unity.Netcode.NetworkObject best = null;
+            var bestAngle = float.MaxValue;
+            foreach (var p in PlayerHealth.All)
+            {
+                if (p == null || !p.IsSpawned || p == PlayerHealth.Local) continue;
+                Component thing = p.IsDead.Value ? p.Body : p;
+                if (thing == null) continue;
+                var at = thing.transform.position + Vector3.up * (p.IsDead.Value ? 0.2f : 0.8f);
+                var offset = at - eye;
+                if (offset.magnitude > PlayerItems.RescueRange) continue;
+                var angle = Vector3.Angle(forward, offset);
+                if (angle > limit || angle >= bestAngle) continue;
+                if (Physics.Linecast(eye + offset.normalized * 0.2f, at, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    && !hit.collider.transform.IsChildOf(thing.transform)) continue;
+                bestAngle = angle;
+                best = thing.GetComponent<Unity.Netcode.NetworkObject>();
+            }
+            if (best == null) { ItemHud.Notice(GameText.Get("ship.rescueNone"), true); return; }
+            me.RequestRescue(cam, best);
         }
 
         // After the camera heads turned this frame: place the render camera and update the overlay.
@@ -503,7 +533,8 @@ namespace CoOpHorror.UI
             var rec = Mathf.PingPong(Time.unscaledTime, 1f) > 0.5f ? GameText.Get("cctv.rec") : "      ";
             nameText.text = minimapPage ? GameText.Get("cctv.radarTitle") : rec + "  " + cam.DisplayName;
             timeText.text = System.DateTime.Now.ToString("HH:mm:ss");
-            zoomText.text = minimapPage ? GameText.Get("cctv.radarLegend") : GameText.Format("cctv.zoom", zoom.ToString("0.0"));
+            zoomText.text = minimapPage ? GameText.Get("cctv.radarLegend") : GameText.Format("cctv.zoom", zoom.ToString("0.0"))
+                + (live && StageDirector.Has(ShipUpgrade.Teleporter) ? "   " + GameText.Get("ship.rescueKey") : string.Empty);
             centerText.text = live || minimapPage ? string.Empty : GameText.Get("cctv.noSignal");
         }
 

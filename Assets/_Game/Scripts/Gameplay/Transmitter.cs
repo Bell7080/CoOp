@@ -78,7 +78,7 @@ namespace CoOpHorror.Gameplay
         {
             if (!IsSpawned) return string.Empty;
             return GameText.Get("transmitter.name") + "\n" + GameText.Format("transmitter.progress", StoredWatts, RequiredWatts)
-                + (IsFull && IsCharging ? "\n" + GameText.Format("transmitter.exchangeRate", StageDirector.WattsPerDollar) : string.Empty);
+                + (IsFull && IsCharging ? "\n" + GameText.Format("transmitter.exchangeRate", StageDirector.Rate) : string.Empty);
         }
 
         // Left button: drink power back out of it.
@@ -88,7 +88,7 @@ namespace CoOpHorror.Gameplay
             if (!IsCharging || Stored.Value < 0.5f) return InteractKind.None;
             if (PlayerNose.TankFull(who))
             {
-                prompt = PlayerNose.FullPrompt;
+                prompt = PlayerNose.FullPrompt(who);
                 return InteractKind.None;
             }
             prompt = GameText.Format("interact.drainTransmitter", StoredWatts);
@@ -100,7 +100,7 @@ namespace CoOpHorror.Gameplay
             if (!IsCharging || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
-            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRate * dt, Stored.Value));
+            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Stored.Value));
             Stored.Value = Mathf.Max(0f, Stored.Value - taken);
             nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
             return Stored.Value > 0.01f;
@@ -139,9 +139,9 @@ namespace CoOpHorror.Gameplay
             var stage = StageDirector.Instance;
             if (watts <= 0f || stage == null) return;
             exchangeDebt += watts;
-            var dollars = Mathf.FloorToInt(exchangeDebt / StageDirector.WattsPerDollar);
+            var dollars = Mathf.FloorToInt(exchangeDebt / StageDirector.Rate);
             if (dollars <= 0) return;
-            exchangeDebt -= dollars * StageDirector.WattsPerDollar;
+            exchangeDebt -= dollars * StageDirector.Rate;
             stage.ServerAddMoney(dollars);
         }
 

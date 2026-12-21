@@ -9,7 +9,15 @@ namespace CoOpHorror.Player
     // lose it. On/off is host-written.
     public sealed class PlayerFlashlight : NetworkBehaviour
     {
-        public const float BeamIntensity = 6.5f;   // weak on purpose: upgrades will bring it back up later
+        public const float BeamIntensity = 6.5f;   // weak on purpose: the high-beam upgrades bring it back up
+        public const float BeamRange = 15f;
+        // High-beam flashlight (shop), tiers 1-3: brighter and further, cuts deeper into the dark, but a TV
+        // walker notices the beam from further away too.
+        public const float TierBrightness = 0.35f, TierRange = 0.2f, TierNotice = 6f;
+        public const float MoleEyesBoost = 0.3f;    // mole eyes (shop): +30 % sight in the dark
+
+        public int Tier => PlayerItems.Level(this, Perk.Torch);
+        public static float ExtraNotice(Component who) => TierNotice * PlayerItems.Level(who, Perk.Torch);
 
         public readonly NetworkVariable<bool> On = new(false);
 
@@ -29,7 +37,7 @@ namespace CoOpHorror.Player
             beam = go.AddComponent<Light>();
             beam.type = LightType.Spot;
             beam.color = new Color(1f, 0.95f, 0.82f);
-            beam.range = 15f;
+            beam.range = BeamRange;
             beam.spotAngle = 62f;
             beam.innerSpotAngle = 30f;
             beam.intensity = BeamIntensity;
@@ -49,7 +57,13 @@ namespace CoOpHorror.Player
         public override void OnNetworkDespawn()
         {
             On.OnValueChanged -= SwitchSound;
-            if (IsOwner) { Shader.SetGlobalFloat("_ElecTorch", 0f); Shader.SetGlobalFloat("_ElecVisionActive", 0f); }
+            if (IsOwner)
+            {
+                Shader.SetGlobalFloat("_ElecTorch", 0f);
+                Shader.SetGlobalFloat("_ElecVisionActive", 0f);
+                Shader.SetGlobalFloat("_ElecTorchBoost", 0f);
+                Shader.SetGlobalFloat("_ElecSightBoost", 0f);
+            }
             base.OnNetworkDespawn();
         }
 
@@ -78,6 +92,8 @@ namespace CoOpHorror.Player
             {
                 Shader.SetGlobalFloat("_ElecTorch", On.Value && !Dead ? 1f : 0f);
                 Shader.SetGlobalFloat("_ElecVisionActive", 1f);
+                Shader.SetGlobalFloat("_ElecTorchBoost", TierRange * Tier);
+                Shader.SetGlobalFloat("_ElecSightBoost", PlayerItems.Level(this, Perk.MoleEyes) > 0 ? MoleEyesBoost : 0f);
                 var camera = Camera.main;
                 if (camera != null)
                 {
@@ -87,7 +103,9 @@ namespace CoOpHorror.Player
             }
             beam.enabled = On.Value;
             if (!beam.enabled) return;
-            beam.intensity = BeamIntensity;
+            var tier = Tier;
+            beam.intensity = BeamIntensity * (1f + TierBrightness * tier);
+            beam.range = BeamRange * (1f + TierRange * tier);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]

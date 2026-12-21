@@ -40,7 +40,16 @@ namespace CoOpHorror.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
             var scene = EditorSceneManager.GetActiveScene();
             if (scene.path != ScenePath) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            PrepareItemIcons();
+            ConfigurePlayerItems();
+            ConfigureGadgets();
             BuildShop();
+            SaveShopScene(scene);
+            Debug.Log("[ElecMole] Shop built at " + ShopOrigin);
+        }
+
+        private static void SaveShopScene(UnityEngine.SceneManagement.Scene scene)
+        {
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             // In-scene NetworkObjects need their GlobalObjectIdHash from the saved scene; regenerate and save again.
@@ -57,7 +66,6 @@ namespace CoOpHorror.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("[ElecMole] Shop built at " + ShopOrigin);
         }
 
         // batch: Unity -batchmode -projectPath . -executeMethod CoOpHorror.Editor.ElecMolePrototypeSetup.BuildShopBatch -quit
@@ -109,6 +117,8 @@ namespace CoOpHorror.Editor
                 foreach (var r in m.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
                 ElecMoleHitboxes.Fit(m, false);
             }
+            BuildShopItems(); // the counters behind these two (ElecMoleShopItems.cs)
+            BuildShopV25();   // the v0.25 counters and gambling machines (ElecMoleCasino.cs)
         }
 
         private static Vector3 ShopPoint(Vector3 local) => ShopOrigin + local;
@@ -529,13 +539,15 @@ namespace CoOpHorror.Editor
             ShopWallProp(casino, PG("arcade"), new Vector3(2.75f, 0f, z), 180f, 1.75f, 2, z, -1f, 0.05f);
             ShopWallProp(casino, PG("arcade"), new Vector3(3.85f, 0f, z), 180f, 1.75f, 2, z, -1f, 0.05f);
             ShopWallProp(casino, PG("jukebox"), new Vector3(-2.95f, 0f, z), 180f, 1.5f, 2, z, -1f, 0.05f);
-            ShopProp(casino, PH("potted_plant_02"), new Vector3(-5.4f, 0f, z - 0.55f), 0f, 1.3f);
+            ShopProp(casino, PH("potted_plant_02"), new Vector3(-5.45f, 0f, z - 0.4f), 0f, 1.3f);
             ShopProp(casino, PH("potted_plant_02"), new Vector3(5.4f, 0f, CasinoZ + 0.5f), 90f, 1.1f);
-            ShopProp(casino, PH("mid_century_lounge_chair"), new Vector3(4.4f, 0f, 6.65f), -125f, 0.95f);
-            ShopProp(casino, PH("side_table_01"), new Vector3(5.2f, 0f, 7.3f), 0f, 0.5f);
+            // (v0.25: the lounge corner moved off the east wall for the slot machines)
+            ShopProp(casino, PH("mid_century_lounge_chair"), new Vector3(3.3f, 0f, 4.4f), 150f, 0.95f);
+            ShopProp(casino, PH("side_table_01"), new Vector3(4.15f, 0f, 3.75f), 0f, 0.5f);
             ShopProp(casino, PH("metal_trash_can"), new Vector3(-4.6f, 0f, z - 0.4f), 0f, 0.62f);
-            ShopWallProp(casino, PH("dartboard"), new Vector3(-x, 1.75f, 6.9f), 90f, 0.45f, 0, -x, 1f);
-            ShopWallProp(casino, PH("hanging_picture_frame_02"), new Vector3(x, 1.7f, 6.4f), -90f, 0.7f, 0, x, -1f);
+            // (v0.25: the dartboard and the picture made room for the wheel and the slots)
+            ShopWallProp(casino, PH("dartboard"), new Vector3(-4.75f, 1.75f, CasinoZ + 0.12f), 0f, 0.45f, 2, CasinoZ + 0.12f, 1f);
+            ShopWallProp(casino, PH("hanging_picture_frame_02"), new Vector3(x, 1.7f, 3.75f), -90f, 0.7f, 0, x, -1f);
             // hanging lamps over the pachinko row and a fan in the middle of the room
             for (var i = 0; i < 3; i++) ShopProp(casino, PH("hanging_industrial_lamp"), new Vector3(-1.05f + i * 1.05f, ShopHeight - 0.7f, z - 1.15f), 0f, 0.7f);
             ShopProp(casino, PH("ceiling_fan"), new Vector3(0f, ShopHeight - 0.55f, 5.0f), 0f, 0.55f);
@@ -590,6 +602,10 @@ namespace CoOpHorror.Editor
                         "Pink" => new Color(0.78f, 0.12f, 0.3f),
                         "Prize" => new Color(0.85f, 0.85f, 0.85f),
                         "Rubber" => new Color(0.04f, 0.04f, 0.04f),
+                        "Fur" => new Color(0.58f, 0.33f, 0.13f),
+                        "Skin" => new Color(0.8f, 0.42f, 0.4f),
+                        "Bulb" => new Color(1f, 0.92f, 0.68f),
+                        "Label" => new Color(0.88f, 0.85f, 0.74f),
                         _ => new Color(0.08f, 0.08f, 0.09f),
                     };
                     m = Mat(name, color);
@@ -805,7 +821,7 @@ namespace CoOpHorror.Editor
                 Dress(kit, IT("psx_firstaid"), Vector3.zero, new Vector3(0.42f, 0.3f, 0.3f), 0f, true);
                 model = kit.gameObject;
             }
-            else model = ShopModel(root.transform, "ShopBattery", Vector3.zero, 0f);
+            else model = ShopModel(root.transform, ItemModel(good), Vector3.zero, 0f);
             var item = root.AddComponent<ShopShelfItem>();
             item.Good = good;
             item.Model = model;

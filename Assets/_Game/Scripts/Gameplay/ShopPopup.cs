@@ -10,10 +10,10 @@ namespace CoOpHorror.Gameplay
         public const float Seconds = 2.6f;
         private Text text;
         private Color color;
-        private float start;
+        private float start, size;
         private Vector3 origin;
 
-        public static void Show(Vector3 position, string message, Color color)
+        public static void Show(Vector3 position, string message, Color color, float size = 1f)
         {
             var go = new GameObject("ShopPopup");
             go.transform.position = position;
@@ -21,6 +21,7 @@ namespace CoOpHorror.Gameplay
             popup.origin = position;
             popup.color = color;
             popup.start = Time.time;
+            popup.size = size;
             popup.text = ShopBoard.Make(go.transform, Vector3.zero, new Vector2(1.6f, 0.4f), 44, color);
             popup.text.text = message;
             popup.Face();
@@ -44,7 +45,7 @@ namespace CoOpHorror.Gameplay
             var a = Mathf.Clamp01((Seconds - age) / 0.6f);
             text.color = new Color(color.r, color.g, color.b, a);
             var pop = 1f + 0.25f * Mathf.Exp(-age * 8f);
-            transform.localScale = Vector3.one * pop;
+            transform.localScale = Vector3.one * (pop * size);
         }
     }
 }

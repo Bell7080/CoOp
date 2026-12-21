@@ -1,3 +1,4 @@
+using CoOpHorror.Localization;
 using CoOpHorror.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -5,6 +6,10 @@ using UnityEngine;
 namespace CoOpHorror.Gameplay
 {
     public enum StagePhase : byte { Exploring, Blackout, Launching, Escaped, Defeat, Shop }
+
+    // Ship upgrades from the shop (v0.25): the whole team's, kept from stage to stage. Bit flags: only append.
+    [System.Flags]
+    public enum ShipUpgrade : byte { None = 0, Teleporter = 1, Horn = 2, FastDelivery = 4, Exchanger = 8 }
 
     // Host-owned stage flow: exploration (fill the transmitter; once it is full the launch button works and the
     // surplus can be exchanged for money) -> launch pressed: the transmitter fires, the facility blacks out and
@@ -62,6 +67,46 @@ namespace CoOpHorror.Gameplay
         // Host: the team's money handed over to the next stage (the shop's depart button restarts the scene
         // objects, this one included). Read once in OnNetworkSpawn.
         public static int CarryMoney;
+        public static byte CarryShip;   // the ship upgrades, handed over the same way
+
+        // Ship upgrades bought for the team, and their cooldowns.
+        public const int ExchangerWattsPerDollar = 8;
+        public const float RescueCooldown = 45f, HornCooldown = 30f;
+        public const float HornRadius = 80f;    // as good as the whole map
+        public readonly NetworkVariable<byte> Ship = new(0);
+        public readonly NetworkVariable<double> RescueReadyAt = new(0d);
+        public readonly NetworkVariable<double> HornReadyAt = new(0d);
+        public bool HasUpgrade(ShipUpgrade upgrade) => IsSpawned && (Ship.Value & (byte)upgrade) != 0;
+        public static bool Has(ShipUpgrade upgrade) => Instance != null && Instance.HasUpgrade(upgrade);
+        // Watts per dollar at the transmitter and at take-off (the efficient exchanger: 8 instead of 10).
+        public static int Rate => Has(ShipUpgrade.Exchanger) ? ExchangerWattsPerDollar : WattsPerDollar;
+
+        public void ServerAddUpgrade(ShipUpgrade upgrade)
+        {
+            if (IsServer) Ship.Value |= (byte)upgrade;
+        }
+
+        // Host: the ship's horn (ship upgrade): every creature on the map hears it (the fan crawler comes), and
+        // everyone sees where it is.
+        public bool ServerHorn()
+        {
+            if (!IsServer || !HasUpgrade(ShipUpgrade.Horn) || NetTime < HornReadyAt.Value) return false;
+            HornReadyAt.Value = NetTime + HornCooldown;
+            var at = (ShipMin + ShipMax) * 0.5f;
+            Noise.Emit(at, HornRadius, NoiseKind.Radio);
+            HornFxRpc(at);
+            return true;
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void HornFxRpc(Vector3 at)
+        {
+            ProtoAudio.PlayPitched(ProtoSound.Alarm, at, 1f, 0.45f);
+            ProtoAudio.PlayPitched(ProtoSound.Rumble, at, 1f, 0.6f);
+            var me = Camera.main != null ? Camera.main.transform.position : at;
+            ProtoAudio.PlayPitched(ProtoSound.Alarm, me + (at - me).normalized * 6f, 0.35f, 0.45f); // heard far away too
+            CoOpHorror.UI.ItemHud.Notice(GameText.Get("ship.hornHeard"), false);
+        }
 
         private float[] roomIntensity;
         private float sunIntensity;
@@ -101,6 +146,10 @@ namespace CoOpHorror.Gameplay
             Level.Value = Mathf.Max(1, CoOpHorror.Map.StageMap.NextLevel); // the dev tools' "next level" survives the restart
             Money.Value = Mathf.Max(0, CarryMoney);
             CarryMoney = 0;
+            Ship.Value = CarryShip;
+            CarryShip = 0;
+            RescueReadyAt.Value = 0d;
+            HornReadyAt.Value = 0d;
             ShopAt.Value = 0d;
             Aboard.Clear();
         }
@@ -233,7 +282,7 @@ namespace CoOpHorror.Gameplay
                 if (p != null && p.IsSpawned && IsAboard(p.OwnerClientId) && p.TryGetComponent<PlayerNose>(out var tank))
                 {
                     earned += Mathf.FloorToInt(tank.Energy.Value);
-                    ServerAddMoney(Mathf.FloorToInt(tank.Energy.Value / WattsPerDollar));
+                    ServerAddMoney(Mathf.FloorToInt(tank.Energy.Value / Rate));
                     tank.ServerTake(tank.Energy.Value);
                 }
             Earned.Value = earned;

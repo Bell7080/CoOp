@@ -143,6 +143,18 @@ namespace CoOpHorror.Gameplay
             if (sync != null && sync.CanCommitToTransform) sync.Teleport(point, transform.rotation, transform.localScale);
         }
 
+        // Server only: everyone lets go and it is moved to `point` (the return beacon, the rescue teleporter).
+        public void ServerTeleport(Vector3 point)
+        {
+            if (!IsServer || !IsSpawned) return;
+            ServerReleaseAll();
+            Body.position = point;
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+            transform.position = point;
+            if (sync != null && sync.CanCommitToTransform) sync.Teleport(point, transform.rotation, transform.localScale);
+        }
+
         protected List<PlayerInteractor> ResolveHolders()
         {
             holders.Clear();

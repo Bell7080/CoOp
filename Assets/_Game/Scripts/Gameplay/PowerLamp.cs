@@ -23,18 +23,46 @@ namespace CoOpHorror.Gameplay
         private static readonly int LampsId = Shader.PropertyToID("_ElecLamps");
         private static readonly int LampCountId = Shader.PropertyToID("_ElecLampCount");
         private static readonly Vector4[] Packed = new Vector4[MaxShaderLamps];
-        private static readonly System.Collections.Generic.List<PowerLamp> Lit = new();
+        private static readonly System.Collections.Generic.List<Vector4> Lit = new();   // bulb position, reach
         private static int publishedFrame = -1;
         private static int publishedCount;
 
         public override string DisplayName => GameText.Get(NameKey);
+
+        // Switched off for a while by a breaker remote or an EMP grenade (shop). Its power stays where it is.
+        public readonly Unity.Netcode.NetworkVariable<double> DarkUntil = new(0d);
+        public bool Dark => IsSpawned && NetworkManager != null && NetworkManager.ServerTime.Time < DarkUntil.Value;
+
+        // Host: every lamp within `radius` of `at` goes dark for `seconds`. Returns how many.
+        public static int ServerDarken(Vector3 at, float radius, float seconds)
+        {
+            var count = 0;
+            foreach (var d in Devices)
+            {
+                if (d is not PowerLamp lamp || !lamp.IsSpawned || !lamp.IsServer) continue;
+                if ((lamp.BulbPosition - at).sqrMagnitude > radius * radius) continue;
+                lamp.DarkUntil.Value = System.Math.Max(lamp.DarkUntil.Value, lamp.NetworkManager.ServerTime.Time + seconds);
+                lamp.DarkFxRpc();
+                count++;
+            }
+            return count;
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            if (IsServer) DarkUntil.Value = 0d;
+        }
+
+        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Everyone, InvokePermission = Unity.Netcode.RpcInvokePermission.Server)]
+        private void DarkFxRpc() => ProtoAudio.PlayPitched(ProtoSound.Clunk, BulbPosition, 0.5f, 0.7f);
 
         // brightness: falls faster than the power (a half-drained lamp is clearly dim), flickers when low
         public float Level
         {
             get
             {
-                var f = Online ? Fraction : 0f;
+                var f = Online && !Dark ? Fraction : 0f;
                 var level = f * f;
                 if (f > 0f && f < 0.35f) level *= 0.6f + 0.4f * Mathf.PerlinNoise(Time.time * 9f, transform.position.x);
                 return level;
@@ -84,20 +112,25 @@ namespace CoOpHorror.Gameplay
             var eye = cam != null ? cam.transform.position : Vector3.zero;
             Lit.Clear();
             foreach (var d in Devices)
-                if (d is PowerLamp lamp && lamp.IsSpawned && lamp.Online) Lit.Add(lamp);
-            Lit.Sort((a, b) => (a.BulbPosition - eye).sqrMagnitude.CompareTo((b.BulbPosition - eye).sqrMagnitude));
+                if (d is PowerLamp lamp && lamp.IsSpawned && lamp.Online) Lit.Add(Pack(lamp.BulbPosition, VisionReach * Mathf.Sqrt(lamp.Level)));
+            foreach (var b in DecoyDevice.All) // a decoy bulb from the shop is a lamp too
+                if (b != null && b.Level > 0f) Lit.Add(Pack(b.LightPosition, DecoyDevice.BulbReach * Mathf.Sqrt(b.Level)));
+            Lit.Sort((a, b) => ((Vector3)a - eye).sqrMagnitude.CompareTo(((Vector3)b - eye).sqrMagnitude));
             publishedCount = Mathf.Min(Lit.Count, MaxShaderLamps);
             for (var i = 0; i < MaxShaderLamps; i++)
             {
-                if (i < publishedCount)
-                {
-                    var p = Lit[i].BulbPosition;
-                    Packed[i] = new Vector4(p.x, p.y, p.z, VisionReach * Mathf.Sqrt(Lit[i].Level));
-                }
-                else Packed[i] = Vector4.zero;
+                Packed[i] = i < publishedCount ? Lit[i] : Vector4.zero;
             }
             Shader.SetGlobalVectorArray(LampsId, Packed);
             Shader.SetGlobalFloat(LampCountId, publishedCount);
+        }
+
+        private static Vector4 Pack(Vector3 at, float reach) => new(at.x, at.y, at.z, reach);
+
+        private static float Near(Vector3 position, Vector3 bulb, float reach)
+        {
+            var near = Mathf.Clamp01(1f - Vector3.Distance(position, bulb) / Mathf.Max(reach, 0.01f));
+            return near * near * (3f - 2f * near);
         }
 
         // Any peer (the host's creatures use it): how lit a spot is by every lamp still on, 0..1, using the
@@ -108,10 +141,10 @@ namespace CoOpHorror.Gameplay
             foreach (var d in Devices)
             {
                 if (d is not PowerLamp lamp || !lamp.IsSpawned || !lamp.Online) continue;
-                var reach = VisionReach * Mathf.Sqrt(lamp.Level);
-                var near = Mathf.Clamp01(1f - Vector3.Distance(position, lamp.BulbPosition) / Mathf.Max(reach, 0.01f));
-                lit = Mathf.Max(lit, near * near * (3f - 2f * near));
+                lit = Mathf.Max(lit, Near(position, lamp.BulbPosition, VisionReach * Mathf.Sqrt(lamp.Level)));
             }
+            foreach (var b in DecoyDevice.All)
+                if (b != null && b.Level > 0f) lit = Mathf.Max(lit, Near(position, b.LightPosition, DecoyDevice.BulbReach * Mathf.Sqrt(b.Level)));
             return lit;
         }
 

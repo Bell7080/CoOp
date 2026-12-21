@@ -27,11 +27,13 @@ namespace CoOpHorror.Player
         // something (troll play stays allowed: anyone may still steal the transmitter down to a full tank).
         // Draining a creature still hurts it (it is the only weapon); a full tank just takes nothing from it.
         public const float TankCapacity = 500f;
-        public const float GaugeWatts = TankCapacity; // what fills the HUD bar
+        public const float BigTankWatts = 100f;       // each big tank from the shop adds this much room
         public const float BaseSuckRate = 40f;      // W per second a nose drinks or gives back on stage 1 (flat, no minigame)
         public const float SuckRatePerStage = 0.25f; // +25 % per later stage
         public const float Reach = 1.7f;            // how far the nose stretches into empty air
         public const float LeakOnHit = 0.25f;       // share of the tank spilled when a monster hits you
+        public const int MaxFur = 2;                // coats of insulating fur (shop): 25 % -> 15 % -> 5 %
+        public const float FurStep = 0.1f;
         public const ulong NoTarget = ulong.MaxValue;
         public const byte FlowNone = 0, FlowIn = 1, FlowOut = 2;
 
@@ -42,16 +44,28 @@ namespace CoOpHorror.Player
         public readonly NetworkVariable<ulong> Attached = new(NoTarget);
         public readonly NetworkVariable<byte> Flow = new(FlowNone);
 
+        // Permanent upgrades from the shop, this player's only. Kept across stages (ShopFlow).
+        public readonly NetworkVariable<float> TankBonus = new(0f);
+        public readonly NetworkVariable<byte> Fur = new(0);
+
+        // How much this player's tank holds: TankCapacity plus the big tanks bought.
+        public float Capacity => TankCapacity + (IsSpawned ? TankBonus.Value : 0f);
+        public float LeakShare => LeakOnHit - FurStep * Mathf.Min(MaxFur, IsSpawned ? Fur.Value : 0);
+
         // Each player's own tank: one NetworkVariable per player object, written only by the host.
-        public float Fraction => IsSpawned ? Mathf.Clamp01(Energy.Value / GaugeWatts) : 0f;
+        public float Fraction => IsSpawned ? Mathf.Clamp01(Energy.Value / Capacity) : 0f;
 
         // Room left in the tank, and whether it is (as good as) full. Every peer can read it (prompts).
-        public float Room => IsSpawned ? Mathf.Max(0f, TankCapacity - Energy.Value) : TankCapacity;
-        public bool IsFull => IsSpawned && Energy.Value >= TankCapacity - 0.5f;
+        public float Room => IsSpawned ? Mathf.Max(0f, Capacity - Energy.Value) : TankCapacity;
+        public bool IsFull => IsSpawned && Energy.Value >= Capacity - 0.5f;
 
         // Is `who`'s tank full? (prompts and host checks of everything the nose drinks from)
         public static bool TankFull(Component who) => who != null && who.TryGetComponent<PlayerNose>(out var nose) && nose.IsFull;
-        public static string FullPrompt => GameText.Format("interact.tankFull", Mathf.RoundToInt(TankCapacity));
+        public static string FullPrompt(Component who) => GameText.Format("interact.tankFull",
+            Mathf.RoundToInt(who != null && who.TryGetComponent<PlayerNose>(out var nose) ? nose.Capacity : TankCapacity));
+
+        // The tip of the nose as drawn here (the discharge leaves from it).
+        public Vector3 TipPosition => rig == null ? transform.position : extension > 0.15f && tipValid ? Vector3.Lerp(rig.NoseRoot, tipPoint, extension) : rig.NoseRoot;
 
         // How fast every nose drinks right now (grows with the stage number).
         public static float SuckRate
@@ -63,6 +77,14 @@ namespace CoOpHorror.Player
                 return BaseSuckRate * (1f + SuckRatePerStage * (level - 1));
             }
         }
+
+        // How fast this player's nose drinks: the turbo suction motor (shop) adds TurboStep for each one bought.
+        public const float TurboStep = 0.15f;
+        public static float SuckRateFor(Component who) => SuckRate * (1f + TurboStep * PlayerItems.Level(who, Perk.Turbo));
+
+        // How far this player's nose stretches into empty air (the stretchy nose adds LongNoseExtra).
+        public const float LongNoseExtra = 0.5f;
+        public static float ReachFor(Component who) => Reach + (PlayerItems.Level(who, Perk.LongNose) > 0 ? LongNoseExtra : 0f);
 
         private PlayerInteractor interactor;
         private PlayerHealth health;
@@ -108,11 +130,11 @@ namespace CoOpHorror.Player
 
         // ---------- host ----------
 
-        // Puts up to `watts` into the tank (never past TankCapacity); returns what was added.
+        // Puts up to `watts` into the tank (never past Capacity); returns what was added.
         public float ServerAdd(float watts)
         {
             if (!IsServer || watts <= 0f || float.IsNaN(watts) || float.IsInfinity(watts)) return 0f;
-            var added = Mathf.Min(watts, Mathf.Max(0f, TankCapacity - Energy.Value));
+            var added = Mathf.Min(watts, Mathf.Max(0f, Capacity - Energy.Value));
             if (added <= 0f) return 0f;
             Energy.Value += added;
             return added;
@@ -194,7 +216,7 @@ namespace CoOpHorror.Player
 
             var aim = interactor != null ? interactor.AimRotation : transform.rotation;
             var root = rig.NoseRoot;
-            var free = root + aim * new Vector3(0f, -0.05f, Reach);
+            var free = root + aim * new Vector3(0f, -0.05f, ReachFor(this));
             var goal = target != null ? target.NosePoint(root) : free;
             // the tip follows its goal with a thick, over-damped lag (no wobble)
             if (!tipValid || extension <= 0.001f) { tipPoint = goal; tipVelocity = Vector3.zero; tipValid = true; }

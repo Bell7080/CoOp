@@ -187,10 +187,12 @@ namespace CoOpHorror.Player
         }
 
         // Server only. Brings the player back, at their body when it exists (atBody) or at position.
-        public void ServerRevive(Vector3 position, int health, bool atBody)
+        // False: nothing to revive (alive, or already on the way back).
+        public bool ServerRevive(Vector3 position, int health, bool atBody)
         {
-            if (!IsServer || !IsSpawned || !IsDead.Value || reviving) return;
+            if (!IsServer || !IsSpawned || !IsDead.Value || reviving) return false;
             StartCoroutine(ReviveRoutine(position, health, atBody));
+            return true;
         }
 
         private IEnumerator ReviveRoutine(Vector3 position, int health, bool atBody)

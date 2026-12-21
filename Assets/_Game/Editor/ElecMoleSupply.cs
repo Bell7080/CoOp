@@ -91,6 +91,7 @@ namespace CoOpHorror.Editor
             station.AdrenalineModel = battery;
             station.Lamp = lamp.GetComponent<Renderer>();
             station.Beacon = beacon;
+            station.ItemModels = SupplyItemModels(tray); // v0.25 consumables (ElecMoleCasino.cs)
             return station;
         }
 
