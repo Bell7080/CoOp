@@ -12,7 +12,9 @@ namespace CoOpHorror.Gameplay
     // lightning bolt, bell, battery, bar, cherry); two cherries anywhere pay double, one cherry gives the coin back.
     // Expected back is a little under the price (about 93 %). The host draws the three stops and pays when the
     // last reel stops; every peer spins the same reels.
-    // Reel strips (ReelStrip) match tools/blender/make_casino.py: stop k faces the window when the reel is turned
+    // The show: the lever is hauled down and springs back, each reel lands with a bounce, two alike make the bulbs hold
+    // their breath for the third, a win blinks the pay line's arrows and lights the reels, 7-7-7 sets off the big show.
+    // Reel strips (ReelStrip) match tools/blender/make_machines.py: stop k faces the window when the reel is turned
     // k * 18 degrees about its local X (+ turns the next symbol down into the window).
     public sealed class SlotMachine : Interactable
     {
@@ -20,7 +22,7 @@ namespace CoOpHorror.Gameplay
         public const int Stops = 20;
         public const float StopAngle = 360f / Stops;
         public const float LeverSeconds = 0.5f;
-        public const float FirstStop = 1.4f, StopGap = 0.55f, LingerSeconds = 2.2f;
+        public const float FirstStop = 1.4f, StopGap = 0.55f, LingerSeconds = 2.2f, JackpotSeconds = 7f;
         public static float SpinSeconds => FirstStop + StopGap * 2f;
 
         // The 20 symbols round each reel (all three reels alike): 5 cherries, 5 bars, 3 bells, 4 batteries,
@@ -36,6 +38,8 @@ namespace CoOpHorror.Gameplay
         public Transform[] Reels;      // left to right, turning about their local X
         public Transform Lever;        // pivot: pulled down about local X
         public Renderer[] Bulbs;       // the marquee lamps
+        public Renderer[] Arrows;      // at the two ends of the pay line
+        public Light Glow;
 
         public readonly NetworkVariable<int> Pulls = new(0);
         public readonly NetworkVariable<double> PullAt = new(-100d);
@@ -45,7 +49,9 @@ namespace CoOpHorror.Gameplay
 
         private int paidPull = -1, shownPull = -1, startedPull = -1, clunks;
         private MaterialPropertyBlock block;
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private Renderer[] drums;
+        private int drumSlot = -1;
+        private Color drumColor;
 
         private float Age => IsSpawned ? (float)(NetTime - PullAt.Value) : 100f;
         public bool Busy => Age < SpinSeconds + 0.2f;
@@ -75,6 +81,9 @@ namespace CoOpHorror.Gameplay
         {
             base.Awake();
             block = new MaterialPropertyBlock();
+            drums = System.Array.ConvertAll(Reels, r => r.GetComponentInChildren<Renderer>());
+            drumSlot = CasinoShow.SlotOf(drums[0], "ShopIvory");
+            if (drumSlot >= 0) drumColor = CasinoShow.BaseOf(drums[0].sharedMaterials[drumSlot]);
         }
 
         public override void OnNetworkSpawn()
@@ -121,8 +130,10 @@ namespace CoOpHorror.Gameplay
             var start = LeverSeconds * 0.6f;
             if (age <= start) return from;
             var t = Mathf.Clamp01((age - start) / (stopAt - start));
-            // flung round at once, then easing onto its stop
-            return Mathf.Lerp(from, end, 1f - Mathf.Pow(1f - t, 2.2f));
+            // flung round at once, still rolling when it is caught: it bounces on its stop
+            if (t < 1f) return Mathf.Lerp(from, end, 1f - Mathf.Pow(1f - t, 1.6f));
+            var after = age - stopAt;
+            return end + 7f * Mathf.Exp(-9f * after) * Mathf.Sin(after * 30f);
         }
 
         private void Update()
@@ -158,10 +169,14 @@ namespace CoOpHorror.Gameplay
             var settled = age >= 100f;
             if (Reels != null)
                 for (var r = 0; r < Reels.Length && r < 3; r++)
-                    if (Reels[r] != null) Reels[r].localRotation = Quaternion.Euler(settled ? StopOf(result, r) * StopAngle : ReelAngle(r, Mathf.Min(age, SpinSeconds)), 0f, 0f);
+                    if (Reels[r] != null) Reels[r].localRotation = Quaternion.Euler(settled ? StopOf(result, r) * StopAngle : ReelAngle(r, age), 0f, 0f);
             if (Lever != null)
             {
-                var pull = age >= 0f && age < LeverSeconds ? Mathf.Sin(age / LeverSeconds * Mathf.PI) : 0f;
+                // hauled down against its spring, let go, a quiver at the top
+                var down = LeverSeconds * 0.6f;
+                var pull = age < 0f || age > 2f ? 0f
+                    : age < down ? Mathf.SmoothStep(0f, 1f, age / down)
+                    : Mathf.Exp(-9f * (age - down)) * Mathf.Cos((age - down) * 16f);
                 Lever.localRotation = Quaternion.Euler(70f * pull, 0f, 0f);
             }
             LightBulbs(age, Payout(result));
@@ -169,31 +184,33 @@ namespace CoOpHorror.Gameplay
 
         private void LightBulbs(float age, int pay)
         {
-            if (Bulbs == null) return;
-            var spinning = age >= 0f && age < SpinSeconds;
-            var winning = !spinning && pay > Price && age < SpinSeconds + LingerSeconds;
-            for (var i = 0; i < Bulbs.Length; i++)
-            {
-                var r = Bulbs[i];
-                if (r == null) continue;
-                bool on;
-                if (winning) on = Mathf.FloorToInt(Time.time * 10f) % 2 == i % 2;
-                else if (spinning) on = (i + Mathf.FloorToInt(Time.time * 12f)) % 3 == 0;
-                else on = (i + Mathf.FloorToInt(Time.time * 1.5f)) % 4 != 0;
-                var color = i % 3 == 0 ? new Color(1.6f, 0.35f, 0.25f) : i % 3 == 1 ? new Color(1.6f, 1.3f, 0.35f) : new Color(0.4f, 1f, 1.6f);
-                LampTint.Set(r, on ? color : color * 0.15f, block);
-            }
+            var after = age - SpinSeconds;
+            var a = ReelStrip[StopOf(Result.Value, 0)];
+            var tense = age >= FirstStop + StopGap && after < 0f && a == ReelStrip[StopOf(Result.Value, 1)];
+            var sevens = pay >= Price * 100;
+            var won = pay > 0 && after >= 0f && after < (sevens ? JackpotSeconds : LingerSeconds);
+            var mood = won ? sevens ? CasinoShow.Mood.Jackpot : CasinoShow.Mood.Win
+                : tense ? CasinoShow.Mood.Tense : age >= 0f && after < 0f ? CasinoShow.Mood.Play : CasinoShow.Mood.Idle;
+            CasinoShow.Bulbs(Bulbs, mood, Time.time * 1.8f, after, block);
+            CasinoShow.Glow(Glow, mood, after, 0.5f);
+            var blink = won && Mathf.Repeat(after * 5f, 1f) < 0.5f;
+            if (Arrows != null)
+                foreach (var arrow in Arrows)
+                    CasinoShow.Tint(arrow, 0, blink ? new Color(2.4f, 0.5f, 0.3f) : new Color(0.62f, 0.05f, 0.05f), block);
+            if (drumSlot < 0) return;
+            foreach (var drum in drums) CasinoShow.Tint(drum, drumSlot, blink ? new Color(1.5f, 1.25f, 0.7f) : drumColor, block);
         }
 
         private void Reveal(int result)
         {
             var pay = Payout(result);
-            var at = transform.TransformPoint(new Vector3(0f, 2.15f, 0.3f));
+            var at = transform.TransformPoint(new Vector3(0f, 1.45f, 0.36f));
             var sevens = ReelStrip[StopOf(result, 0)] == SlotSymbol.Seven && pay >= Price * 100;
             if (pay > 0)
             {
                 ProtoAudio.PlayPitched(pay >= Price * 10 ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.7f, sevens ? 1.1f : 1.5f);
                 if (pay >= Price * 10) ProtoAudio.PlayPitched(ProtoSound.Alarm, at, 0.35f, 1.6f);
+                StartCoroutine(sevens ? CasinoShow.Fanfare(at) : CasinoShow.Coins(transform.TransformPoint(new Vector3(0f, 0.25f, 0.35f)), Mathf.Min(16, 2 + pay / Price)));
                 ShopPopup.Show(at, GameText.Format(sevens ? "slot.jackpot" : "slot.win", pay), sevens ? new Color(1f, 0.75f, 0.1f) : new Color(0.5f, 1f, 0.6f));
             }
             else

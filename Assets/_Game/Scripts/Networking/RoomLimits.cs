@@ -5,6 +5,6 @@ namespace CoOpHorror.Networking
         public const int RecommendedPlayers = 2;
         public const int MaxPlayers = 6;
         public const uint TickRate = 30;
-        public const ushort ProtocolVersion = 11; // 11: shop v0.25 (perks, gadgets, door lock, lamp dark, ship upgrades, sale/stock, roulette, slot machine, coin pusher); 10: shop items (consumable slots, decoys, discharge nose, tank and fur upgrades); 9: clock spider webs, thread attack, ringing latch; 8: clock spider climbing (drop RPCs, full rotation sync); 7: creature modes/latch/drain (monster RPCs and variables); 6: synchronized monster recognition; 5: item destruction
+        public const ushort ProtocolVersion = 12; // 12: shop v0.26 (the visit's random goods on one counter, shop scene objects); 11: shop v0.25 (perks, gadgets, door lock, lamp dark, ship upgrades, sale/stock, roulette, slot machine, coin pusher); 10: shop items (consumable slots, decoys, discharge nose, tank and fur upgrades); 9: clock spider webs, thread attack, ringing latch; 8: clock spider climbing (drop RPCs, full rotation sync); 7: creature modes/latch/drain (monster RPCs and variables); 6: synchronized monster recognition; 5: item destruction
     }
 }

@@ -138,8 +138,6 @@ namespace CoOpHorror.Localization
             ["pachinko.win"] = "${0} 당첨",
             ["pachinko.jackpot"] = "잭팟! ${0}",
             ["pachinko.slot"] = "${0}",
-            ["pachinko.title"] = "두더지 대박",
-            ["gacha.sticker"] = "한 판 ${0}",
             ["store.moneyScreen"] = "${0}",
             ["store.poster1"] = "이번 주\n잭팟 3번!",
             ["store.poster2"] = "외상 사절",

@@ -10,22 +10,15 @@ using Object = UnityEngine.Object;
 
 namespace CoOpHorror.Editor
 {
-    // The shop's item counters (2026-12-20 우성): two more display counters behind the booster ones, consumables and
-    // the slot pouch on the west one, permanent upgrades on the east one; the thrown decoys' prefabs; and the
-    // player's PlayerItems. Models: tools/blender/make_shop_items.py. Can run on its own on the built scene
+    // The shop's goods (2026-12-20 우성; one counter with a random handful per visit since 2026-12-22): the display
+    // counter and every good that can stand on it; the thrown decoys' prefabs; and the player's PlayerItems. Models: tools/blender/make_shop_items.py. Can run on its own on the built scene
     // (CoOp/Setup/Build ElecMole shop items), and BuildShop calls it, so a full shop rebuild has them too.
     public static partial class ElecMolePrototypeSetup
     {
         private const string ItemCounters = "ItemCounters";
         private const string DecoyBulbPath = "Assets/_Game/Prefabs/DecoyBulb.prefab";
         private const string DecoyCassettePath = "Assets/_Game/Prefabs/DecoyCassette.prefab";
-        private const float ItemCounterZ = -0.7f;
-
-        private static readonly (ShopGood Good, float X)[] ItemSpots =
-        {
-            (ShopGood.DecoyBulb, -2.47f), (ShopGood.DecoyCassette, -2.09f), (ShopGood.Defib, -1.71f), (ShopGood.SlotPouch, -1.33f),
-            (ShopGood.BigTank, 1.33f), (ShopGood.InsulatingFur, 1.71f), (ShopGood.DischargeNose, 2.09f), (ShopGood.Multimeter, 2.47f),
-        };
+        private const float ItemCounterZ = -1.6f;
 
         private static string ItemModel(ShopGood good) => good switch
         {
@@ -62,24 +55,27 @@ namespace CoOpHorror.Editor
             Debug.Log(ElecMoleHitboxAudit.Run());
         }
 
-        // The two counters and what stands on them, rebuilt in the open scene.
+        // The one display counter and every good, rebuilt in the open scene. All goods wait at the counter's centre;
+        // in play ShopShelfItem shows only the visit's random handful, spread along the counter, and hides the rest.
+        // No signs on or over the counter (2026-12-22 우성: the HUD card says what a thing is), only prices.
         private static void BuildShopItems()
         {
             var shop = EditorSceneManager.GetActiveScene().GetRootGameObjects().First(r => r.name == ShopPrefix);
             var old = shop.transform.Find(ItemCounters);
             if (old != null) Object.DestroyImmediate(old.gameObject);
             foreach (var root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
-                if (ItemSpots.Any(s => root.name == ShopPrefix + "_Item" + s.Good)) Object.DestroyImmediate(root);
+                if (root.name.StartsWith(ShopPrefix + "_Item", StringComparison.Ordinal)) Object.DestroyImmediate(root);
 
             var counters = Group(shop.transform, ItemCounters, Vector3.zero, 0f);
-            foreach (var x in new[] { -1.9f, 1.9f }) ShopModel(counters, "ShopCase", new Vector3(x, 0f, ItemCounterZ), 180f);
-            foreach (var (_, x) in ItemSpots) ShopModel(counters, "ShopPriceTag", new Vector3(x, 0.92f, ItemCounterZ - 0.33f), 180f);
+            ShopModel(counters, "ShopLongCase", new Vector3(0f, 0f, ItemCounterZ), 180f);
             foreach (var r in counters.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = true;
             ElecMoleHitboxes.Fit(counters.gameObject, false);
+            foreach (var x in new[] { -0.9f, 0.9f })
+                PointLight(counters, "CounterLight", new Vector3(x, 2.5f, ItemCounterZ - 0.6f), new Color(0.9f, 1f, 0.84f), 0.8f, 4f);
 
-            foreach (var (good, x) in ItemSpots)
+            foreach (ShopGood good in Enum.GetValues(typeof(ShopGood)))
             {
-                var item = BuildShelfItem(good, new Vector3(x, 0.92f, ItemCounterZ - 0.1f), 180f, good.ToString());
+                var item = BuildShelfItem(good, new Vector3(0f, 0.92f, ItemCounterZ - 0.1f), 180f, good.ToString());
                 foreach (var r in item.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
                 ElecMoleHitboxes.Fit(item, false);
             }

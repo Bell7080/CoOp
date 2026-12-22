@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace CoOpHorror.Gameplay
 {
-    // World-space text for the shop: signs, price tags, the money board, the pachinko slot values. Built at
+    // World-space text for the shop: posters, price tags, the money board, the pachinko slot values. Built at
     // runtime on every peer (localised). Faces this transform's +Z.
     public sealed class ShopBoard : MonoBehaviour
     {
@@ -17,7 +17,7 @@ namespace CoOpHorror.Gameplay
         public Color Color = Color.white;
         public bool Blink;              // neon flicker
         public string FixedText;        // shown as is (numbers), when there is no key
-        public bool PriceTag;           // a shelf price tag: the product's name and price
+        public bool PriceTag;           // a shelf price tag: the product's price
         public ShopGood TagGood;
         public int Arg = int.MinValue;  // formats TextKey with this number when set
         public string MoneyKey = "store.moneyBoard";
@@ -31,7 +31,15 @@ namespace CoOpHorror.Gameplay
             text = Make(transform, Vector3.zero, Size, FontSize, Color);
             text.alignment = Align;
             if (!string.IsNullOrEmpty(TextKey)) text.text = Arg != int.MinValue ? GameText.Format(TextKey, Arg) : GameText.Get(TextKey);
-            else if (PriceTag) ShowPrice(); // the LCD tag in front of a product (its name is on hover)
+            else if (PriceTag) // the LCD tag in front of a product (its name is on hover)
+            {
+                // a sale's two lines shrink to stay on the little screen
+                text.verticalOverflow = VerticalWrapMode.Truncate;
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 5;
+                text.resizeTextMaxSize = FontSize;
+                ShowPrice();
+            }
             else if (!string.IsNullOrEmpty(FixedText)) text.text = FixedText;
         }
 

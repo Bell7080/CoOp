@@ -1,5 +1,85 @@
 # Changelog
 
+## [0.26.2] - 2026-12-22
+
+ElecMole: capsule machines, pachinkos, 777 machines and the cell pusher rebuilt to match the prize wheel
+
+### 변경
+
+- New models (tools/blender/make_machines.py): mahogany, brass, velvet and lacquer cabinets with rounded tops and seated bulbs, clear glass, metal pins and windmills, raised pocket numbers, two-coloured capsules, reel pictures in relief. No names or explanations on the machines
+- Capsule machine: the crank turns in four heavy clicks and churns the capsules, the capsule rolls out, trembles and its lid flies open, a gem in the prize's colour rises out
+- Pachinko: the ball hops from pin to pin and bounces in its pocket, the windmills whirl, the pocket it lands in lights up
+- 777: sprung lever, reels land with a bounce, the bulbs flicker when the first two reels match, a win blinks the pay line's arrows and the reels
+- Cell pusher: the plate nudges the pile, the dropped cell bounces, the spilled ones tip over the edge and tumble
+- Shared light and sound show for wins and jackpots (CasinoShow.cs), also used by the prize wheel. Odds, payouts, prices and play times are unchanged
+- The old one-piece capsule model moved to Assets/_Game/_Unused
+
+### 검증
+
+- Batch-mode compile without errors; CoOp/Audit/Hitboxes: nothing flagged
+- Scripted play as a single host through the look-and-click path: 3 capsule, 4 pachinko, 3 slot and 3 pusher plays in the final run; the money changed by the payout minus the price each time and every pachinko ball ended in the pocket that paid. Some results were chosen for the film
+- Before/after stills and sample frames of each film looked at
+
+### 남은 항목
+
+- No run with two real players: the machines on a client's screen are untested
+- The new sounds reuse existing clips at other pitches and were not listened to
+
+[개발 로그](Docs/Devlog/2026-12-22-v0.26.2.md)
+
+## [0.26.1] - 2026-12-22
+
+ElecMole: the prize wheel rebuilt as a lacquered wood and brass casino machine, JACKPOT on its jackpot slice
+
+### 변경
+
+- The jackpot slice reads JACKPOT in raised letters instead of x10 (it still pays x10); x2 and x5 are larger raised marks. No other writing on the machine
+- New models (tools/blender/make_roulette.py): round mahogany case with a velvet ring of 26 seated bulbs between brass rings, brass rim, dividers and ball-headed pins, a turned hub with a turret, a sunburst over a gem pointer, a cabinet with fluted columns and buttoned velvet, a sloped console with three gem buttons and one, two or three inlaid chips under them
+- Each of the 24 slices is its own glossy lacquered mesh built from RouletteWheel.Multiplier, so picture and payout always agree
+- Spin: 6.6 s (was 5.5); the pins bend the pointer, at the end a pin leans on it and the wheel rocks back into its slice. Bulbs run round with the wheel, the slice it stops on lights up, a jackpot gives 6 s of rainbow lights with chimes and coins. Odds and payouts are unchanged
+- The result text rises in front of the hub instead of over the top of the machine
+- The first wheel face mesh and wedge materials moved to Assets/_Game/_Unused
+
+### 검증
+
+- Batch-mode compile without errors; CoOp/Audit/Hitboxes: nothing flagged (roulette 62 mesh colliders)
+- Scripted play as a single host: four spins by looking at a button and clicking; every time the slice under the pointer was the drawn one and the money matched. One draw was the game's own, the x2, jackpot and losing results of the other three were chosen for the film
+- Before/after stills and the pointer's bend at the stop looked at frame by frame
+
+### 남은 항목
+
+- No run with two real players: the wheel on a client's screen is untested
+- The jackpot sounds reuse existing clips at other pitches and were not listened to
+
+[개발 로그](Docs/Devlog/2026-12-22-v0.26.1.md)
+
+## [0.26.0] - 2026-12-22
+
+ElecMole: 5-8 random goods per shop visit on one counter, no writing on the counter or the gambling machines
+
+### 변경
+
+- Shop stock: every visit the host draws 5-8 of all 33 goods (permanent upgrades, consumables, ship upgrades, slot pouch) and everyone sees them spread evenly along one 3.4 m display counter in the middle of the store; the rest are hidden and the host refuses to sell them. Prices 90-115%, small stocks and rebuy markup are unchanged; the one 30-50% sale is always on a good on show
+- The six old display counters are gone; the short counter model moved to Assets/_Game/_Unused/Art/Props/Shop, the long one is ShopLongCase (tools/blender/make_shop.py, which can now export chosen models only). Each good carries its own price tag
+- No writing on the gambling machines: titles, price stickers and bet labels removed from the gacha, pachinko, roulette, slots and pusher; the wheel's jackpot slice says x10 instead of a word. Kept: pachinko pocket numbers and wheel multipliers (payouts), and the HUD text when looking at a machine
+- No category signs over the goods; the price tags stay, and a sale's two lines now fit on the tag
+- The shop was rebuilt whole, which also applied the v0.25 builder's moves of the lounge chair, side table, dartboard and picture that the saved scene had missed (the chair no longer stands in front of the slots)
+- RoomLimits.ProtocolVersion 11 -> 12: every player needs this version
+
+### 검증
+
+- Batch-mode compile without errors; CoOp/Audit/Hitboxes: nothing flagged
+- Scripted play as a single host, three shop visits with real departures between them: 5, 7 and 8 different goods on the one counter, one sale each; one good per visit bought by looking and clicking (money and restocking checked); a hidden good asked for directly is refused
+- 600 draws in play: counts 5/6/7/8 about equally often, all 33 goods come up, always exactly one sale and always on a good on show
+- Before/after stills of all five machines and the store looked at
+
+### 남은 항목
+
+- No run with two real players: the drawn goods on a client's screen are untested
+- A ship upgrade the team already owns can still be drawn (it then says it is owned)
+
+[개발 로그](Docs/Devlog/2026-12-22-v0.26.0.md)
+
 ## [0.25.0] - 2026-12-22
 
 ElecMole: shop part two - character upgrades, monster counters, ship upgrades, roulette, 777 slots and a coin pusher

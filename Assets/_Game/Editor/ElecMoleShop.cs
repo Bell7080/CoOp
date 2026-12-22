@@ -16,8 +16,8 @@ namespace CoOpHorror.Editor
     // A 12 x 16 m room under a 3 m suspended ceiling, every surface a worn photo texture (tiles, wallpaper over
     // wood wainscot, ceiling tiles with one missing), water stains, cracks and litter, shelves crammed with real
     // CC0 / CC BY props (Poly Haven, patch.gg, itch.io packs), drink fridges, a vending machine and an ATM, a
-    // checkout counter with an old till and a camera watching it, and in the middle two R.E.P.O.-style glass
-    // display counters with the boosters on LCD price tags. The ship docks at the south hatch; beside it the
+    // checkout counter with an old till and a camera watching it, and in the middle a R.E.P.O.-style glass
+    // display counter with the visit's goods on LCD price tags. The ship docks at the south hatch; beside it the
     // depart console stands under the team-money screen. Through a doorway framed with chasing bulbs and the
     // neon sign is the gambling corner: dark wine wallpaper and carpet, pachinko machines on bar stools under
     // hanging lamps, capsule-toy machines, arcade cabinets and a jukebox.
@@ -102,23 +102,14 @@ namespace CoOpHorror.Editor
             var machines = new List<GameObject>
             {
                 BuildDepartButton(new Vector3(4.25f, 0f, -6.5f), -90f),
-                // the display counters: health boosters on the west one, stamina on the east one
-                BuildShelfItem(ShopGood.HealthBooster, new Vector3(-2.05f, 0.92f, -2.9f), 180f, "Health1"),
-                BuildShelfItem(ShopGood.HealthBooster, new Vector3(-1.15f, 0.92f, -2.9f), 180f, "Health2"),
-                BuildShelfItem(ShopGood.StaminaBooster, new Vector3(1.15f, 0.92f, -2.9f), 180f, "Stamina1"),
-                BuildShelfItem(ShopGood.StaminaBooster, new Vector3(2.05f, 0.92f, -2.9f), 180f, "Stamina2"),
-                BuildGacha(new Vector3(-5.72f, 0f, 4.4f), 90f, "Gacha1"),
-                BuildGacha(new Vector3(-5.72f, 0f, 5.4f), 90f, "Gacha2"),
-                BuildGacha(new Vector3(5.72f, 0f, 4.9f), -90f, "Gacha3"),
             };
-            for (var i = 0; i < 3; i++) machines.Add(BuildPachinko(new Vector3(-1.05f + i * 1.05f, 0f, ShopHalfZ - 0.27f), 180f, "Pachinko" + (i + 1)));
             foreach (var m in machines)
             {
                 foreach (var r in m.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
                 ElecMoleHitboxes.Fit(m, false);
             }
-            BuildShopItems(); // the counters behind these two (ElecMoleShopItems.cs)
-            BuildShopV25();   // the v0.25 counters and gambling machines (ElecMoleCasino.cs)
+            BuildShopItems(); // the display counter and every good that can stand on it (ElecMoleShopItems.cs)
+            BuildShopV25();   // all the gambling machines (ElecMoleCasino.cs)
         }
 
         private static Vector3 ShopPoint(Vector3 local) => ShopOrigin + local;
@@ -516,12 +507,6 @@ namespace CoOpHorror.Editor
             StockedShelf(store, PH("steel_frame_shelves_03"), new Vector3(-3.4f, 0f, CasinoZ - 0.4f), 180f, new Vector3(1.6f, 1.6f, 0.46f), GarageStock, 9);
             StockedShelf(store, PH("steel_frame_shelves_03"), new Vector3(3.4f, 0f, CasinoZ - 0.4f), 180f, new Vector3(1.6f, 1.6f, 0.46f), FoodStock, 10);
 
-            // --- the two display counters in the middle (the boosters stand on them) ---
-            ShopModel(store, "ShopCase", new Vector3(-1.6f, 0f, -2.8f), 180f);
-            ShopModel(store, "ShopCase", new Vector3(1.6f, 0f, -2.8f), 180f);
-            foreach (var px in new[] { -2.05f, -1.15f, 1.15f, 2.05f })
-                ShopModel(store, "ShopPriceTag", new Vector3(px, 0.92f, -3.13f), 180f);
-
             // --- the depart corner: the money screen behind the console, hazard paint on the floor ---
             ShopModel(store, "ShopMoneyScreen", new Vector3(5.45f, 0f, -6.5f), -90f);
             var hazard = ShopHazardMat();
@@ -587,10 +572,13 @@ namespace CoOpHorror.Editor
                 case "Dark": m = ShopSurface("ShopDark", "Surface_MetalDark", new Color(0.42f, 0.42f, 0.45f)); break;
                 case "Blue": m = ShopSurface("ShopBlue", "Surface_MetalDark", new Color(1.1f, 1.15f, 1.3f)); break;
                 case "Wood": m = ShopSurface("ShopWood", "Surface_FurnitureWood", Color.white); break;
+                case "Mahogany": m = ShopSurface("Mahogany", "Surface_FurnitureWood", new Color(0.62f, 0.27f, 0.2f), 0.62f); break;
                 case "LampA":
                 case "LampB": m = Mat(name, new Color(1f, 0.82f, 0.38f), unlit: true); break;
                 case "Screen": m = Mat(name, new Color(0.02f, 0.05f, 0.1f), unlit: true); break;
                 case "Hazard": m = ShopHazardMat(); break;
+                case "CaseGlass": m = ShopGlass("ShopCaseGlass", new Color(0.8f, 0.92f, 1f, 0.04f), false); break;   // clear: what is behind it is the show
+                case "Onyx": m = Lacquer("Dark", 1f); break;
                 default:
                     var color = slot switch
                     {
@@ -606,12 +594,30 @@ namespace CoOpHorror.Editor
                         "Skin" => new Color(0.8f, 0.42f, 0.4f),
                         "Bulb" => new Color(1f, 0.92f, 0.68f),
                         "Label" => new Color(0.88f, 0.85f, 0.74f),
+                        "Brass" => new Color(0.95f, 0.66f, 0.27f),
+                        "Velvet" => new Color(0.36f, 0.012f, 0.035f),
+                        "Ivory" => new Color(0.93f, 0.88f, 0.74f),
+                        "Ink" => new Color(0.16f, 0.01f, 0.01f),
+                        "GemRed" => new Color(0.75f, 0.02f, 0.04f),
+                        "GemGreen" => new Color(0.03f, 0.5f, 0.16f),
+                        "GemBlue" => new Color(0.03f, 0.13f, 0.6f),
+                        "GemPink" => new Color(0.8f, 0.08f, 0.35f),
+                        "LacqBlue" => new Color(0.05f, 0.2f, 0.72f),
+                        "LacqNavy" => new Color(0.02f, 0.07f, 0.32f),
+                        "Pocket" => new Color(0.6f, 0.6f, 0.6f),
+                        "GemAmber" => new Color(0.95f, 0.5f, 0.03f),
                         _ => new Color(0.08f, 0.08f, 0.09f),
                     };
                     m = Mat(name, color);
                     if (slot == "Pink")
                     {
                         m.SetFloat("_Smoothness", 0.45f);
+                        EditorUtility.SetDirty(m);
+                    }
+                    if (slot is "Brass" or "Ivory" || slot.StartsWith("Gem", StringComparison.Ordinal))
+                    {
+                        m.SetFloat("_Metallic", slot == "Brass" ? 0.75f : 0f);
+                        m.SetFloat("_Smoothness", slot == "Brass" ? 0.74f : slot == "Ivory" ? 0.4f : 0.9f);
                         EditorUtility.SetDirty(m);
                     }
                     if (slot is "Chrome" or "Gold")
@@ -627,16 +633,18 @@ namespace CoOpHorror.Editor
         }
 
         // See-through glass (the gacha globe, the pachinko front, the display counters' hood).
-        private static Material ShopGlass()
+        private static Material ShopGlass() => ShopGlass("ShopGlass", new Color(0.75f, 0.9f, 1f, 0.16f));
+
+        private static Material ShopGlass(string name, Color color, bool shiny = true)
         {
-            var path = $"{MaterialDir}/ShopGlass.mat";
+            var path = $"{MaterialDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
                 m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.SetColor("_BaseColor", new Color(0.75f, 0.9f, 1f, 0.16f));
+            m.SetColor("_BaseColor", color);
             m.SetFloat("_Surface", 1f);
             m.SetFloat("_Blend", 0f);
             m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -644,6 +652,14 @@ namespace CoOpHorror.Editor
             m.SetFloat("_ZWrite", 0f);
             m.SetFloat("_Smoothness", 0.92f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            if (!shiny)   // no lamp glare on the pane
+            {
+                m.SetFloat("_BlendModePreserveSpecular", 0f);   // else Unity adds the pane's own shade on top: fog
+                m.SetFloat("_SpecularHighlights", 0f);
+                m.SetFloat("_EnvironmentReflections", 0f);
+                m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+                m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            }
             m.SetOverrideTag("RenderType", "Transparent");
             m.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(m);
@@ -825,9 +841,12 @@ namespace CoOpHorror.Editor
             var item = root.AddComponent<ShopShelfItem>();
             item.Good = good;
             item.Model = model;
-            // the LCD price tag in front of it (the tag model is part of the display counter's static dressing)
+            // the LCD price tag in front of it: it moves along the counter with the good, and hides with it
+            var holder = Group(root.transform, "Tag", Vector3.zero, 0f);
+            item.Tag = holder.gameObject;
+            ShopModel(holder, "ShopPriceTag", new Vector3(0f, 0f, 0.23f), 0f);
             var tag = new GameObject("PriceTag");
-            tag.transform.SetParent(root.transform, false);
+            tag.transform.SetParent(holder, false);
             tag.transform.localPosition = new Vector3(0f, 0.035f, 0.266f);
             var board = tag.AddComponent<ShopBoard>();
             board.PriceTag = true;
@@ -836,103 +855,6 @@ namespace CoOpHorror.Editor
             board.FontSize = 15;
             board.Color = new Color(0.45f, 1f, 0.5f);
             return root;
-        }
-
-        private static GameObject BuildGacha(Vector3 local, float yaw, string name)
-        {
-            var root = ShopNetRoot(name, local, yaw);
-            ShopModel(root.transform, "ShopGacha", Vector3.zero, 0f);
-            // the crank on the front boss (the pivot turns; the model keeps its import rotation under it)
-            var crank = new GameObject("CrankPivot").transform;
-            crank.SetParent(root.transform, false);
-            crank.localPosition = new Vector3(0f, 0.56f, 0.285f);
-            ShopModel(crank, "ShopGachaCrank", Vector3.zero, 0f);
-            var capsule = new GameObject("CapsulePivot").transform;
-            capsule.SetParent(root.transform, false);
-            capsule.localPosition = new Vector3(0f, 0.26f, 0.3f);
-            var capsuleModel = ShopModel(capsule, "ShopGachaCapsule", Vector3.zero, 0f);
-            var machine = root.AddComponent<GachaMachine>();
-            machine.Crank = crank;
-            machine.Capsule = capsule;
-            machine.CapsuleRenderer = capsuleModel.GetComponentInChildren<Renderer>();
-            machine.CapsuleFrom = new Vector3(0f, 0.3f, 0.24f);
-            machine.CapsuleTo = new Vector3(0f, 0.262f, 0.3f);
-            // the price sticker
-            var sticker = new GameObject("Sticker");
-            sticker.transform.SetParent(root.transform, false);
-            sticker.transform.localPosition = new Vector3(0f, 0.76f, 0.247f);
-            var board = sticker.AddComponent<ShopBoard>();
-            board.TextKey = "gacha.sticker";
-            board.Arg = GachaMachine.Price;
-            board.Size = new Vector2(0.32f, 0.075f);
-            board.FontSize = 28;
-            board.Color = new Color(0.55f, 0.05f, 0.03f);
-            return root;
-        }
-
-        private static GameObject BuildPachinko(Vector3 local, float yaw, string name)
-        {
-            var root = ShopNetRoot(name, local, yaw);
-            var model = ShopModel(root.transform, "ShopPachinko", Vector3.zero, 0f);
-            var machine = root.AddComponent<PachinkoMachine>();
-            machine.Mirror = RailSide(root.transform, model);
-            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ball.name = "Ball";
-            ball.transform.SetParent(root.transform, false);
-            ball.transform.localPosition = new Vector3(0.245f * machine.Mirror, 0.95f, PachinkoMachine.BallZ);
-            ball.transform.localScale = Vector3.one * 0.024f;
-            ball.GetComponent<Renderer>().sharedMaterial = ShopMat("Chrome");
-            machine.Ball = ball.transform;
-            // the slot values on the coloured plates under the slots
-            for (var k = 0; k < PachinkoMachine.Payout.Length; k++)
-            {
-                var label = new GameObject("SlotValue" + k);
-                label.transform.SetParent(root.transform, false);
-                label.transform.localPosition = new Vector3((k - 4) * PachinkoMachine.PinStep * machine.Mirror, 1.09f, 0.194f);
-                var board = label.AddComponent<ShopBoard>();
-                board.FixedText = PachinkoMachine.Payout[k].ToString();
-                board.Size = new Vector2(0.056f, 0.05f);
-                board.FontSize = 16;
-                board.Color = PachinkoMachine.Payout[k] == 0 ? new Color(0.7f, 0.7f, 0.7f) : Color.white;
-            }
-            // the title on the marquee
-            var title = new GameObject("Title");
-            title.transform.SetParent(root.transform, false);
-            title.transform.localPosition = new Vector3(0f, 2.06f, 0.258f);
-            var t = title.AddComponent<ShopBoard>();
-            t.TextKey = "pachinko.title";
-            t.Size = new Vector2(0.6f, 0.15f);
-            t.FontSize = 46;
-            t.Color = new Color(1f, 0.9f, 0.35f);
-            return root;
-        }
-
-        // The launch handle (the model's red knob, right of the centre in Blender) tells whether the import
-        // mirrored X: +1 when it ends up on the machine's +X side.
-        private static float RailSide(Transform root, GameObject model)
-        {
-            var sum = Vector3.zero;
-            var n = 0;
-            foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
-            {
-                var r = mf.GetComponent<Renderer>();
-                var mesh = mf.sharedMesh;
-                if (r == null || mesh == null) continue;
-                for (var s = 0; s < mesh.subMeshCount && s < r.sharedMaterials.Length; s++)
-                {
-                    if (r.sharedMaterials[s] == null || r.sharedMaterials[s].name != "ShopRed") continue;
-                    var tris = mesh.GetTriangles(s);
-                    var verts = mesh.vertices;
-                    foreach (var i in tris)
-                    {
-                        var p = root.InverseTransformPoint(mf.transform.TransformPoint(verts[i]));
-                        if (p.y > 1.4f || p.y < 0.6f) continue; // only the launch handle (not the windmills or the title plate)
-                        sum += p;
-                        n++;
-                    }
-                }
-            }
-            return n == 0 || sum.x >= 0f ? 1f : -1f;
         }
     }
 }
