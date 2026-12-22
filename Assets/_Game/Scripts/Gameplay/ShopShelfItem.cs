@@ -28,7 +28,9 @@ namespace CoOpHorror.Gameplay
     // consumable goes into one of their slots (PlayerItems), and is refused when they are full. A ship upgrade is
     // the whole team's. The shelf spot restocks a few seconds later. Host validates and pays; everyone sees the
     // spot empty while it restocks.
-    // Every visit to the shop (v0.25): prices move a little (90-115 %), one shelf is on sale (30-50 % off), the
+    // There is one display counter: every visit (v0.26) the host draws MinOnShow-MaxOnShow of all the goods for it,
+    // spread evenly along it; the rest are hidden and cannot be bought until a later visit draws them.
+    // Every visit too (v0.25): prices move a little (90-115 %), one good on show is on sale (30-50 % off), the
     // strongest consumables come in a stock of 1-2, and buying a stackable upgrade again costs a quarter more each
     // time.
     public sealed class ShopShelfItem : Interactable
@@ -39,6 +41,8 @@ namespace CoOpHorror.Gameplay
         public const float SlotMarkup = 1.25f;   // every further slot pouch costs a quarter more
         public const float RebuyMarkup = 1.25f;  // ... and so does any stackable upgrade bought again
         public const int MaxTurbo = 4, MaxTorch = 3;
+        public const int MinOnShow = 5, MaxOnShow = 8;
+        public const float ShowWidth = 3.04f;    // the counter's room for goods, shared out evenly
 
         private const float PopupSize = 0.35f;   // read from arm's length over the counter
 
@@ -46,11 +50,20 @@ namespace CoOpHorror.Gameplay
 
         public ShopGood Good;
         public GameObject Model;       // hidden while the spot restocks
+        public GameObject Tag;         // its price tag, hidden with it when it is not on show
 
         public readonly NetworkVariable<double> RestockAt = new(0d);
         public readonly NetworkVariable<byte> PricePercent = new(100);
         public readonly NetworkVariable<byte> SalePercent = new(0);
         public readonly NetworkVariable<sbyte> Stock = new(-1);      // -1: as many as you like
+        // Its place on the counter this visit: 0 = not on show, else how many are on show * 16 + 1 + its number
+        // from the player's left. One value, so a peer never sees half a change.
+        public readonly NetworkVariable<byte> Spot = new(0);
+
+        private Vector3 counterCentre;  // where the scene has it
+        private byte placed;
+
+        public bool OnShow => IsSpawned && Spot.Value != 0;
 
         public static ShopShelfItem Of(ShopGood good)
         {
@@ -323,11 +336,12 @@ namespace CoOpHorror.Gameplay
             _ => "store.noMoney",
         };
 
-        public bool InStock => !IsSpawned || (NetTime >= RestockAt.Value && !SoldOut);
+        public bool InStock => OnShow && NetTime >= RestockAt.Value && !SoldOut;
 
         protected override void Awake()
         {
             base.Awake();
+            counterCentre = transform.position;
             All.Add(this);
         }
 
@@ -341,6 +355,7 @@ namespace CoOpHorror.Gameplay
         {
             if (!IsServer) return;
             RestockAt.Value = 0d;
+            Spot.Value = 0;
             ServerReroll();
         }
 
@@ -352,7 +367,7 @@ namespace CoOpHorror.Gameplay
             Stock.Value = (sbyte)(Limited(Good) ? Random.Range(1, 3) : -1);
         }
 
-        // Host, on arrival in the shop: a new set of prices and one shelf on sale.
+        // Host, on arrival in the shop: a new random handful of goods on the counter, new prices, one of them on sale.
         public static void ServerNewVisit()
         {
             var shelves = new List<ShopShelfItem>();
@@ -361,10 +376,18 @@ namespace CoOpHorror.Gameplay
                 if (item == null || !item.IsSpawned || !item.IsServer) continue;
                 item.ServerReroll();
                 item.RestockAt.Value = 0d;
+                item.Spot.Value = 0;
                 shelves.Add(item);
             }
             if (shelves.Count == 0) return;
-            var sale = shelves[Random.Range(0, shelves.Count)];
+            var count = Mathf.Min(Random.Range(MinOnShow, MaxOnShow + 1), shelves.Count);
+            for (var i = 0; i < count; i++)
+            {
+                var pick = Random.Range(i, shelves.Count);
+                (shelves[i], shelves[pick]) = (shelves[pick], shelves[i]);
+                shelves[i].Spot.Value = (byte)(count * 16 + 1 + i);
+            }
+            var sale = shelves[Random.Range(0, count)];
             sale.SalePercent.Value = (byte)(Random.Range(6, 11) * 5);   // 30-50 % off
         }
 
@@ -442,7 +465,20 @@ namespace CoOpHorror.Gameplay
 
         private void Update()
         {
+            var spot = IsSpawned ? Spot.Value : (byte)0;
+            if (spot != placed)
+            {
+                placed = spot;
+                if (spot != 0) Place((spot - 1) % 16, (spot - 1) / 16);
+            }
+            if (Tag != null && Tag.activeSelf != OnShow) Tag.SetActive(OnShow);
             if (Model != null && Model.activeSelf != InStock) Model.SetActive(InStock);
+        }
+
+        // Every peer: the counter's length shared out evenly. (it faces the player, so its right is their left)
+        private void Place(int index, int count)
+        {
+            transform.position = counterCentre + transform.right * (((count - 1) / 2f - index) * (ShowWidth / count));
         }
     }
 }

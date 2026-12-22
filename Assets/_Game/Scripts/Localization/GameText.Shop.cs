@@ -62,9 +62,6 @@ namespace CoOpHorror.Localization
             ["store.shipExchanger"] = "고효율 환전기",
             ["store.shipExchangerEffect"] = "우주선 업그레이드 · 환전 {0}W당 $1 → {1}W당 $1",
             ["store.shipTag"] = "[우주선] {0}",
-            ["store.shipShelf"] = "우주선 정비",
-            ["store.perkShelf"] = "캐릭터 강화",
-            ["store.counterShelf"] = "괴물 대응",
 
             // the shop's new rules
             ["store.sale"] = "세일 -{0}%",
@@ -116,8 +113,6 @@ namespace CoOpHorror.Localization
             ["roulette.busy"] = "돌아가는 중...",
             ["roulette.win"] = "${0} 당첨 (×{1})",
             ["roulette.jackpot"] = "잭팟!! ${0}",
-            ["roulette.jackpotLabel"] = "잭팟",
-            ["roulette.title"] = "돌려라 돌림판",
 
             // slot machine
             ["slot.name"] = "777 슬롯머신",
@@ -126,7 +121,6 @@ namespace CoOpHorror.Localization
             ["slot.busy"] = "릴 도는 중...",
             ["slot.win"] = "${0} 당첨",
             ["slot.jackpot"] = "777 잭팟!!! ${0}",
-            ["slot.title"] = "777",
 
             // coin pusher
             ["pusher.name"] = "건전지 푸셔",
@@ -136,7 +130,6 @@ namespace CoOpHorror.Localization
             ["pusher.win"] = "${0} 당첨 (건전지 {1}개)",
             ["pusher.jackpot"] = "와르르!! ${0}",
             ["pusher.none"] = "안 떨어졌다...",
-            ["pusher.title"] = "건전지 밀기",
         };
     }
 }

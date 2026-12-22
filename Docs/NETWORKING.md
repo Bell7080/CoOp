@@ -64,7 +64,7 @@ Steam 구현 시에는 `IRoomGateway` 구현만 만드는 것으로 끝나지 �
 
 ## 권한과 상태
 
-- `RoomLimits.MaxPlayers = 6`, `RecommendedPlayers = 2`, `TickRate = 30`, `ProtocolVersion = 11`(0.25.0에서 상점 2차(강화·소모품 장치·문 잠금·전등 끄기·우주선 업그레이드·세일·재고·룰렛·슬롯·푸셔) 변수·RPC 추가로 올림. 이력은 `RoomLimits.cs` 주석). `RoomController`가 실행 시 이 값을 NetworkConfig에 적용한다.
+- `RoomLimits.MaxPlayers = 6`, `RecommendedPlayers = 2`, `TickRate = 30`, `ProtocolVersion = 12`(0.26.0에서 상점 진열 추첨 변수(`ShopShelfItem.Spot`, 방장만 씀)와 상점 씬 오브젝트가 바뀌어 올림. 11은 0.25.0에서 상점 2차(강화·소모품 장치·문 잠금·전등 끄기·우주선 업그레이드·세일·재고·룰렛·슬롯·푸셔) 변수·RPC 추가로 올림. 이력은 `RoomLimits.cs` 주석). `RoomController`가 실행 시 이 값을 NetworkConfig에 적용한다.
 - `SessionOptions.MaxPlayers`와 서버 승인 슬롯 모두 6인 상한을 적용한다.
 - 서버가 빈 슬롯을 선택하고 스폰 위치를 정한다. 클라이언트가 슬롯을 임의 지정하지 않는다.
 - 신호는 요청 RPC → 서버 속도 제한 → 서버 `NetworkVariable` 변경 → 모든 참가자 수신이다.

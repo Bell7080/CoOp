@@ -4,11 +4,8 @@
 #   Item*            the shelf goods: 10 character upgrades, 9 monster counters, 4 ship upgrades
 #   GadgetMat        the overvoltage mat laid out on the floor
 #   CasinoBulb       one marquee bulb (only its glass: Unity lights each one on its own)
-#   CasinoRouletteStand / Pegs / Flap / Button   the spinning wheel's stand, the pegs and hub that turn with the
-#                    wheel (origin at the wheel's centre), the pointer flap (origin at its hinge), a bet button cap
-#   CasinoSlotBody / Reel / Lever                the 777 machine; the reel's origin is its axle centre, the lever's
-#                    its pivot. Reel stops: symbol k faces the window when the reel turns k * 18 degrees (SlotMachine.cs)
-#   CasinoPusherBody / Plate / Cell              the battery-cell pusher, its moving plate, one button cell
+#   (the prize wheel is made by make_roulette.py)
+#   (the 777 machine, the pusher, the capsule machine and the pachinko are made by make_machines.py)
 # usage: blender --background --python make_casino.py -- <model_dir> <icon_dir>
 import sys, os, math
 from mathutils import Vector, Matrix
@@ -18,6 +15,7 @@ exec(compile(source[:source.index("# ---- big tank")], "make_shop_items.py", "ex
 
 def turn(first, angle, axis="X", about=(0, 0, 0)):
     """Rotate every part made since parts[first] about a world axis through `about`."""
+    bpy.context.view_layer.update()   # parts placed by .location only have it in matrix_world after this
     pivot = Matrix.Translation(Vector(about))
     m = pivot @ Matrix.Rotation(angle, 4, axis) @ pivot.inverted()
     for ob in parts[first:]:
@@ -331,107 +329,4 @@ export("ItemShipExchanger")
 # ============================================================== casino
 reset(); sphere((0, 0, 0), 0.03, "LampA", seg=8, rings=5); export("CasinoBulb")
 
-# ---- roulette: a floor stand against the wall; the wheel's centre at (0, -0.0, 1.7) ----
-WHEEL_Z = 1.7
-reset()
-box((0, 0.16, 1.65), (1.5, 0.08, 1.75), "Wood", bevel=0.01)                        # back board, against the wall
-box((0, 0.11, 1.65), (1.4, 0.02, 1.65), "Red")
-torus((0, 0.08, WHEEL_Z), 0.66, 0.035, "Gold", rot=LIE, seg=32, minor_seg=6)       # the outer ring
-cyl((0, 0.1, WHEEL_Z), 0.07, 0.06, "Steel", rot=LIE, verts=12)                     # the axle boss
-box((0, 0.03, 0.5), (1.0, 0.34, 1.0), "Dark", bevel=0.01)                          # the pedestal (front at y -0.14)
-box((0, -0.06, 1.01), (1.04, 0.3, 0.02), "Gold")                                   # the button shelf (top at 1.02)
-for k, x in enumerate((-0.3, 0, 0.3)):                                             # button rims
-    cyl((x, -0.075, 1.025), 0.07, 0.01, "Chrome", verts=14)
-box((0, -0.141, 0.55), (0.8, 0.004, 0.5), "Red")                                   # front panel
-star((0, -0.146, 0.62), 0.14, 0.01, "Gold")
-for s in (-1, 1): box((s * 0.52, 0.03, 0.5), (0.04, 0.36, 1.0), "Gold")
-box((0, 0.1, 2.48), (0.3, 0.12, 0.12), "Gold", bevel=0.02)                         # pointer housing
-box((0, 0.17, 2.55), (1.5, 0.06, 0.04), "Gold")
-export("CasinoRouletteStand")
-reset()                                                                            # pegs and hub (turn with the wheel)
-for k in range(24):
-    a = math.tau * k / 24 + math.tau / 48                                          # between the slices
-    cyl((0.6 * math.sin(a), -0.02, 0.6 * math.cos(a)), 0.009, 0.05, "Chrome", rot=LIE, verts=6)
-cyl((0, 0.0, 0), 0.6, 0.03, "Dark", rot=LIE, verts=48)                             # the backing disc behind the face
-cyl((0, -0.03, 0), 0.08, 0.05, "Gold", rot=LIE, verts=12)
-star((0, -0.058, 0), 0.06, 0.012, "Red")
-export("CasinoRoulettePegs")
-reset()                                                                            # the flap: hinge at the origin, pointing down
-box((0, -0.02, -0.05), (0.03, 0.012, 0.1), "Red")
-cone((0, -0.02, -0.11), 0.02, 0.03, "Red", rot=(math.pi, 0, 0), verts=4)
-cyl((0, -0.02, 0), 0.01, 0.04, "Chrome", rot=(0, math.pi / 2, 0), verts=8)
-export("CasinoRouletteFlap")
-for name, m in (("CasinoBetButtonA", "Green"), ("CasinoBetButtonB", "Yellow"), ("CasinoBetButtonC", "Red")):
-    reset(); cyl((0, 0, 0), 0.055, 0.04, m, verts=14, bevel=0.008); export(name)
-
-# ---- 777 slot machine: 0.66 wide, reels' axle at (0, ~0.05, 1.15) ----
-REEL_Z, REEL_R = 1.15, 0.2
-reset()
-box((0, 0.05, 0.42), (0.66, 0.56, 0.84), "Red", bevel=0.01)                         # lower cabinet
-box((0, -0.24, 0.2), (0.5, 0.06, 0.14), "Chrome", bevel=0.01)                      # coin tray
-box((0, -0.27, 0.16), (0.44, 0.02, 0.06), "Dark")
-for s in (-1, 1): box((s * 0.3, 0.05, 1.15), (0.06, 0.56, 0.62), "Red", bevel=0.01)  # sides around the reels
-box((0, 0.3, 1.15), (0.6, 0.06, 0.62), "Dark")                                     # back
-box((0, 0.05, 0.87), (0.66, 0.56, 0.06), "Gold")                                   # below the window
-box((0, 0.05, 1.49), (0.66, 0.56, 0.06), "Gold")                                   # above it
-for s in (-1, 1): box((s * 0.28, -0.215, 1.17), (0.02, 0.02, 0.58), "Gold")      # the window's side frame
-box((0, -0.2, 1.17), (0.54, 0.005, 0.54), "Glass")
-box((0, -0.215, 0.9), (0.6, 0.02, 0.02), "Gold")
-box((0, -0.215, 1.43), (0.6, 0.02, 0.02), "Gold")
-for s in (-1, 1): box((s * 0.07, -0.218, 1.17), (0.004, 0.006, 0.5), "Dark")    # thin dividers between the reels
-box((0, -0.212, 1.15), (0.56, 0.004, 0.012), "Red")                                # the pay line
-box((0, 0.05, 1.75), (0.7, 0.5, 0.46), "Blue", bevel=0.02)                         # marquee
-box((0, -0.2, 1.75), (0.56, 0.02, 0.3), "Dark")
-for k in range(2): box((0, -0.212, 1.66 + k * 0.18), (0.6, 0.004, 0.02), "Gold")
-box((0, -0.22, 0.65), (0.4, 0.02, 0.2), "Dark")                                    # pay table plate
-for k, kind in enumerate(("Seven", "Bolt", "Bell")): symbol(kind, (-0.12 + k * 0.12, -0.235, 0.66), 0.07)
-box((0.36, 0.05, 1.0), (0.06, 0.12, 0.12), "Chrome", bevel=0.01)                   # lever boss
-export("CasinoSlotBody")
-STRIP = ["Cherry", "Bar", "Bell", "Battery", "Seven", "Cherry", "Bolt", "Battery", "Bar", "Cherry",
-         "Bell", "Battery", "Bar", "Cherry", "Bolt", "Battery", "Bell", "Bar", "Cherry", "Bar"]
-reset()                                                                            # one reel, axle along X at the origin
-cyl((0, 0, 0), REEL_R, 0.12, "White", rot=(0, math.pi / 2, 0), verts=20)
-for s in (-1, 1): cyl((s * 0.062, 0, 0), REEL_R * 0.98, 0.006, "Gold", rot=(0, math.pi / 2, 0), verts=20)
-turn(0, math.pi / 20, "X")                                                          # flats centred on each stop
-for k, kind in enumerate(STRIP):
-    first = len(parts)
-    face_y = -REEL_R * math.cos(math.pi / 20) - 0.006
-    symbol(kind, (0, face_y, 0), 0.05)
-    turn(first, -math.radians(18 * k), "X")
-export("CasinoSlotReel")
-reset()                                                                            # lever: pivot at the origin, up and forward
-cyl((0.03, 0, 0), 0.03, 0.06, "Chrome", rot=(0, math.pi / 2, 0), verts=10)
-cyl((0.06, 0, 0.17), 0.012, 0.34, "Chrome", verts=8)
-sphere((0.06, 0, 0.36), 0.04, "Red", seg=10, rings=6)
-export("CasinoSlotLever")
-
-# ---- battery-cell pusher: 0.9 wide; the shelf top at 1.0, its front edge at y -0.2; the cells fall off it down a
-#      glass-fronted chute (y -0.2 .. -0.3) into the tray ----
-reset()
-box((0, 0.05, 0.275), (0.9, 0.7, 0.55), "Blue", bevel=0.01)                         # lower cabinet (front at y -0.3)
-box((0, 0.1, 0.745), (0.9, 0.6, 0.39), "Blue")                                     # upper cabinet behind the chute
-for s in (-1, 1): box((s * 0.42, -0.25, 0.745), (0.06, 0.1, 0.39), "Blue")         # chute cheeks
-box((0, -0.36, 0.575), (0.78, 0.18, 0.05), "Chrome", bevel=0.006)                  # the tray floor (top at 0.6)
-box((0, -0.44, 0.62), (0.78, 0.02, 0.06), "Chrome")                                # its lip
-box((0, -0.3, 0.8), (0.78, 0.008, 0.36), "Glass")                                  # chute glass
-box((0, 0.05, 0.97), (0.78, 0.5, 0.06), "Steel")                                   # the playfield shelf (top at 1.0)
-for s in (-1, 1): box((s * 0.42, 0.05, 1.35), (0.06, 0.7, 0.9), "Blue", bevel=0.01)   # sides
-box((0, 0.38, 1.35), (0.9, 0.06, 0.9), "Blue")                                     # back
-box((0, -0.29, 1.25), (0.78, 0.01, 0.5), "Glass")                                  # the glass front
-box((0, -0.28, 1.65), (0.78, 0.03, 0.3), "Blue")                                   # the panel over the glass
-box((0, 0.05, 1.82), (0.9, 0.7, 0.06), "Gold")
-box((0, 0.05, 2.0), (0.9, 0.5, 0.3), "Blue", bevel=0.02)                           # the sign box
-box((0, -0.2, 2.0), (0.76, 0.02, 0.2), "Dark")
-box((0.26, -0.31, 1.64), (0.12, 0.04, 0.14), "Chrome", bevel=0.01)                 # the coin slot box
-box((0.26, -0.332, 1.66), (0.012, 0.004, 0.05), "Dark")
-for x in (-0.3, 0.3): cell_battery((x, -0.32, 0.36), 0.12)
-export("CasinoPusherBody")
-reset()                                                                            # the pusher plate: origin at its front middle
-box((0, 0.05, 0.05), (0.7, 0.1, 0.09), "Steel", bevel=0.006)
-box((0, 0.0, 0.05), (0.7, 0.012, 0.09), "Hazard")
-export("CasinoPusherPlate")
-reset()                                                                            # a CR2032-ish button cell, lying flat
-cyl((0, 0, 0.005), 0.032, 0.01, "Chrome", verts=14, bevel=0.002)
-cyl((0, 0, 0.0105), 0.026, 0.002, "Steel", verts=14)
-export("CasinoCell")
 print("CASINO DONE")

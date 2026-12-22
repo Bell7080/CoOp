@@ -2,7 +2,6 @@ using CoOpHorror.Localization;
 using CoOpHorror.Player;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace CoOpHorror.Gameplay
 {
@@ -11,14 +10,19 @@ namespace CoOpHorror.Gameplay
     // bet times its number (lose, ×2, ×5, ×10 jackpot); expected back is a little under the bet (23/24).
     // The host draws the slice and pays when the wheel stops; every peer turns the same wheel from the replicated
     // start angle and result. One spin at a time.
-    // Wheel face: 24 wedges built in the editor (ElecMoleCasino) in this script's own angles (slice i centred at
-    // i * 15 degrees about the wheel's local Z, from +Y towards +X), so the picture and the payout always agree.
+    // Wheel face: 24 slices built in the editor (ElecMoleCasino) from this script's own angles and multipliers (slice i
+    // centred at i * 15 degrees about the wheel's local Z, from +Y towards +X), the raised letters too, so the
+    // picture and the payout always agree. The show (2026-12-22 우성: "퀄리티 높여봐"): the wheel slows down until a
+    // pin leans on the pointer and is pushed back into its slice, that slice lights up, the bulbs run round with the
+    // wheel, and a jackpot sets off a light show with a fanfare.
     public sealed class RouletteWheel : Interactable
     {
         public const int Slices = 24;
         public const float SliceAngle = 360f / Slices;
-        public const float SpinSeconds = 5.5f, LingerSeconds = 2f;
-        public const float FaceRadius = 0.55f;    // the wheel face (metres), labels sit on it
+        public const float SpinSeconds = 6.6f, LingerSeconds = 2.5f, JackpotSeconds = 6f;
+        private const float SettleSeconds = 0.9f;   // the end of the spin: a pin leans on the pointer, the wheel rocks back
+        private const float LeanAngle = 5.6f;       // how far past the slice's centre it leans (its pin is at 7.5)
+        private const float BendFrom = 0.72f;       // from this share of the way to the next pin the pointer bends
         public static readonly int[] Bets = { 5, 10, 25 };
         // What each slice multiplies the bet by (0 loses). 18 lose, 4 double, 1 five times, 1 jackpot.
         public static readonly int[] Multiplier = { 10, 0, 0, 2, 0, 0, 0, 0, 0, 2, 0, 0, 5, 0, 0, 2, 0, 0, 0, 0, 0, 2, 0, 0 };
@@ -26,7 +30,9 @@ namespace CoOpHorror.Gameplay
         public Transform Wheel;            // turns about its local Z
         public Transform Flap;             // the pointer's flap: kicks at every peg
         public Collider[] BetButtons;      // in Bets order
-        public Transform[] ButtonCaps;     // pressed in a little
+        public Transform[] ButtonCaps;     // pressed in a little, along their own axis
+        public Renderer[] SliceFaces;      // by slice: the one it stops on lights up
+        public Light Glow;                 // the bulbs' light on the machine
         public Renderer[] Bulbs;           // the ring of lamps: chase while spinning, flash on a win
 
         public readonly NetworkVariable<int> Spins = new(0);
@@ -38,9 +44,13 @@ namespace CoOpHorror.Gameplay
 
         private int paidSpin = -1, shownSpin = -1;
         private int aimedBet = -1, lastPeg;
-        private float flapKick;
+        private float flapAngle, flapSpeed;
         private MaterialPropertyBlock block;
         private Vector3[] capHome;
+        private Renderer[] capFaces;
+        private Color[] capColors;
+        private Color[][] sliceColors;
+        private int litSlice = -1;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private float Age => IsSpawned ? (float)(NetTime - SpinAt.Value) : 100f;
@@ -53,9 +63,13 @@ namespace CoOpHorror.Gameplay
 
         public static float AngleAt(float start, int slice, float age)
         {
-            var t = Mathf.Clamp01(age / SpinSeconds);
-            var ease = 1f - Mathf.Pow(1f - t, 3f);
-            return Mathf.Lerp(start, EndAngle(start, slice), ease);
+            var end = EndAngle(start, slice);
+            if (age >= SpinSeconds) return end;
+            var run = SpinSeconds - SettleSeconds;
+            if (age <= run) return Mathf.Lerp(start, end + LeanAngle, 1f - Mathf.Pow(1f - Mathf.Clamp01(age / run), 2.8f));
+            // pushed back by the pointer: rocks to rest in the middle of the slice
+            var u = (age - run) / SettleSeconds;
+            return end + LeanAngle * Mathf.Cos(u * Mathf.PI * 2.5f) * Mathf.Exp(-2.2f * u) * (1f - u);
         }
 
         protected override void Awake()
@@ -63,8 +77,18 @@ namespace CoOpHorror.Gameplay
             base.Awake();
             block = new MaterialPropertyBlock();
             capHome = new Vector3[ButtonCaps != null ? ButtonCaps.Length : 0];
-            for (var i = 0; i < capHome.Length; i++) if (ButtonCaps[i] != null) capHome[i] = ButtonCaps[i].localPosition;
-            Labels();
+            capFaces = new Renderer[capHome.Length];
+            capColors = new Color[capHome.Length];
+            for (var i = 0; i < capHome.Length; i++)
+            {
+                if (ButtonCaps[i] == null) continue;
+                capHome[i] = ButtonCaps[i].localPosition;
+                capFaces[i] = ButtonCaps[i].GetComponentInChildren<Renderer>();
+                capColors[i] = capFaces[i].sharedMaterial.GetColor(BaseColor);
+            }
+            sliceColors = new Color[SliceFaces != null ? SliceFaces.Length : 0][];
+            for (var i = 0; i < sliceColors.Length; i++)
+                sliceColors[i] = System.Array.ConvertAll(SliceFaces[i].sharedMaterials, m => m.GetColor(BaseColor));
         }
 
         public override void OnNetworkSpawn()
@@ -141,76 +165,91 @@ namespace CoOpHorror.Gameplay
             var spinning = age >= 0f && age < SpinSeconds;
             var angle = spinning || age < 100f ? AngleAt(StartAngle.Value, slice, age) : StartAngle.Value;
             if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, angle);
-            // a tick and a kick of the flap at every peg it passes
+            // a tick of the pointer at every pin it passes
             var peg = Mathf.FloorToInt((angle + SliceAngle / 2f) / SliceAngle);
             if (peg != lastPeg && spinning)
             {
-                flapKick = 1f;
                 var speed = 1f - Mathf.Clamp01(age / SpinSeconds);
                 ProtoAudio.PlayPitched(ProtoSound.Click, Flap != null ? Flap.position : transform.position, 0.12f + 0.2f * speed, 1.4f + 0.4f * speed);
             }
             lastPeg = peg;
-            flapKick = Mathf.MoveTowards(flapKick, 0f, Time.deltaTime * 9f);
-            if (Flap != null) Flap.localRotation = Quaternion.Euler(0f, 0f, -25f * flapKick);
-
-            // the pressed button stays in while it spins
-            for (var i = 0; i < capHome.Length; i++)
-                if (ButtonCaps[i] != null) ButtonCaps[i].localPosition = capHome[i] + (spinning && Bet.Value == i ? Vector3.back * 0.012f : Vector3.zero);
-
-            LightBulbs(age, spinning, Multiplier[slice] > 0);
+            BendFlap(angle);
+            Buttons(spinning);
+            Lights(age, spinning, slice, angle);
         }
 
-        private void LightBulbs(float age, bool spinning, bool won)
+        // The pin coming up pushes the pointer aside; once it slips past, the pointer springs back and quivers.
+        private void BendFlap(float angle)
         {
-            if (Bulbs == null) return;
-            for (var i = 0; i < Bulbs.Length; i++)
+            if (Flap == null) return;
+            var along = Mathf.Repeat(angle + SliceAngle / 2f, SliceAngle) / SliceAngle;   // 0 just past a pin, 1 at the next
+            var push = Mathf.Clamp01((along - BendFrom) / (1f - BendFrom)) * 34f;
+            var dt = Mathf.Min(Time.deltaTime, 0.034f);
+            for (var i = 0; i < 4; i++)
             {
-                var r = Bulbs[i];
-                if (r == null) continue;
-                bool on;
-                if (spinning) on = (i + Mathf.FloorToInt(Time.time * 14f)) % 4 == 0;                  // chase
-                else if (won && age < SpinSeconds + LingerSeconds) on = Mathf.FloorToInt(Time.time * 8f) % 2 == i % 2; // flash
-                else on = (i + Mathf.FloorToInt(Time.time * 2f)) % 3 == 0;                          // idle
-                LampTint.Set(r, on ? new Color(1.6f, 1.25f, 0.5f) : new Color(0.25f, 0.18f, 0.08f), block);
+                flapSpeed += (-900f * flapAngle - 14f * flapSpeed) * dt / 4f;
+                flapAngle += flapSpeed * dt / 4f;
+            }
+            if (push > flapAngle) { flapAngle = push; flapSpeed = 0f; }
+            Flap.localRotation = Quaternion.Euler(0f, 0f, -flapAngle);
+        }
+
+        // The gems breathe while they wait for a bet; the pressed one stays down and bright while it spins.
+        private void Buttons(bool spinning)
+        {
+            for (var i = 0; i < capHome.Length; i++)
+            {
+                if (ButtonCaps[i] == null) continue;
+                var pressed = spinning && Bet.Value == i;
+                var down = ButtonCaps[i].localRotation * Vector3.down * (pressed ? 0.014f : 0f);
+                ButtonCaps[i].localPosition = Vector3.MoveTowards(ButtonCaps[i].localPosition, capHome[i] + down, Time.deltaTime * 0.2f);
+                var light = pressed ? 3f : spinning ? 0.45f : 1.3f + 0.6f * Mathf.Sin(Time.time * 2.4f - i * 0.9f);
+                CasinoShow.Tint(capFaces[i], 0, capColors[i] * light, block);
+            }
+        }
+
+        private void Lights(float age, bool spinning, int slice, float angle)
+        {
+            var after = age - SpinSeconds;
+            var pays = Multiplier[slice];
+            var jackpot = pays >= 10 && after >= 0f && after < JackpotSeconds;
+            var won = pays > 0 && after >= 0f && after < LingerSeconds;
+            var mood = jackpot ? CasinoShow.Mood.Jackpot : won ? CasinoShow.Mood.Win : spinning ? CasinoShow.Mood.Play : CasinoShow.Mood.Idle;
+            CasinoShow.Bulbs(Bulbs, mood, angle / 120f, after, block);
+            CasinoShow.Glow(Glow, mood, after);
+            // the slice under the pointer: pulses when it pays, a short dull blink when it does not
+            var lit = pays > 0 ? after >= 0f && after < (jackpot ? JackpotSeconds : LingerSeconds) : after >= 0f && after < 0.9f;
+            if (litSlice >= 0 && (!lit || litSlice != slice)) { LightSlice(litSlice, 0f); litSlice = -1; }
+            if (!lit) return;
+            litSlice = slice;
+            LightSlice(slice, (pays > 0 ? 1f : 0.35f) * (0.5f + 0.5f * Mathf.Cos(after * (jackpot ? 26f : 16f))));
+        }
+
+        private void LightSlice(int slice, float glow)
+        {
+            if (slice >= sliceColors.Length) return;
+            for (var s = 0; s < sliceColors[slice].Length; s++)
+            {
+                var c = sliceColors[slice][s];
+                CasinoShow.Tint(SliceFaces[slice], s, glow <= 0f ? c : c * (1f + 1.7f * glow) + new Color(0.09f, 0.08f, 0.04f, 0f) * glow, block);
             }
         }
 
         private void Reveal(int slice)
         {
             var pay = Payout(Bet.Value, slice);
-            var at = transform.TransformPoint(new Vector3(0f, 2.35f, 0.25f));
+            var at = transform.TransformPoint(new Vector3(0f, 1.25f, 0.4f));   // rises over the hub, clear of the winning slice
             if (pay > 0)
             {
                 var jackpot = Multiplier[slice] >= 10;
                 ProtoAudio.PlayPitched(jackpot ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.7f, jackpot ? 1.2f : 1.5f);
+                if (jackpot) StartCoroutine(CasinoShow.Fanfare(at));
                 ShopPopup.Show(at, GameText.Format(jackpot ? "roulette.jackpot" : "roulette.win", pay, Multiplier[slice]), jackpot ? new Color(1f, 0.75f, 0.1f) : new Color(0.5f, 1f, 0.6f));
             }
             else
             {
                 ProtoAudio.PlayPitched(ProtoSound.Buzz, at, 0.4f, 0.9f);
                 ShopPopup.Show(at, GameText.Get("gacha.nothing"), new Color(0.6f, 0.6f, 0.6f));
-            }
-        }
-
-        // Every peer: the numbers on the paying slices (world-space text riding on the wheel face).
-        private void Labels()
-        {
-            if (Wheel == null) return;
-            for (var i = 0; i < Slices; i++)
-            {
-                var m = Multiplier[i];
-                if (m == 0) continue;
-                var holder = new GameObject("Label" + i).transform;
-                holder.SetParent(Wheel, false);
-                // slice i's centre direction on the face: (sin, cos) of its angle, so it reads from the rim inwards
-                var a = SliceCentre(i) * Mathf.Deg2Rad;
-                var dir = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f);
-                holder.localPosition = dir * (FaceRadius * 0.68f) + Vector3.forward * 0.032f;
-                holder.localRotation = Quaternion.Euler(0f, 0f, -SliceCentre(i));
-                var text = ShopBoard.Make(holder, Vector3.zero, new Vector2(0.24f, 0.1f), 30, m >= 10 ? new Color(1f, 0.95f, 0.6f) : Color.white);
-                text.font = GameText.ShopFont;
-                text.alignment = TextAnchor.MiddleCenter;
-                text.text = m >= 10 ? GameText.Get("roulette.jackpotLabel") : "×" + m;
             }
         }
     }

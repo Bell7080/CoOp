@@ -9,6 +9,7 @@
 #   ShopPachinko       pachinko cabinet: pin board behind glass, 9 prize slots, chasing bulbs, arched marquee,
 #                      speaker grilles, a tray of balls, launch handle
 #   ShopCase           R.E.P.O.-style display counter: steel body, grate top, glass hood at the back and ends
+#   ShopLongCase       the same counter 3.4 m long: the one the visit's random goods stand on (v0.26)
 #   ShopPriceTag       small LCD price unit that stands in front of a product
 #   ShopBattery        the stamina booster: a chunky green battery pack
 #   ShopDepartPodium   the depart console (the dome lamp on top is ShopDepartDome)
@@ -20,10 +21,11 @@
 # UVs are cube-projected at 1 m, so the photo surfaces in Unity (tiled per metre) keep their real scale.
 # Material slots (mapped to Unity materials by ElecMoleShop.cs ShopMat): Red White Yellow Dark Glass Chrome Wood
 # Board Green Blue Pink Gold Prize Steel LampA LampB Screen Rubber Hazard.
-# usage: blender --background --python make_shop.py -- <out_dir>
+# usage: blender --background --python make_shop.py -- <out_dir> [names to export, comma separated; default all]
 import bpy, bmesh, sys, os, math, random
 
 out_dir = sys.argv[sys.argv.index("--") + 1]
+only = set(sys.argv[sys.argv.index("--") + 2].split(",")) if len(sys.argv) > sys.argv.index("--") + 2 else None
 os.makedirs(out_dir, exist_ok=True)
 
 COLORS = {
@@ -153,6 +155,7 @@ def bulb(loc, r, i, socket=True, axis="y"):
     sphere(loc, r, "LampA" if i % 2 == 0 else "LampB", seg=8, rings=5)
 
 def export(name):
+    if only and name not in only: return
     bpy.ops.object.select_all(action="DESELECT")
     for ob in parts: ob.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
@@ -173,165 +176,40 @@ def export(name):
     print("EXPORT", name, len(me.polygons), [s.material.name for s in ob.material_slots])
 
 # ---------------- gacha machine ----------------
-# 0.52 x 0.46 cabinet, 0.9 m tall, a 0.25 m glass globe on top. Crank boss at (0, front - 0.03, 0.56) and the
-# chute tray at z 0.2 - 0.27 must stay where GachaMachine / ElecMoleShop expect them.
-GACHA_W, GACHA_D, GACHA_H = 0.52, 0.46, 0.9
-FRONT = -GACHA_D / 2
-reset()
-box((0, 0, 0.035), (GACHA_W + 0.03, GACHA_D + 0.03, 0.07), "Dark", bevel=0.01)       # plinth
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        cyl((sx * 0.22, sy * 0.19, 0.008), 0.025, 0.016, "Rubber", verts=10)       # feet
-box((0, 0, 0.07 + (GACHA_H - 0.07) / 2), (GACHA_W, GACHA_D, GACHA_H - 0.07), "Red", bevel=0.035, segments=3)
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        cyl((sx * (GACHA_W / 2 - 0.01), sy * (GACHA_D / 2 - 0.01), 0.07 + (GACHA_H - 0.07) / 2), 0.018, GACHA_H - 0.1, "Chrome", verts=10)
-box((0, FRONT - 0.004, 0.6), (0.42, 0.012, 0.4), "White", bevel=0.02, segments=2)  # front panel
-box((0, FRONT - 0.012, 0.76), (0.32, 0.006, 0.075), "Yellow")                      # price sticker (text in Unity)
-cyl((0, FRONT - 0.03, 0.56), 0.095, 0.05, "Chrome", rot=(math.pi / 2, 0, 0), verts=24, bevel=0.008, segments=2)
-torus((0, FRONT - 0.052, 0.56), 0.095, 0.008, "Gold", rot=(math.pi / 2, 0, 0), seg=24, minor_seg=6)
-box((0.165, FRONT - 0.02, 0.66), (0.05, 0.03, 0.09), "Chrome", bevel=0.006)        # coin slot plate
-box((0.165, FRONT - 0.036, 0.66), (0.01, 0.004, 0.05), "Dark")
-box((0, FRONT - 0.006, 0.27), (0.22, 0.014, 0.15), "Dark", bevel=0.01)              # chute mouth
-box((0, FRONT - 0.07, 0.205), (0.24, 0.13, 0.02), "Chrome")                        # tray floor
-box((0, FRONT - 0.13, 0.235), (0.24, 0.01, 0.07), "Chrome", bevel=0.004)           # tray lip
-for s in (-1, 1):
-    box((s * 0.115, FRONT - 0.07, 0.235), (0.01, 0.13, 0.07), "Chrome")
-for s in (-1, 1):                                                                   # stars on the sides
-    star((s * (GACHA_W / 2 + 0.002), 0, 0.55), 0.09, 0.004, "Gold", rot=(math.pi / 2, 0, s * math.pi / 2))
-    star((s * (GACHA_W / 2 + 0.002), 0.1, 0.3), 0.045, 0.004, "Yellow", rot=(math.pi / 2, 0, s * math.pi / 2))
-cyl((0, 0, GACHA_H + 0.03), 0.25, 0.06, "Chrome", verts=28, bevel=0.01)             # collar
-for i in range(16):                                                                 # bulb ring on the collar
-    a = i / 16 * math.tau
-    bulb((0.255 * math.cos(a), 0.255 * math.sin(a), GACHA_H + 0.03), 0.014, i, socket=False)
-sphere((0, 0, GACHA_H + 0.06 + 0.22), 0.235, "Glass", seg=28, rings=14)            # the globe
-cyl((0, 0, GACHA_H + 0.06 + 0.45), 0.1, 0.05, "Red", verts=24, bevel=0.01)          # cap
-sphere((0, 0, GACHA_H + 0.06 + 0.5), 0.045, "Gold", seg=14, rings=7)               # knob
-random.seed(7)
-cap_colors = ["Red", "Blue", "Yellow", "Green", "Pink"]
-placed = []
-cz0 = GACHA_H + 0.06 + 0.22
-for i in range(120):
-    if len(placed) >= 26: break
-    r = random.uniform(0.0, 0.18)
-    a = random.uniform(0, math.tau)
-    p = (r * math.cos(a), r * math.sin(a), cz0 - 0.17 + random.uniform(0, 0.17))
-    if (p[0] ** 2 + p[1] ** 2 + (p[2] - cz0) ** 2) ** 0.5 > 0.235 - 0.048: continue
-    if any(((p[0]-q[0])**2 + (p[1]-q[1])**2 + (p[2]-q[2])**2) ** 0.5 < 0.083 for q in placed): continue
-    placed.append(p)
-    hemisphere((p[0], p[1], p[2]), 0.041, "White", up=True, seg=10, rings=6)
-    hemisphere((p[0], p[1], p[2]), 0.041, random.choice(cap_colors), up=False, seg=10, rings=6)
-export("ShopGacha")
-
-reset()                                                                             # the crank, axis along Y
-cyl((0, -0.015, 0), 0.07, 0.03, "Chrome", rot=(math.pi / 2, 0, 0), verts=20, bevel=0.006)
-box((0, -0.045, 0), (0.18, 0.03, 0.035), "Chrome", bevel=0.008, segments=2)
-for s in (-1, 1):
-    cyl((s * 0.08, -0.075, 0), 0.02, 0.04, "Red", rot=(math.pi / 2, 0, 0), verts=12, bevel=0.005)
-export("ShopGachaCrank")
-
-reset()                                                                             # one capsule
-hemisphere((0, 0, 0), 0.045, "White", up=True, seg=14, rings=8)
-hemisphere((0, 0, 0), 0.045, "Prize", up=False, seg=14, rings=8)
-export("ShopGachaCapsule")
-
-# ---------------- pachinko ----------------
-# Board: front face at y = -0.18, centre x 0 / z 1.33, 0.6 x 0.78. Pins: 8 rows, row i has i+1 pins at
-# x = (j - i/2) * 0.06, z = 1.6 - i * 0.055. 9 slots at x = (k - 4) * 0.06 between dividers, z 1.06 .. 1.16.
-# Glass in front at y = -0.237 (the ball runs at y = -0.205).
-BOARD_Y = -0.18
-reset()
-box((0, 0, 0.4), (0.78, 0.5, 0.8), "Dark", bevel=0.02, segments=2)                 # lower cabinet
-box((0, -0.255, 0.42), (0.66, 0.02, 0.56), "Steel", bevel=0.01)                    # lower door
-for s in (-1, 1):                                                                  # speaker grilles
-    cyl((s * 0.19, -0.27, 0.5), 0.09, 0.02, "Rubber", rot=(math.pi / 2, 0, 0), verts=20)
-    torus((s * 0.19, -0.275, 0.5), 0.09, 0.01, "Chrome", rot=(math.pi / 2, 0, 0), seg=20, minor_seg=6)
-    for k in range(-3, 4):
-        box((s * 0.19, -0.282, 0.5 + k * 0.022), (0.15 - abs(k) * 0.018, 0.004, 0.006), "Dark")
-star((0, -0.268, 0.5), 0.07, 0.006, "Gold")                                        # centre badge
-box((0, -0.26, 0.2), (0.5, 0.02, 0.06), "Chrome")                                  # payout chute
-box((0, -0.27, 0.17), (0.4, 0.04, 0.012), "Dark")
-box((0, 0.06, 1.33), (0.78, 0.38, 1.06), "Pink", bevel=0.015, segments=2)          # machine frame
-box((0, BOARD_Y + 0.02, 1.33), (0.62, 0.04, 0.8), "Board")                         # the playfield board
-for s in (-1, 1):                                                                  # chrome bezel round the glass
-    box((s * 0.35, -0.225, 1.33), (0.08, 0.05, 1.0), "Chrome", bevel=0.01)
-box((0, -0.225, 1.795), (0.78, 0.05, 0.07), "Chrome", bevel=0.01)
-box((0, -0.225, 0.86), (0.78, 0.05, 0.07), "Chrome", bevel=0.01)
-for s_ in (-1, 1):
-    box((s_ * 0.36, -0.17, 1.33), (0.06, 0.08, 1.0), "Pink")                        # side cheeks
-for i in range(12):                                                                 # chasing bulbs on the bezel sides
-    z = 0.93 + i * 0.075
-    for s in (-1, 1):
-        bulb((s * 0.35, -0.256, z), 0.014, i + (0 if s < 0 else 1))
-box((0, -0.237, 1.33), (0.62, 0.006, 0.86), "Glass")                               # front glass
-for i in range(8):                                                                  # pins
-    for j in range(i + 1):
-        x = (j - i / 2) * 0.06
-        z = 1.6 - i * 0.055
-        cyl((x, BOARD_Y - 0.0175, z), 0.006, 0.035, "Chrome", rot=(math.pi / 2, 0, 0), verts=6)
-for s in (-1, 1):                                                                   # decorative windmills
-    cyl((s * 0.21, BOARD_Y - 0.006, 1.52), 0.035, 0.012, "Gold", rot=(math.pi / 2, 0, 0), verts=12)
-    star((s * 0.21, BOARD_Y - 0.013, 1.52), 0.03, 0.004, "Red")
-slot_mat = ["Gold", "Green", "Red", "Dark", "White", "Dark", "Red", "Green", "Gold"]
-for k in range(9):
-    x = (k - 4) * 0.06
-    box((x, BOARD_Y - 0.004, 1.09), (0.052, 0.008, 0.08), slot_mat[k])              # slot colour plates
-for k in range(10):
-    x = (k - 4.5) * 0.06
-    box((x, BOARD_Y - 0.0175, 1.1), (0.008, 0.035, 0.12), "Chrome")                # slot dividers
-box((0, BOARD_Y - 0.0175, 1.035), (0.6, 0.035, 0.01), "Chrome")                   # slot floor ledge
-for i in range(10):                                                                 # launch rail
-    a = i / 9 * math.pi / 2
-    box((0.18 * math.cos(a) + 0.08, BOARD_Y - 0.0175, 1.62 + 0.12 * math.sin(a)), (0.012, 0.035, 0.03), "Chrome", rot=(0, -a, 0))
-box((0.26, BOARD_Y - 0.0175, 1.3), (0.012, 0.035, 0.62), "Chrome")
-# ball tray (with a heap of balls), launch handle
-box((0, -0.33, 0.83), (0.64, 0.18, 0.05), "Chrome", bevel=0.015, segments=2)
-box((0, -0.33, 0.858), (0.58, 0.13, 0.012), "Dark")
-random.seed(3)
-for i in range(26):
-    sphere((random.uniform(-0.25, 0.05), -0.33 + random.uniform(-0.05, 0.05), 0.872 + random.uniform(0, 0.012)), 0.012, "Chrome", seg=8, rings=4)
-cyl((0.3, -0.33, 0.72), 0.06, 0.08, "Chrome", rot=(math.pi / 2, 0, 0), verts=20, bevel=0.008)
-cyl((0.3, -0.38, 0.72), 0.04, 0.05, "Red", rot=(math.pi / 2, 0, 0), verts=14, bevel=0.008)
-box((0.3, -0.41, 0.72), (0.09, 0.02, 0.02), "Red", bevel=0.005)
-# arched marquee: a half drum across the top, a title plate (text in Unity) and bulbs along the arch
-box((0, -0.03, 1.9), (0.82, 0.42, 0.14), "Pink", bevel=0.015)                     # marquee base over the bezel
-half_drum((0, -0.03, 1.97), 0.41, 0.42, "Yellow")                                  # the arch (top 2.38)
-box((0, -0.245, 2.06), (0.6, 0.012, 0.15), "Red", bevel=0.006)                     # title plate
-for i in range(13):
-    a = math.pi * i / 12
-    bulb((0.37 * math.cos(a), -0.25, 1.99 + 0.37 * math.sin(a)), 0.016, i)
-for s in (-1, 1):
-    star((s * 0.28, -0.256, 1.92), 0.035, 0.005, "Gold")
-export("ShopPachinko")
+# (the capsule machine and the pachinko are made by make_machines.py; the line above marks the end of the helpers)
 
 # ---------------- display case (R.E.P.O. style) ----------------
-# 1.8 x 0.75, the grate top at 0.92 m (products stand on it); a glass hood rises 0.32 m at the back and ends.
-CASE_L, CASE_D, TOP = 1.8, 0.75, 0.92
-reset()
-box((0, 0, 0.05), (CASE_L - 0.2, CASE_D - 0.1, 0.1), "Rubber")                     # recessed kick
-box((0, 0, 0.1 + (TOP - 0.13) / 2), (CASE_L - 0.24, CASE_D, TOP - 0.13), "Steel", bevel=0.02, segments=2)
-for s in (-1, 1):                                                                  # rounded end caps
-    box((s * (CASE_L / 2 - 0.08), 0, (TOP + 0.02) / 2), (0.16, CASE_D + 0.02, TOP + 0.02), "Dark", bevel=0.05, segments=4)
-box((0, -CASE_D / 2 - 0.004, 0.55), (CASE_L - 0.5, 0.01, 0.32), "Dark", bevel=0.005)  # front vent panel
-for k in range(9):
-    box((0, -CASE_D / 2 - 0.011, 0.43 + k * 0.03), (CASE_L - 0.56, 0.006, 0.008), "Steel")
-for i, x in enumerate((-0.62, -0.56)):                                             # little status lamps
-    bulb((x, -CASE_D / 2 - 0.01, 0.22), 0.012, i)
-box((0.55, -CASE_D / 2 - 0.006, 0.22), (0.12, 0.01, 0.07), "Screen")
-box((0, 0, TOP - 0.04), (CASE_L - 0.26, CASE_D - 0.02, 0.02), "Dark")              # tray under the grate
-for k in range(27):                                                                # grate slats (top at TOP)
-    x = -0.78 + k * 0.06
-    box((x, 0, TOP - 0.015), (0.012, CASE_D - 0.06, 0.03), "Chrome")
-for y in (-0.3, 0, 0.3):
-    box((0, y, TOP - 0.02), (CASE_L - 0.26, 0.015, 0.02), "Chrome")
-box((0, -CASE_D / 2 + 0.01, TOP - 0.005), (CASE_L - 0.24, 0.025, 0.02), "Chrome")  # front rail
-box((0, CASE_D / 2 - 0.02, TOP + 0.16), (CASE_L - 0.28, 0.012, 0.32), "Glass")   # glass back
-box((0, CASE_D / 2 - 0.13, TOP + 0.33), (CASE_L - 0.28, 0.24, 0.012), "Glass", rot=(math.radians(-12), 0, 0))
-for s in (-1, 1):
-    box((s * (CASE_L / 2 - 0.15), CASE_D / 2 - 0.15, TOP + 0.17), (0.012, 0.28, 0.34), "Glass")
-    box((s * (CASE_L / 2 - 0.15), CASE_D / 2 - 0.02, TOP + 0.17), (0.03, 0.03, 0.36), "Chrome")
-box((0, CASE_D / 2 - 0.02, TOP + 0.355), (CASE_L - 0.28, 0.03, 0.03), "Chrome")
-export("ShopCase")
+# 1.8 (3.4 the long one) x 0.75, the grate top at 0.92 m (products stand on it); a glass hood rises 0.32 m at the back and ends.
+CASE_D, TOP = 0.75, 0.92
+def display_case(name, CASE_L):
+    reset()
+    box((0, 0, 0.05), (CASE_L - 0.2, CASE_D - 0.1, 0.1), "Rubber")                     # recessed kick
+    box((0, 0, 0.1 + (TOP - 0.13) / 2), (CASE_L - 0.24, CASE_D, TOP - 0.13), "Steel", bevel=0.02, segments=2)
+    for s in (-1, 1):                                                                  # rounded end caps
+        box((s * (CASE_L / 2 - 0.08), 0, (TOP + 0.02) / 2), (0.16, CASE_D + 0.02, TOP + 0.02), "Dark", bevel=0.05, segments=4)
+    box((0, -CASE_D / 2 - 0.004, 0.55), (CASE_L - 0.5, 0.01, 0.32), "Dark", bevel=0.005)  # front vent panel
+    for k in range(9):
+        box((0, -CASE_D / 2 - 0.011, 0.43 + k * 0.03), (CASE_L - 0.56, 0.006, 0.008), "Steel")
+    for i, x in enumerate((0.28 - CASE_L / 2, 0.34 - CASE_L / 2)):                                          # little status lamps
+        bulb((x, -CASE_D / 2 - 0.01, 0.22), 0.012, i)
+    box((CASE_L / 2 - 0.35, -CASE_D / 2 - 0.006, 0.22), (0.12, 0.01, 0.07), "Screen")
+    box((0, 0, TOP - 0.04), (CASE_L - 0.26, CASE_D - 0.02, 0.02), "Dark")              # tray under the grate
+    for k in range(round((CASE_L - 0.24) / 0.06) + 1):                                                                # grate slats (top at TOP)
+        x = 0.12 - CASE_L / 2 + k * 0.06
+        box((x, 0, TOP - 0.015), (0.012, CASE_D - 0.06, 0.03), "Chrome")
+    for y in (-0.3, 0, 0.3):
+        box((0, y, TOP - 0.02), (CASE_L - 0.26, 0.015, 0.02), "Chrome")
+    box((0, -CASE_D / 2 + 0.01, TOP - 0.005), (CASE_L - 0.24, 0.025, 0.02), "Chrome")  # front rail
+    box((0, CASE_D / 2 - 0.02, TOP + 0.16), (CASE_L - 0.28, 0.012, 0.32), "Glass")   # glass back
+    box((0, CASE_D / 2 - 0.13, TOP + 0.33), (CASE_L - 0.28, 0.24, 0.012), "Glass", rot=(math.radians(-12), 0, 0))
+    for s in (-1, 1):
+        box((s * (CASE_L / 2 - 0.15), CASE_D / 2 - 0.15, TOP + 0.17), (0.012, 0.28, 0.34), "Glass")
+        box((s * (CASE_L / 2 - 0.15), CASE_D / 2 - 0.02, TOP + 0.17), (0.03, 0.03, 0.36), "Chrome")
+    box((0, CASE_D / 2 - 0.02, TOP + 0.355), (CASE_L - 0.28, 0.03, 0.03), "Chrome")
+    export(name)
+
+display_case("ShopCase", 1.8)
+display_case("ShopLongCase", 3.4)
 
 reset()                                                                             # LCD price tag
 box((0, 0, 0.035), (0.15, 0.05, 0.07), "Dark", bevel=0.008, segments=2)

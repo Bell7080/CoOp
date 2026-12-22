@@ -19,6 +19,7 @@ namespace CoOpHorror.Gameplay
         public const float RollSeconds = 0.6f;    // the capsule drops into the tray
         public const float RevealSeconds = 1.9f;  // ... and pops: the prize is paid here
         public const float ShowSeconds = 3f;      // the open capsule stays in the tray
+        private const int Ratchets = 4;           // the crank goes round in this many heavy clicks
 
         // Prize table, out of 1000 (cash pays to the team, upgrades go to the one who pulled).
         private static readonly (GachaPrize prize, int weight)[] Table =
@@ -34,7 +35,12 @@ namespace CoOpHorror.Gameplay
 
         public Transform Crank;        // turns about its local Z (the axis points out of the front)
         public Transform Capsule;      // the capsule model, hidden between pulls
-        public Renderer CapsuleRenderer;
+        public Renderer CapsuleRenderer;   // its lower half, tinted
+        public Transform CapsuleLid;   // hinged at the back of the seam
+        public Transform PrizeGem;     // rises out of the open capsule in the prize's colour
+        public Transform Heap;         // the capsules in the globe: churned by the crank
+        public Renderer[] Bulbs;
+        public Light Glow;
         public Vector3 CapsuleFrom, CapsuleTo; // local: the chute mouth and the tray
 
         public readonly NetworkVariable<int> Pulls = new(0);
@@ -44,7 +50,9 @@ namespace CoOpHorror.Gameplay
 
         private int paidPull = -1, shownPull = -1, startedPull = -1;
         private MaterialPropertyBlock block;
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private Renderer gemFace;
+        private int capsuleSlot, notch;
+        private float heapTurn;
 
         private float Age => IsSpawned ? (float)(NetTime - PullAt.Value) : 100f;
         public bool Busy => Age < RevealSeconds + 0.4f;
@@ -53,6 +61,8 @@ namespace CoOpHorror.Gameplay
         {
             base.Awake();
             block = new MaterialPropertyBlock();
+            gemFace = PrizeGem.GetComponentInChildren<Renderer>(true);
+            capsuleSlot = Mathf.Max(0, CasinoShow.SlotOf(CapsuleRenderer, "ShopPrize"));
         }
 
         public override void OnNetworkSpawn()
@@ -181,6 +191,7 @@ namespace CoOpHorror.Gameplay
             {
                 startedPull = Pulls.Value; // the crank starts turning
                 ProtoAudio.PlayPitched(ProtoSound.Clunk, transform.position + Vector3.up * 0.6f, 0.5f, 1.3f);
+                notch = 0;
             }
             if (shownPull != Pulls.Value && age >= RevealSeconds)
             {
@@ -188,11 +199,23 @@ namespace CoOpHorror.Gameplay
                 if (age < RevealSeconds + 1f) Reveal();
             }
 
-            if (Crank != null)
+            // round in heavy clicks: each notch resists, gives way and falls in with a clack
+            var turned = Mathf.Clamp01(age / CrankSeconds) * Ratchets;
+            var click = Mathf.Min(Mathf.FloorToInt(turned), Ratchets);
+            var into = turned - click;
+            if (Crank != null) Crank.localRotation = Quaternion.Euler(0f, 0f, -360f / Ratchets * (click + into * into * into));
+            if (age >= 0f && age < CrankSeconds + 0.1f && click > notch)
             {
-                var turn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / CrankSeconds));
-                Crank.localRotation = Quaternion.Euler(0f, 0f, -360f * turn);
+                notch = click;
+                ProtoAudio.PlayPitched(ProtoSound.DoorLatch, transform.position + Vector3.up * 0.6f, 0.4f, 1.2f + 0.12f * click);
             }
+            if (Heap != null && age >= 0f && age < CrankSeconds)
+            {
+                heapTurn += Time.deltaTime * 300f * into;
+                Heap.localRotation = Quaternion.Euler(0f, heapTurn, 0f);
+            }
+            Lights(age);
+
             if (Capsule == null) return;
             var visible = age >= CrankSeconds && age < RevealSeconds + ShowSeconds;
             if (Capsule.gameObject.activeSelf != visible) Capsule.gameObject.SetActive(visible);
@@ -200,22 +223,43 @@ namespace CoOpHorror.Gameplay
             var t = Mathf.Clamp01((age - CrankSeconds) / RollSeconds);
             var bounce = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2.5f)) * (1f - t) * 0.04f;
             Capsule.localPosition = Vector3.Lerp(CapsuleFrom, CapsuleTo, t) + Vector3.up * bounce;
-            var open = age >= RevealSeconds;
-            Capsule.localRotation = Quaternion.Euler(open ? 180f : t * 400f, 0f, open ? 0f : t * 90f);
-            if (CapsuleRenderer != null)
-            {
-                CapsuleRenderer.GetPropertyBlock(block, 1);
-                block.SetColor(BaseColor, open ? PrizeColor(Prize.Value) : new Color(0.85f, 0.85f, 0.85f));
-                CapsuleRenderer.SetPropertyBlock(block, 1);
-            }
+            // it rolls out, trembles, and the lid flies open
+            var open = age - RevealSeconds;
+            var tremble = t >= 1f && open < 0f ? Mathf.Sin(age * 70f) * 7f : 0f;
+            Capsule.localRotation = Quaternion.Euler((1f - t) * -360f, 0f, tremble);
+            var lid = open < 0f ? 0f : 1f - Mathf.Exp(-14f * open) * Mathf.Cos(open * 22f);
+            if (CapsuleLid != null) CapsuleLid.localRotation = Quaternion.Euler(-115f * lid, 0f, 0f);
+            CasinoShow.Tint(CapsuleRenderer, capsuleSlot, open >= 0f ? PrizeColor(Prize.Value) : new Color(0.75f, 0.03f, 0.05f), block);
+            var gem = open >= 0f && Prize.Value != GachaPrize.Nothing;
+            if (PrizeGem.gameObject.activeSelf != gem) PrizeGem.gameObject.SetActive(gem);
+            if (!gem) return;
+            var rise = 1f - Mathf.Exp(-4f * open);
+            PrizeGem.localPosition = Vector3.up * (0.11f * rise + 0.006f * Mathf.Sin(open * 4f));
+            PrizeGem.localRotation = Quaternion.Euler(0f, open * 200f, 0f);
+            CasinoShow.Tint(gemFace, 0, PrizeColor(Prize.Value) * (1.6f + 0.6f * Mathf.Sin(open * 9f)), block);
+        }
+
+        private static bool Rare(GachaPrize prize) => prize is GachaPrize.Jackpot or GachaPrize.Mega or GachaPrize.Transformer or GachaPrize.OwnedCash;
+
+        private void Lights(float age)
+        {
+            var after = age - RevealSeconds;
+            var won = Prize.Value != GachaPrize.Nothing && after >= 0f && after < ShowSeconds;
+            var mood = won ? Rare(Prize.Value) ? CasinoShow.Mood.Jackpot : CasinoShow.Mood.Win
+                : age >= CrankSeconds + RollSeconds && after < 0f ? CasinoShow.Mood.Tense
+                : age >= 0f && after < 0f ? CasinoShow.Mood.Play : CasinoShow.Mood.Idle;
+            CasinoShow.Bulbs(Bulbs, mood, Time.time * 1.5f, after, block);
+            CasinoShow.Glow(Glow, mood, after, 0.45f);
         }
 
         private void Reveal()
         {
             var prize = Prize.Value;
-            var at = transform.TransformPoint(CapsuleTo) + Vector3.up * 0.5f;
+            var at = transform.TransformPoint(CapsuleTo + new Vector3(0f, 0.4f, 0.2f));
             var good = prize != GachaPrize.Nothing;
             ProtoAudio.PlayPitched(good ? ProtoSound.TransmitterFull : ProtoSound.Buzz, at, good ? 0.7f : 0.4f, prize is GachaPrize.Jackpot or GachaPrize.Mega or GachaPrize.Transformer ? 1.4f : 1f);
+            if (Rare(prize)) StartCoroutine(CasinoShow.Fanfare(at));
+            else if (prize is GachaPrize.Refund or GachaPrize.Coins or GachaPrize.SlotsFullCash) StartCoroutine(CasinoShow.Coins(at, 6));
             var line = PrizeText(prize);
             var me = NetworkManager.LocalClientId == Puller.Value;
             if (!me && (prize is GachaPrize.Health or GachaPrize.Stamina or GachaPrize.Mega or GachaPrize.Bulb or GachaPrize.FakeKettle or GachaPrize.Transformer))

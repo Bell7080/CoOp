@@ -9,7 +9,8 @@ namespace CoOpHorror.Gameplay
     // the "coins" are button-cell batteries. Left-click pays Price and drops one cell onto the moving shelf; the
     // pusher shoves the pile and now and then some cells spill over the edge into the tray, each worth a dollar.
     // How many spill is drawn by the host (Table: mostly none, rarely a landslide of 15); expected back is about
-    // 93 % of the price. Every peer animates the same drop and spill. The cells behind the glass are the model's.
+    // 93 % of the price. Every peer animates the same drop and spill: the plate nudges the pile, the cell that is
+    // dropped bounces on it, and the ones that spill tip over the edge and tumble. The cells further back are one model.
     public sealed class CoinPusher : Interactable
     {
         public const int Price = 1, CellDollars = 1;
@@ -21,10 +22,13 @@ namespace CoOpHorror.Gameplay
 
         public Transform Pusher;         // slides along local Z
         public Transform DropCell;       // the cell that falls in
-        public Transform[] Cells;        // the pile, front row first (6 a row), each spills in this order
+        public Transform[] Cells;        // the rows at the edge, front row first, each spills in this order
+        public int PerRow = 8;
+        public Transform Pile;           // the cells behind them
+        public Light Glow;
         public Renderer[] Bulbs;
         public float PusherBack = -0.26f, PusherReach = 0.07f;
-        public float EdgeZ = 0.2f, TrayY = 0.5f, DropFromY = 1.55f, ShelfY = 1.0f;
+        public float EdgeZ = 0.2f, TrayY = 0.5f, DropFromY = 1.55f, DropToY = 1.025f;
 
         public readonly NetworkVariable<int> Plays = new(0);
         public readonly NetworkVariable<double> PlayAt = new(-100d);
@@ -33,9 +37,8 @@ namespace CoOpHorror.Gameplay
 
         private int paidPlay = -1, shownPlay = -1, startedPlay = -1;
         private Vector3[] home;
-        private Vector3 dropHome;
+        private Vector3 dropHome, pileHome;
         private MaterialPropertyBlock block;
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private float Age => IsSpawned ? (float)(NetTime - PlayAt.Value) : 100f;
         public bool Busy => Age < PlaySeconds + RefillSeconds;
@@ -47,6 +50,7 @@ namespace CoOpHorror.Gameplay
             home = new Vector3[Cells != null ? Cells.Length : 0];
             for (var i = 0; i < home.Length; i++) if (Cells[i] != null) home[i] = Cells[i].localPosition;
             if (DropCell != null) dropHome = DropCell.localPosition;
+            if (Pile != null) pileHome = Pile.localPosition;
         }
 
         public override void OnNetworkSpawn()
@@ -114,13 +118,16 @@ namespace CoOpHorror.Gameplay
                 if (age < PlaySeconds + 1f) Reveal(Spill.Value);
             }
 
-            // the pusher never stops
+            // the pusher never stops; at the end of its stroke the pile gives a little
+            var stroke = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f);
+            var nudge = Vector3.forward * (0.009f * Mathf.Clamp01((stroke - 0.7f) / 0.3f));
             if (Pusher != null)
             {
                 var p = Pusher.localPosition;
-                p.z = PusherBack + PusherReach * (0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f));
+                p.z = PusherBack + PusherReach * stroke;
                 Pusher.localPosition = p;
             }
+            if (Pile != null) Pile.localPosition = pileHome + nudge;
 
             // the new cell drops in at the back
             if (DropCell != null)
@@ -130,9 +137,11 @@ namespace CoOpHorror.Gameplay
                 if (dropping)
                 {
                     var t = Mathf.Clamp01(age / DropSeconds);
-                    var y = Mathf.Lerp(DropFromY, ShelfY, t * t);
-                    var z = Mathf.Lerp(PusherBack + PusherReach + 0.05f, PusherBack + PusherReach + 0.12f, Mathf.Clamp01((age - DropSeconds) / 0.8f));
-                    DropCell.localPosition = new Vector3(dropHome.x, y, z);
+                    var landed = Mathf.Max(0f, age - DropSeconds);
+                    var y = Mathf.Lerp(DropFromY, DropToY, t * t) + 0.05f * Mathf.Abs(Mathf.Sin(landed * 11f)) * Mathf.Exp(-6f * landed);
+                    var tip = age < DropSeconds ? 1f - t * 0.4f : 0.6f * Mathf.Exp(-6f * landed);
+                    DropCell.localPosition = new Vector3(dropHome.x, y, dropHome.z);
+                    DropCell.localRotation = Quaternion.Euler(80f * tip * Mathf.Cos(age * 12f), age * 400f * tip, 0f);
                     if (age >= DropSeconds && age - Time.deltaTime < DropSeconds) ProtoAudio.PlayPitched(ProtoSound.Click, DropCell.position, 0.3f, 2.1f);
                 }
             }
@@ -142,17 +151,18 @@ namespace CoOpHorror.Gameplay
             {
                 var cell = Cells[i];
                 if (cell == null) continue;
-                var row = i / 6;
+                var row = i / PerRow;
                 if (i >= spill || age < 0f || age >= PlaySeconds + RefillSeconds)
                 {
-                    cell.localPosition = home[i];
+                    cell.localPosition = home[i] + nudge;
+                    cell.localRotation = Quaternion.identity;
                     cell.localScale = Vector3.one;
                     if (!cell.gameObject.activeSelf) cell.gameObject.SetActive(true);
                     continue;
                 }
                 var start = SpillAt + row * RowDelay;
                 var t = age - start;
-                if (t < 0f) { cell.localPosition = home[i]; cell.localScale = Vector3.one; continue; }
+                if (t < 0f) { cell.localPosition = home[i] + nudge; cell.localScale = Vector3.one; continue; }
                 if (t < FallSeconds)
                 {
                     var f = t / FallSeconds;
@@ -162,13 +172,16 @@ namespace CoOpHorror.Gameplay
                     pos.z = Mathf.Lerp(home[i].z, EdgeZ + 0.06f, slide);
                     pos.y = Mathf.Lerp(home[i].y, TrayY, drop * drop);
                     cell.localPosition = pos;
+                    // tips over the edge, then turns over as it falls
+                    cell.localRotation = Quaternion.Euler(Mathf.Clamp01((f - 0.25f) / 0.75f) * (180f + 60f * (i % 3)), 0f, drop * 40f * (i % 2 == 0 ? 1f : -1f));
                     if (!cell.gameObject.activeSelf) cell.gameObject.SetActive(true);
                     continue;
                 }
-                if (t < FallSeconds + 0.05f && i < 6) ProtoAudio.PlayPitched(ProtoSound.Click, cell.position, 0.25f, 1.5f + 0.1f * i);
+                if (t < FallSeconds + 0.05f && i < PerRow) ProtoAudio.PlayPitched(ProtoSound.Click, cell.position, 0.25f, 1.5f + 0.1f * i);
                 // gone into the tray; the gap fills again once the play is over
                 var refill = Mathf.Clamp01((age - PlaySeconds) / RefillSeconds);
                 cell.localPosition = home[i];
+                cell.localRotation = Quaternion.identity;
                 cell.localScale = Vector3.one * refill;
                 cell.gameObject.SetActive(refill > 0.01f);
             }
@@ -177,26 +190,24 @@ namespace CoOpHorror.Gameplay
 
         private void LightBulbs(float age, int spill)
         {
-            if (Bulbs == null) return;
-            var winning = spill > 0 && age >= SpillAt && age < PlaySeconds + 1.5f;
-            for (var i = 0; i < Bulbs.Length; i++)
-            {
-                var r = Bulbs[i];
-                if (r == null) continue;
-                var on = winning ? Mathf.FloorToInt(Time.time * 9f) % 2 == i % 2 : (i + Mathf.FloorToInt(Time.time * 2.5f)) % Bulbs.Length < 2;
-                LampTint.Set(r, on ? new Color(0.5f, 1.5f, 1.2f) : new Color(0.06f, 0.18f, 0.15f), block);
-            }
+            var after = age - SpillAt;
+            var big = spill >= Table[Table.Length - 1].cells;
+            var won = spill > 0 && after >= 0f && age < PlaySeconds + (big ? 5f : 1.5f);
+            var mood = won ? big ? CasinoShow.Mood.Jackpot : CasinoShow.Mood.Win : age >= 0f && age < PlaySeconds ? CasinoShow.Mood.Play : CasinoShow.Mood.Idle;
+            CasinoShow.Bulbs(Bulbs, mood, Time.time * 1.2f, after, block);
+            CasinoShow.Glow(Glow, mood, after, 0.55f);
         }
 
         private void Reveal(int cells)
         {
             var pay = cells * CellDollars;
-            var at = transform.TransformPoint(new Vector3(0f, 2.1f, 0.3f));
+            var at = transform.TransformPoint(new Vector3(0f, 1.25f, 0.4f));
             if (pay > 0)
             {
                 var big = cells >= Table[Table.Length - 1].cells;
                 ProtoAudio.PlayPitched(big ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.6f, big ? 1.2f : 1.6f);
                 ShopPopup.Show(at, GameText.Format(big ? "pusher.jackpot" : "pusher.win", pay, cells), big ? new Color(1f, 0.75f, 0.1f) : new Color(0.5f, 1f, 0.6f));
+                StartCoroutine(big ? CasinoShow.Fanfare(at) : CasinoShow.Coins(transform.TransformPoint(new Vector3(0f, 0.6f, 0.36f)), cells));
             }
             else ShopPopup.Show(at, GameText.Get("pusher.none"), new Color(0.6f, 0.6f, 0.6f));
         }

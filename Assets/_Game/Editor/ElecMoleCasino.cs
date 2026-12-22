@@ -11,28 +11,15 @@ using Object = UnityEngine.Object;
 
 namespace CoOpHorror.Editor
 {
-    // The v0.25 shop (2026-12-21 plan): four more display counters in front of the partition (monster counters,
-    // character upgrades and the ship's upgrades), the three new gambling machines (the spinning wheel on the west
-    // wall, a row of 777 slots on the east wall, the battery-cell pusher by the door), the thrown/laid gadgets'
-    // prefabs, the teammate tank tap on the player and the consumables' models on the supply station's tray.
+    // The v0.25 shop (2026-12-21 plan): the three new gambling machines (the spinning wheel on the west wall, a row
+    // of 777 slots on the east wall, the battery-cell pusher by the door), the thrown/laid gadgets' prefabs, the teammate tank tap on the player and the consumables' models on the supply station's tray.
     // Models: tools/blender/make_casino.py. BuildShop calls BuildShopV25, so a full shop rebuild has all of it;
     // CoOp/Setup/Build ElecMole shop v0.25 rebuilds only this on the built scene.
     // HIGHEST RULE (AGENTS.md): every visible piece gets its own mesh as its collider (ElecMoleHitboxes.Fit).
     public static partial class ElecMolePrototypeSetup
     {
         private const string V25Group = "V25";
-        private const float V25CounterZ = 1.0f;
         private const string GadgetPrefabDir = "Assets/_Game/Prefabs";
-
-        // Counter x, its sign, and the six goods on it (left to right as the player sees them; null leaves a gap).
-        private static readonly (float X, string Sign, ShopGood?[] Goods)[] V25Counters =
-        {
-            (-3.9f, "store.shipShelf", new ShopGood?[] { ShopGood.ShipTeleporter, ShopGood.ShipHorn, ShopGood.ShipDelivery, ShopGood.ShipExchanger, ShopGood.Transformer, ShopGood.Beacon }),
-            (-1.9f, "store.counterShelf", new ShopGood?[] { ShopGood.Mat, ShopGood.Emp, ShopGood.Clamp, ShopGood.DoorLock, ShopGood.Breaker, ShopGood.PortableBattery }),
-            (1.9f, "store.perkShelf", new ShopGood?[] { ShopGood.Turbo, ShopGood.LongNose, ShopGood.MoleEyes, ShopGood.Flashlight, ShopGood.CrouchCharge, ShopGood.SprintLegs }),
-            (3.9f, "store.perkShelf", new ShopGood?[] { ShopGood.RubberSoles, ShopGood.Antenna, ShopGood.StaticFur, ShopGood.NoseToNose, ShopGood.FakeAppliance, null }),
-        };
-        private static readonly float[] V25SpotOffsets = { -0.65f, -0.39f, -0.13f, 0.13f, 0.39f, 0.65f }; // world x: the player faces +Z, so -X is their left
 
         private static string V25Model(ShopGood good) => good switch
         {
@@ -86,51 +73,39 @@ namespace CoOpHorror.Editor
             Debug.Log(ElecMoleHitboxAudit.Run());
         }
 
-        // Rebuilds the counters and the machines in the open scene (the shell, lights and dressing stay).
+        // batch: the gambling machines of BuildShopV25 only, without touching prefabs
+        public static void BuildCasinoMachinesBatch()
+        {
+            Materials.Clear();
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            BuildShopV25();
+            SaveShopScene(scene);
+            Debug.Log(ElecMoleHitboxAudit.Run());
+        }
+
+        // Rebuilds the machines in the open scene (the shell, the goods and dressing stay).
         private static void BuildShopV25()
         {
             var shop = EditorSceneManager.GetActiveScene().GetRootGameObjects().First(r => r.name == ShopPrefix);
             var old = shop.transform.Find(V25Group);
             if (old != null) Object.DestroyImmediate(old.gameObject);
-            var goods = V25Counters.SelectMany(c => c.Goods).Where(g => g.HasValue).Select(g => ShopPrefix + "_Item" + g.Value).ToHashSet();
             foreach (var root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
-                if (goods.Contains(root.name) || root.name.StartsWith(ShopPrefix + "_Roulette", StringComparison.Ordinal) ||
-                    root.name.StartsWith(ShopPrefix + "_Slot", StringComparison.Ordinal) || root.name.StartsWith(ShopPrefix + "_Pusher", StringComparison.Ordinal))
+                if (root.name.StartsWith(ShopPrefix + "_Roulette", StringComparison.Ordinal) ||
+                    root.name.StartsWith(ShopPrefix + "_Slot", StringComparison.Ordinal) || root.name.StartsWith(ShopPrefix + "_Pusher", StringComparison.Ordinal) ||
+                    root.name.StartsWith(ShopPrefix + "_Gacha", StringComparison.Ordinal) || root.name.StartsWith(ShopPrefix + "_Pachinko", StringComparison.Ordinal))
                     Object.DestroyImmediate(root);
 
             var group = Group(shop.transform, V25Group, Vector3.zero, 0f);
-            // --- the counters, their price tags and signs ---
-            var counters = Group(group, "Counters", Vector3.zero, 0f);
-            foreach (var (x, sign, row) in V25Counters)
-            {
-                ShopModel(counters, "ShopCase", new Vector3(x, 0f, V25CounterZ), 180f);
-                for (var i = 0; i < row.Length; i++)
-                    if (row[i].HasValue) ShopModel(counters, "ShopPriceTag", new Vector3(x + V25SpotOffsets[i], 0.92f, V25CounterZ - 0.33f), 180f);
-                var holder = Group(counters, "Sign_" + sign, new Vector3(x, 1.12f, V25CounterZ + 0.33f), 180f);
-                var board = holder.gameObject.AddComponent<ShopBoard>();
-                board.TextKey = sign;
-                board.Size = new Vector2(1.2f, 0.18f);
-                board.FontSize = 40;
-                board.Color = sign == "store.shipShelf" ? new Color(0.55f, 0.85f, 1f) : sign == "store.counterShelf" ? new Color(1f, 0.6f, 0.4f) : new Color(1f, 0.92f, 0.5f);
-            }
-            foreach (var r in counters.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = true;
-            ElecMoleHitboxes.Fit(counters.gameObject, false);
-
-            foreach (var (x, _, row) in V25Counters)
-                for (var i = 0; i < row.Length; i++)
-                {
-                    if (!row[i].HasValue) continue;
-                    var item = BuildShelfItem(row[i].Value, new Vector3(x + V25SpotOffsets[i], 0.92f, V25CounterZ - 0.1f), 180f, row[i].Value.ToString());
-                    foreach (var r in item.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
-                    ElecMoleHitboxes.Fit(item, false);
-                }
-
             // --- the gambling machines ---
             var machines = new List<GameObject>
             {
                 BuildRoulette(new Vector3(-5.78f, 0f, 6.5f), 90f, "Roulette"),
                 BuildPusher(new Vector3(-3.4f, 0f, CasinoZ + 0.55f), 0f, "Pusher"),
+                BuildGacha(new Vector3(-5.72f, 0f, 4.4f), 90f, "Gacha1"),
+                BuildGacha(new Vector3(-5.72f, 0f, 5.4f), 90f, "Gacha2"),
+                BuildGacha(new Vector3(5.72f, 0f, 4.9f), -90f, "Gacha3"),
             };
+            for (var i = 0; i < 3; i++) machines.Add(BuildPachinko(new Vector3(-1.05f + i * 1.05f, 0f, ShopHalfZ - 0.27f), 180f, "Pachinko" + (i + 1)));
             for (var i = 0; i < 3; i++) machines.Add(BuildSlot(new Vector3(5.65f, 0f, 5.75f + i * 0.85f), -90f, "Slot" + (i + 1)));
             foreach (var m in machines)
             {
@@ -146,8 +121,6 @@ namespace CoOpHorror.Editor
             PointLight(lights, "RouletteLight", new Vector3(-4.7f, 2.6f, 6.5f), new Color(1f, 0.7f, 0.45f), 1.4f, 4f);
             PointLight(lights, "SlotLight", new Vector3(4.7f, 2.6f, 6.6f), new Color(1f, 0.55f, 0.8f), 1.3f, 4.5f);
             PointLight(lights, "PusherLight", new Vector3(-3.4f, 2.5f, 4.3f), new Color(0.6f, 0.9f, 1f), 1f, 3.5f);
-            PointLight(lights, "CounterLight", new Vector3(-2.9f, 2.5f, 0.4f), new Color(0.9f, 1f, 0.84f), 0.8f, 4f);
-            PointLight(lights, "CounterLight", new Vector3(2.9f, 2.5f, 0.4f), new Color(0.9f, 1f, 0.84f), 0.8f, 4f);
         }
 
         // ---------------- machines ----------------
@@ -168,48 +141,95 @@ namespace CoOpHorror.Editor
             return t;
         }
 
-        private static ShopBoard Label(Transform parent, string name, Vector3 local, Vector2 size, int font, Color color, string key = null, string text = null)
+        // The bulbs round a machine's rounded top, in the seats make_machines.py's arch() modelled, left to right.
+        private static Renderer[] ArchBulbs(Transform parent, float centreY, float ring, float z)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = local;
-            var board = go.AddComponent<ShopBoard>();
-            board.TextKey = key;
-            board.FixedText = text;
-            board.Size = size;
-            board.FontSize = font;
-            board.Color = color;
-            return board;
-        }
-
-        // Which side of the machine (+1 = its local +X) the import put the vertices of `slot` between y0 and y1.
-        private static float SideOf(Transform root, GameObject model, string slot, float y0, float y1)
-        {
-            var sum = 0f;
-            var n = 0;
-            foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+            var bulbs = new Renderer[11];
+            for (var k = 0; k < bulbs.Length; k++)
             {
-                var r = mf.GetComponent<Renderer>();
-                var mesh = mf.sharedMesh;
-                if (r == null || mesh == null) continue;
-                var verts = mesh.vertices;
-                for (var s = 0; s < mesh.subMeshCount && s < r.sharedMaterials.Length; s++)
-                {
-                    if (r.sharedMaterials[s] == null || r.sharedMaterials[s].name != slot) continue;
-                    foreach (var i in mesh.GetTriangles(s))
-                    {
-                        var p = root.InverseTransformPoint(mf.transform.TransformPoint(verts[i]));
-                        if (p.y < y0 || p.y > y1) continue;
-                        sum += p.x;
-                        n++;
-                    }
-                }
+                var a = (10f + 16f * k) * Mathf.Deg2Rad;
+                bulbs[k] = CasinoBulb(parent, new Vector3(Mathf.Cos(a) * ring, centreY + Mathf.Sin(a) * ring, z));
+                bulbs[k].transform.localScale *= 0.72f;
             }
-            return n == 0 || sum >= 0f ? 1f : -1f;
+            return bulbs;
         }
 
-        // The spinning wheel: the stand against the wall, the wheel (a face built here from the script's own slice
-        // angles, the pegs and hub from Blender) turning about its centre, the flap at the top, three bet buttons.
+        // No writing on the gambling machines (2026-12-22 우성: their shapes say what they are, the HUD says the price).
+        // Only the payout marks the games need stay: the pachinko's pocket numbers and the wheel's marks.
+        // Models: tools/blender/make_machines.py; its (x, y, z) arrives here as (-x, z, -y).
+        private static GameObject BuildGacha(Vector3 local, float yaw, string name)
+        {
+            var root = ShopNetRoot(name, local, yaw);
+            var t = root.transform;
+            ShopModel(t, "ShopGacha", Vector3.zero, 0f);
+            var crank = Pivot(t, "CrankPivot", new Vector3(0f, 0.56f, 0.285f));
+            ShopModel(crank, "ShopGachaCrank", Vector3.zero, 0f);
+            var heap = Pivot(t, "Heap", new Vector3(0f, 1.18f, 0f));
+            ShopModel(heap, "ShopGachaHeap", Vector3.zero, 0f);
+            var capsule = Pivot(t, "CapsulePivot", new Vector3(0f, 0.262f, 0.3f));
+            var bottom = ShopModel(capsule, "ShopGachaCapsuleBottom", Vector3.zero, 0f);
+            var lid = Pivot(capsule, "Lid", new Vector3(0f, 0f, -0.045f));
+            ShopModel(lid, "ShopGachaCapsuleTop", new Vector3(0f, 0f, 0.045f), 0f);
+            var gem = Pivot(capsule, "Prize", Vector3.zero);
+            ShopModel(gem, "ShopGachaPrize", Vector3.zero, 0f);
+            var bulbs = new Renderer[12];
+            for (var k = 0; k < bulbs.Length; k++)
+            {
+                var a = (k + 0.5f) / bulbs.Length * Mathf.PI * 2f;
+                bulbs[k] = CasinoBulb(t, new Vector3(Mathf.Sin(a) * 0.272f, 0.928f, Mathf.Cos(a) * 0.272f));
+                bulbs[k].transform.localScale *= 0.6f;
+            }
+            var machine = root.AddComponent<GachaMachine>();
+            machine.Crank = crank;
+            machine.Heap = heap;
+            machine.Capsule = capsule;
+            machine.CapsuleRenderer = bottom.GetComponentInChildren<Renderer>();
+            machine.CapsuleLid = lid;
+            machine.PrizeGem = gem;
+            machine.CapsuleFrom = new Vector3(0f, 0.3f, 0.24f);
+            machine.CapsuleTo = new Vector3(0f, 0.264f, 0.3f);
+            machine.Bulbs = bulbs;
+            machine.Glow = PointLight(t, "Glow", new Vector3(0f, 1.15f, 0.55f), CasinoShow.Warm, 0.45f, 1.7f);
+            return root;
+        }
+
+        private static GameObject BuildPachinko(Vector3 local, float yaw, string name)
+        {
+            var root = ShopNetRoot(name, local, yaw);
+            var t = root.transform;
+            ShopModel(t, "ShopPachinko", Vector3.zero, 0f);
+            var machine = root.AddComponent<PachinkoMachine>();
+            machine.Mirror = -1f;   // the launch rail is on the player's right
+            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ball.name = "Ball";
+            ball.transform.SetParent(t, false);
+            ball.transform.localPosition = new Vector3(0.245f * machine.Mirror, 1.2f, PachinkoMachine.BallZ);
+            ball.transform.localScale = Vector3.one * 0.024f;
+            ball.GetComponent<Renderer>().sharedMaterial = ShopMat("Chrome");
+            machine.Ball = ball.transform;
+            var pockets = new Renderer[PachinkoMachine.Payout.Length];
+            for (var k = 0; k < pockets.Length; k++)
+            {
+                var pay = PachinkoMachine.Payout[k];
+                var at = new Vector3((k - 4) * PachinkoMachine.PinStep * machine.Mirror, 1.1f, 0.18f);
+                pockets[k] = ShopModel(t, "PachinkoPocket", at, 0f).GetComponentInChildren<Renderer>();
+                pockets[k].sharedMaterial = Lacquer(pay >= 50 ? "Gold" : pay >= 6 ? "Green" : pay >= 2 ? "Red" : "Dark", 1f);
+                var number = ShopModel(t, "PachinkoNumber" + pay, at, 0f);
+                if (pay >= 50) number.GetComponentInChildren<Renderer>().sharedMaterial = ShopMat("Ink");
+            }
+            machine.Pockets = pockets;
+            machine.Mills = new[] { Pivot(t, "MillL", new Vector3(0.21f, 1.52f, 0.184f)), Pivot(t, "MillR", new Vector3(-0.21f, 1.52f, 0.184f)) };
+            foreach (var mill in machine.Mills) ShopModel(mill, "PachinkoMill", Vector3.zero, 0f);
+            machine.Handle = Pivot(t, "Handle", new Vector3(-0.3f, 0.72f, 0.335f));
+            ShopModel(machine.Handle, "PachinkoHandle", Vector3.zero, 0f);
+            machine.Bulbs = ArchBulbs(t, 1.92f, 0.33f, 0.262f);
+            machine.Glow = PointLight(t, "Glow", new Vector3(0f, 1.6f, 0.8f), CasinoShow.Warm, 0.55f, 2f);
+            return root;
+        }
+
+        // The prize wheel (tools/blender/make_roulette.py): the case and cabinet against the wall, the wheel turning
+        // about its centre with one lacquered slice per RouletteWheel.Multiplier entry and raised letters on the paying
+        // ones, the pointer at the top, three gem buttons on the sloped console (each presses down along its own axis).
         private static GameObject BuildRoulette(Vector3 local, float yaw, string name)
         {
             const float centreY = 1.7f;
@@ -218,120 +238,141 @@ namespace CoOpHorror.Editor
             ShopModel(t, "CasinoRouletteStand", Vector3.zero, 0f);
             var wheel = Pivot(t, "Wheel", new Vector3(0f, centreY, 0f));
             ShopModel(wheel, "CasinoRoulettePegs", Vector3.zero, 0f);
-            var face = new GameObject("Face");
-            face.transform.SetParent(wheel, false);
-            face.AddComponent<MeshFilter>().sharedMesh = WheelFaceMesh(out var faceMats);
-            face.AddComponent<MeshRenderer>().sharedMaterials = faceMats;
+            var win = WheelSliceMesh("CasinoWheelSlice", false);
+            var lose = WheelSliceMesh("CasinoWheelSliceLose", true);
+            var slices = new Renderer[RouletteWheel.Slices];
+            var losers = 0;
+            for (var i = 0; i < slices.Length; i++)
+            {
+                var m = RouletteWheel.Multiplier[i];
+                var holder = Pivot(wheel, "Slice" + i, Vector3.zero);
+                holder.localRotation = Quaternion.Euler(0f, 0f, -RouletteWheel.SliceCentre(i));
+                var face = new GameObject("Face", typeof(MeshFilter), typeof(MeshRenderer));
+                face.transform.SetParent(holder, false);
+                face.GetComponent<MeshFilter>().sharedMesh = m == 0 ? lose : win;
+                var color = m >= 10 ? "Gold" : m >= 5 ? "Green" : m >= 2 ? "Blue" : losers++ % 2 == 0 ? "Red" : "Dark";
+                slices[i] = face.GetComponent<MeshRenderer>();
+                slices[i].sharedMaterials = m == 0 ? new[] { Lacquer(color, 1f), Lacquer(color, 0.5f), ShopMat("Brass") } : new[] { Lacquer(color, 1f), Lacquer(color, 0.5f) };
+                if (m > 0) ShopModel(holder, m >= 10 ? "CasinoLabelJackpot" : "CasinoLabelX" + m, Vector3.zero, 0f);
+            }
             var flap = Pivot(t, "Flap", new Vector3(0f, centreY + 0.71f, 0f));
             ShopModel(flap, "CasinoRouletteFlap", Vector3.zero, 0f);
 
             var caps = new Transform[RouletteWheel.Bets.Length];
-            var colors = new[] { new Color(0.55f, 1f, 0.55f), new Color(1f, 0.92f, 0.45f), new Color(1f, 0.5f, 0.45f) };
             for (var i = 0; i < caps.Length; i++)
             {
-                var x = 0.3f - 0.3f * i;   // $5 on the player's left
-                caps[i] = Pivot(t, "Button" + i, new Vector3(x, 1.03f, 0.075f));
-                ShopModel(caps[i], "CasinoBetButton" + (char)('A' + i), new Vector3(0f, 0.02f, 0f), 0f);
-                Label(t, "BetLabel" + i, new Vector3(x, 0.93f, 0.142f), new Vector2(0.22f, 0.08f), 34, colors[i], text: "$" + RouletteWheel.Bets[i]);
+                caps[i] = Pivot(t, "Button" + i, new Vector3(0.3f - 0.3f * i, 1.0f, 0.227f));   // $5 on the player's left
+                caps[i].localRotation = Quaternion.Euler(24f, 0f, 0f);                          // the console's slope
+                ShopModel(caps[i], "CasinoBetButton" + (char)('A' + i), new Vector3(0f, 0.006f, 0f), 0f);
             }
             var bulbs = new List<Renderer>();
             for (var k = 0; k < 28; k++)
             {
                 var a = (k + 0.5f) / 28f * Mathf.PI * 2f;
                 if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 0f)) < 16f) continue; // the pointer housing
-                bulbs.Add(CasinoBulb(t, new Vector3(Mathf.Sin(a) * 0.72f, centreY + Mathf.Cos(a) * 0.72f, -0.075f)));
+                bulbs.Add(CasinoBulb(t, new Vector3(Mathf.Sin(a) * 0.72f, centreY + Mathf.Cos(a) * 0.72f, -0.068f)));
             }
-            Label(t, "Title", new Vector3(0f, 0.86f, 0.145f), new Vector2(0.78f, 0.12f), 40, new Color(1f, 0.88f, 0.35f), key: "roulette.title");
 
             var machine = root.AddComponent<RouletteWheel>();
             machine.Wheel = wheel;
             machine.Flap = flap;
             machine.ButtonCaps = caps;
             machine.Bulbs = bulbs.ToArray();
+            machine.SliceFaces = slices;
+            machine.Glow = PointLight(t, "Glow", new Vector3(0f, 1.75f, 0.75f), new Color(1f, 0.78f, 0.45f), 0.6f, 2.6f);
             return root;
         }
 
-        // The wheel's face: 24 wedges in RouletteWheel's angles (slice i centred at i * 15 degrees from +Y towards
-        // +X), coloured by what they pay, facing +Z just in front of the backing disc.
-        private static Mesh WheelFaceMesh(out Material[] materials)
+        private static Material Lacquer(string color, float shade)
         {
-            const int steps = 4;
-            const float r = 0.59f, z = 0.018f;
-            var slots = new[] { "Red", "Dark", "Blue", "Green", "Gold" };
-            var verts = new List<Vector3>();
-            var tris = new List<int>[slots.Length];
-            for (var s = 0; s < slots.Length; s++) tris[s] = new List<int>();
-            var losers = 0;
-            for (var i = 0; i < RouletteWheel.Slices; i++)
+            var c = color switch
             {
-                var m = RouletteWheel.Multiplier[i];
-                var slot = m >= 10 ? 4 : m >= 5 ? 3 : m >= 2 ? 2 : losers++ % 2;
-                var centre = verts.Count;
-                verts.Add(new Vector3(0f, 0f, z));
-                for (var k = 0; k <= steps; k++)
-                {
-                    var a = (RouletteWheel.SliceCentre(i) - RouletteWheel.SliceAngle / 2f + RouletteWheel.SliceAngle * k / steps) * Mathf.Deg2Rad;
-                    verts.Add(new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, z));
-                }
-                // seen from +Z (in front), the angle runs clockwise on screen: keep Unity's clockwise front faces
-                for (var k = 0; k < steps; k++) tris[slot].AddRange(new[] { centre, centre + 2 + k, centre + 1 + k });
-            }
-            var mesh = new Mesh { name = "CasinoWheelFace" };
-            mesh.SetVertices(verts);
-            mesh.subMeshCount = slots.Length;
-            for (var s = 0; s < slots.Length; s++) mesh.SetTriangles(tris[s], s);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            if (Vector3.Dot(mesh.normals[1], Vector3.forward) < 0f) // wrong way round: flip every triangle
-            {
-                for (var s = 0; s < slots.Length; s++)
-                {
-                    var list = tris[s];
-                    for (var k = 0; k < list.Count; k += 3) (list[k + 1], list[k + 2]) = (list[k + 2], list[k + 1]);
-                    mesh.SetTriangles(list, s);
-                }
-                mesh.RecalculateNormals();
-            }
-            var path = ShopModelDir + "/CasinoWheelFace.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing != null) { existing.Clear(); EditorUtility.CopySerialized(mesh, existing); mesh = existing; }
-            else AssetDatabase.CreateAsset(mesh, path);
-            materials = new[]
-            {
-                Mat("CasinoWedgeRed", new Color(0.75f, 0.1f, 0.08f)), Mat("CasinoWedgeDark", new Color(0.07f, 0.07f, 0.08f)),
-                Mat("CasinoWedgeBlue", new Color(0.15f, 0.4f, 0.95f)), Mat("CasinoWedgeGreen", new Color(0.15f, 0.7f, 0.25f)),
-                Mat("CasinoWedgeGold", new Color(1f, 0.78f, 0.15f)),
+                "Red" => new Color(0.62f, 0.03f, 0.05f), "Dark" => new Color(0.045f, 0.035f, 0.045f), "Blue" => new Color(0.04f, 0.16f, 0.62f),
+                "Green" => new Color(0.02f, 0.42f, 0.16f), _ => new Color(1f, 0.7f, 0.16f),
             };
-            return mesh;
+            var m = Mat("CasinoLacquer" + color + (shade < 1f ? "Deep" : ""), new Color(c.r * shade, c.g * shade, c.b * shade));
+            m.SetFloat("_Smoothness", 0.78f);
+            m.SetFloat("_Metallic", color == "Gold" ? 0.45f : 0f);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
-        // A 777 machine: three reels behind glass, the lever on its side, bulbs round the marquee.
+        // One slice, centred on +Y, facing +Z just in front of the wheel's disc: the bright middle (submesh 0), darker
+        // bands at the hub and the rim (1) and, on a losing one, a small brass diamond (2).
+        private static Mesh WheelSliceMesh(string name, bool diamond)
+        {
+            const int steps = 4;
+            const float z = 0.0255f;
+            var verts = new List<Vector3>();
+            var tris = new[] { new List<int>(), new List<int>(), new List<int>() };
+            void Quad(List<int> list, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                var n = verts.Count;
+                verts.AddRange(new[] { a, b, c, d });
+                if (Vector3.Cross(b - a, c - a).z > 0f) list.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
+                else list.AddRange(new[] { n, n + 2, n + 1, n, n + 3, n + 2 });
+            }
+            void Band(List<int> list, float r0, float r1)
+            {
+                Vector3 At(float r, int k)
+                {
+                    var a = (-0.5f + (float)k / steps) * RouletteWheel.SliceAngle * Mathf.Deg2Rad;
+                    return new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, z);
+                }
+                for (var k = 0; k < steps; k++) Quad(list, At(r0, k), At(r1, k), At(r1, k + 1), At(r0, k + 1));
+            }
+            Band(tris[1], 0.19f, 0.285f);
+            Band(tris[0], 0.285f, 0.572f);
+            Band(tris[1], 0.572f, 0.592f);
+            if (diamond)
+            {
+                const float y = 0.47f, dz = z + 0.003f;
+                Quad(tris[2], new Vector3(-0.017f, y, dz), new Vector3(0f, y + 0.038f, dz), new Vector3(0.017f, y, dz), new Vector3(0f, y - 0.038f, dz));
+            }
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(verts);
+            mesh.subMeshCount = diamond ? 3 : 2;
+            for (var s = 0; s < mesh.subMeshCount; s++) mesh.SetTriangles(tris[s], s);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            if (mesh.normals[0].z < 0f) throw new InvalidOperationException(name + " faces the wall");
+            var path = $"{ShopModelDir}/{name}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
+            existing.Clear();
+            EditorUtility.CopySerialized(mesh, existing);
+            return existing;
+        }
+
+        // A 777 machine: three rows of three reels show in the window, arrows at the ends of the middle one, the pay line.
         private static GameObject BuildSlot(Vector3 local, float yaw, string name)
         {
             var root = ShopNetRoot(name, local, yaw);
             var t = root.transform;
-            var body = ShopModel(t, "CasinoSlotBody", Vector3.zero, 0f);
+            ShopModel(t, "CasinoSlotBody", Vector3.zero, 0f);
             var reels = new Transform[3];
             for (var r = 0; r < 3; r++)
             {
-                reels[r] = Pivot(t, "Reel" + r, new Vector3(0.14f - 0.14f * r, 1.17f, -0.02f)); // reel 0 on the player's left
+                reels[r] = Pivot(t, "Reel" + r, new Vector3(0.14f - 0.14f * r, 1.17f, -0.035f)); // reel 0 on the player's left
                 ShopModel(reels[r], "CasinoSlotReel", Vector3.zero, 0f);
             }
-            var side = SideOf(t, body, "ShopChrome", 0.9f, 1.1f);
-            var lever = Pivot(t, "Lever", new Vector3(0.36f * side, 1.0f, -0.05f));
+            var lever = Pivot(t, "Lever", new Vector3(-0.37f, 1.0f, -0.05f));
             ShopModel(lever, "CasinoSlotLever", Vector3.zero, 0f);
-            var bulbs = new List<Renderer>();
-            for (var k = 0; k < 5; k++) bulbs.Add(CasinoBulb(t, new Vector3(-0.24f + k * 0.12f, 1.94f, 0.215f)));
-            for (var k = 0; k < 4; k++) bulbs.Add(CasinoBulb(t, new Vector3(-0.315f, 1.865f - k * 0.1f, 0.215f)));
-            for (var k = 0; k < 5; k++) bulbs.Add(CasinoBulb(t, new Vector3(0.24f - k * 0.12f, 1.56f, 0.215f)));
-            for (var k = 0; k < 4; k++) bulbs.Add(CasinoBulb(t, new Vector3(0.315f, 1.565f + k * 0.1f, 0.215f)));
-            Label(t, "Title", new Vector3(0f, 1.75f, 0.222f), new Vector2(0.5f, 0.24f), 70, new Color(1f, 0.85f, 0.25f), key: "slot.title");
-            Label(t, "Price", new Vector3(0f, 0.52f, 0.235f), new Vector2(0.38f, 0.07f), 26, new Color(1f, 0.95f, 0.8f), text: "$" + SlotMachine.Price);
+            var arrows = new Renderer[2];
+            for (var s = 0; s < 2; s++)
+            {
+                var arrow = Pivot(t, "Arrow" + s, new Vector3(s == 0 ? -0.246f : 0.246f, 1.17f, 0.272f));
+                if (s == 1) arrow.localRotation = Quaternion.Euler(0f, 0f, 180f);
+                arrows[s] = ShopModel(arrow, "CasinoSlotArrow", Vector3.zero, 0f).GetComponentInChildren<Renderer>();
+                arrows[s].sharedMaterial = ShopMat("GemRed");
+            }
 
             var machine = root.AddComponent<SlotMachine>();
             machine.Reels = reels;
             machine.Lever = lever;
-            machine.Bulbs = bulbs.ToArray();
+            machine.Arrows = arrows;
+            machine.Bulbs = ArchBulbs(t, 1.59f, 0.262f, 0.252f);
+            machine.Glow = PointLight(t, "Glow", new Vector3(0f, 1.35f, 0.7f), CasinoShow.Warm, 0.5f, 1.8f);
             return root;
         }
 
@@ -346,31 +387,29 @@ namespace CoOpHorror.Editor
             machine.PusherBack = -0.24f;
             machine.PusherReach = 0.07f;
             machine.EdgeZ = 0.2f;
-            machine.TrayY = 0.6f;
-            machine.ShelfY = 1.0f;
-            machine.DropFromY = 1.55f;
+            machine.TrayY = 0.606f;
+            machine.DropFromY = 1.48f;
+            machine.DropToY = 1.026f;
             var plate = Pivot(t, "Plate", new Vector3(0f, 1.0f, machine.PusherBack));
             ShopModel(plate, "CasinoPusherPlate", Vector3.zero, 0f);
             var cells = new List<Transform>();
-            for (var row = 0; row < 3; row++)
-                for (var j = 0; j < 6; j++)
+            for (var row = 0; row < 2; row++)
+                for (var j = 0; j < machine.PerRow; j++)
                 {
-                    var cell = Pivot(t, $"Cell{row}_{j}", new Vector3(-0.225f + 0.09f * j + (row % 2) * 0.02f, 1.0f, 0.155f - 0.07f * row));
+                    var cell = Pivot(t, $"Cell{row}_{j}", new Vector3(-0.31f + 0.0885f * j - (row % 2) * 0.012f, 1.0f, 0.158f - 0.0705f * row));
                     ShopModel(cell, "CasinoCell", Vector3.zero, 0f);
                     cells.Add(cell);
                 }
-            var drop = Pivot(t, "DropCell", new Vector3(0.12f, machine.DropFromY, -0.1f));
+            machine.Pile = Pivot(t, "Pile", new Vector3(0f, 1.0f, 0f));
+            ShopModel(machine.Pile, "CasinoCellPile", Vector3.zero, 0f);
+            var drop = Pivot(t, "DropCell", new Vector3(-0.22f, machine.DropFromY, -0.02f));
             ShopModel(drop, "CasinoCell", Vector3.zero, 0f);
-            var bulbs = new List<Renderer>();
-            for (var k = 0; k < 9; k++) bulbs.Add(CasinoBulb(t, new Vector3(-0.4f + k * 0.1f, 2.12f, 0.215f)));
-            for (var k = 0; k < 9; k++) bulbs.Add(CasinoBulb(t, new Vector3(0.4f - k * 0.1f, 1.88f, 0.215f)));
-            Label(t, "Title", new Vector3(0f, 2.0f, 0.222f), new Vector2(0.72f, 0.17f), 46, new Color(0.6f, 1f, 0.9f), key: "pusher.title");
-            Label(t, "Price", new Vector3(-0.1f, 1.66f, 0.3f), new Vector2(0.4f, 0.08f), 28, new Color(1f, 0.95f, 0.8f), text: "$" + CoinPusher.Price);
+            machine.Glow = PointLight(t, "Glow", new Vector3(0f, 1.55f, 0.75f), CasinoShow.Warm, 0.55f, 2f);
 
             machine.Pusher = plate;
             machine.DropCell = drop;
             machine.Cells = cells.ToArray();
-            machine.Bulbs = bulbs.ToArray();
+            machine.Bulbs = ArchBulbs(t, 1.905f, 0.345f, 0.297f);
             return root;
         }
 

@@ -27,7 +27,7 @@ namespace CoOpHorror.Gameplay
             stage.Phase.Value = StagePhase.Shop;
             DecoyDevice.ServerClear();
             Gadget.ServerClear();
-            ShopShelfItem.ServerNewVisit();   // new prices, one shelf on sale, small stocks
+            ShopShelfItem.ServerNewVisit();   // 5-8 random goods on the counter, new prices, one on sale, small stocks
             stage.ShopAt.Value = stage.NetTime; // when we docked (the HUD's welcome line)
             var i = 0;
             foreach (var p in new List<PlayerHealth>(PlayerHealth.All))
