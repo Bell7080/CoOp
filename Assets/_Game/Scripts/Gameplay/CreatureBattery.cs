@@ -112,7 +112,7 @@ namespace CoOpHorror.Gameplay
             if (taken > 0f && Time.time >= nextNoise)
             {
                 nextNoise = Time.time + Appliance.NoisePeriod;
-                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity.Value, 1500)) * Suction.NoiseFactor(this), NoiseKind.Drain);
+                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity.Value, 1000)) * Suction.NoiseFactor(this), NoiseKind.Drain);
             }
             if (IsEmpty) { Power.Value = 0f; return false; }
             return true;

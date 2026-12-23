@@ -159,7 +159,7 @@ namespace CoOpHorror.Map
         public ZoneKind[] Zones = { ZoneKind.Top, ZoneKind.Shelf };
         public Vector2 Footprint = new(0.5f, 0.4f);
         public float Height = 0.5f;
-        public int Watts;                 // counted towards the transmitter's requirement
+        public int Watts;                 // by its size and real power draw (AppliancePower); counted towards the transmitter's requirement
         public float Weight = 1f;
         public int MinLevel = 1;
         public int Countries = 0b1111;
@@ -205,6 +205,6 @@ namespace CoOpHorror.Map
         public float DoorChance = 0.35f;         // doorways that get a swing door
         public int Wardrobes = 2;
         public float RequiredShare = 0.6f;       // transmitter requirement = share of the watts on the map
-        public int MinRequired = 1500;
+        public int MinRequired = 1500;           // ... and never less than this (the map is filled up for it)
     }
 }

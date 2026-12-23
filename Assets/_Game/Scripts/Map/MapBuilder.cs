@@ -101,7 +101,7 @@ namespace CoOpHorror.Map
                 }
             foreach (var s in build.Spawns)
                 counts[s.Kind] = counts.TryGetValue(s.Kind, out var n) ? n + 1 : 1;
-            build.RequiredWatts = StageCurve.Settle(plan.Stage, plan.Def, build.TotalWatts);
+            build.RequiredWatts = StageCurve.Settle(plan.Def, build.TotalWatts);
             return build;
         }
 
@@ -1721,12 +1721,9 @@ namespace CoOpHorror.Map
                 }
                 exceptions[room.Index] = except;
             }
-            // a map that came out poor gets topped up until the transmitter can be filled with some slack, never
-            // past a room's cap (one over it only when the map is still short after a first pass)
-            // From then on (more passes, one more over the cap each) only until the stage can be won with
-            // StageCurve.MapSlack to spare.
-            var need = StageCurve.MinOnMap(plan.Stage, plan.Def.MinRequired);
-            var floor = Mathf.Max(need, Mathf.CeilToInt(plan.Def.MinRequired / Mathf.Max(0.3f, plan.Def.RequiredShare)));
+            // a map that came out poor gets topped up until it holds what the stage asks for at least
+            // (StageCurve.MinOnMap): first within the rooms' caps, then one more over the cap each pass
+            var need = StageCurve.MinOnMap(plan.Stage, plan.Def);
             var top = new System.Random(MapGenerator.Hash(plan.Seed, 0, 71, 0));
             MapGenerator.Shuffle(leftovers, top);
             // the shop's job (D10): three of the appliance it asks for, before the top-up takes the places that are
@@ -1743,10 +1740,10 @@ namespace CoOpHorror.Map
                         if (!room.Powered && PutItem(library, plan, build, room, zone, top, perMap, asked, false, null, true)) there++;
                     }
             }
-            for (var pass = 0; pass < 8 && build.TotalWatts < (pass < 2 ? floor : need); pass++)
+            for (var pass = 0; pass < 8 && build.TotalWatts < need; pass++)
                 foreach (var (room, zone) in leftovers)
                 {
-                    if (build.TotalWatts >= (pass < 2 ? floor : need)) break;
+                    if (build.TotalWatts >= need) break;
                     if (room.Powered || cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + pass) continue;
                     exceptions.TryGetValue(room.Index, out var except);
                     if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except)) count[room.Index]++;
@@ -1806,7 +1803,7 @@ namespace CoOpHorror.Map
 
         // ---------------- behind the power gates ----------------
 
-        public const int VaultWatts = 1000;            // at least one appliance this big behind every gate
+        public const int VaultWatts = CoOpHorror.Gameplay.TempMonster.BigWatts;   // at least one appliance this big behind every gate
         public const double VaultCreature = 0.3;       // ...and this often something that only looks like one
         private static readonly Dictionary<int, List<ItemSpawnZone>> vaultSpots = new();
 
@@ -1999,6 +1996,8 @@ namespace CoOpHorror.Map
             {
                 var piece = pieces[i];
                 if (piece == null || !StandsFor.TryGetValue(piece.Id, out var ids) || random.NextDouble() < 0.5) continue;
+                // (a real fridge is a fifth of what a map asks for: past its MaxPerMap the furniture stays furniture)
+                if (System.Array.TrueForAll(library.Items, x => x == null || System.Array.IndexOf(ids, x.Id) < 0 || (perMap.TryGetValue(x.Id, out var n) && n >= x.MaxPerMap))) continue;
                 var t = piece.transform;
                 var zone = MakeZone(build, "Swap_" + piece.Id, t.position, t.rotation, new Vector3(piece.Footprint.x, 2.2f, piece.Footprint.y));
                 if (!PutItem(library, plan, build, room, zone, random, perMap, ids))
@@ -2032,8 +2031,10 @@ namespace CoOpHorror.Map
                 perMap.TryGetValue(item.Id, out var n);
                 if (!boils && n >= item.MaxPerMap && (only == null || only.Length > 1)) continue;   // (the one a job asks for: as many as it asks)
                 options.Add(item);
-                // the same thing over and over gets rarer; a top-up (hungry) goes for the power-hungry ones
-                weights.Add(boils ? 40f * (hungry ? item.Watts + 50f : 1f) : item.Weight / (1f + n * 0.35f) * (hungry ? item.Watts + 50f : 1f));
+                // the same thing over and over gets rarer; a top-up (hungry) goes for the ones that hold a lot, so a poor
+                // map fills up with a few good finds and not with drawers full of tiny ones
+                var greed = hungry ? item.Watts * item.Watts : 1f;
+                weights.Add(boils ? 40f * greed : item.Weight / (1f + n * 0.35f) * greed);
             }
             if (options.Count == 0) return false;
             // ... and where one of them fits, hardly anything else does; where none does, the place mostly stays empty
