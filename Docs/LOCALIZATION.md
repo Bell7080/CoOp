@@ -15,7 +15,7 @@
 3. 새 문구는 `GameText`의 한국어 표에 `영역.이름` 형식 키로 추가한다. 예: `door.locked`, `hud.stamina`.
 4. 문장을 이어 붙이지 말고 `{0}` 자리표시자를 쓴 한 문장으로 만든다. 언어마다 어순이 다르다.
 5. 개발자용 로그(`Debug.Log`), 코드 주석, 패키지 API 오류 원문은 번역 대상이 아니다. 플레이어에게 보일 때는 `status.error` 같은 한국어 틀로 감싼다.
-6. 글꼴: uGUI 기본 글꼴은 한글 글리프가 없을 수 있어 `GameText.UiFont`(OS 글꼴 Malgun Gothic → Microsoft YaHei → Yu Gothic → Arial 순서)를 사용한다. 출시 전에는 라이선스가 확인된 CJK 글꼴 에셋을 포함하고 TextMeshPro 폰트 폴백을 구성한다.
+6. 글꼴: 한국어·영문은 직접 만든 `ElecMole Panel`(`GameText.UiFont`), 숫자 계기는 `ElecMole Meter`(`GameText.NumberFont`)를 쓴다. 두 글꼴은 `tools/font/make_font.py`가 그린다. 모양을 고치려면 스크립트를 고치고 `py -3 tools/font/make_font.py`를 실행한다(ttf를 직접 편집하지 않는다). 중국어·일본어 전용 글꼴은 아직 없어 Fusion Pixel을 쓴다.
 
 ## 언어 추가 절차(예정)
 

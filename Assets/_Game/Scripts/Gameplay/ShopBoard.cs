@@ -30,6 +30,8 @@ namespace CoOpHorror.Gameplay
         {
             text = Make(transform, Vector3.zero, Size, FontSize, Color);
             text.alignment = Align;
+            // sign sizes were picked for a narrower face: worded signs come down to fit their paper, numbers stay full size
+            if (!string.IsNullOrEmpty(TextKey)) text.fontSize = Mathf.RoundToInt(FontSize * 0.85f);
             if (!string.IsNullOrEmpty(TextKey)) text.text = Arg != int.MinValue ? GameText.Format(TextKey, Arg) : GameText.Get(TextKey);
             else if (PriceTag) // the LCD tag in front of a product (its name is on hover)
             {
@@ -94,7 +96,7 @@ namespace CoOpHorror.Gameplay
             lr.anchorMax = Vector2.one;
             lr.offsetMin = lr.offsetMax = Vector2.zero;
             var t = label.AddComponent<Text>();
-            t.font = GameText.ShopFont;
+            t.font = GameText.UiFont;
             t.fontSize = fontSize;
             t.alignment = TextAnchor.MiddleCenter;
             t.color = color;

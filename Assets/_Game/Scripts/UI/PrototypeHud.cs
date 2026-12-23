@@ -133,14 +133,12 @@ namespace CoOpHorror.UI
             healthNumber = new RollingNumber(healthGroup, "HealthNumber", 3, 52, new Vector2(0, 1), new Vector2(52, 0), new Vector2(0, 1));
             healthMax = MakeText("HealthMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(60 + healthNumber.Width, -healthNumber.Height + 6), new Vector2(80, 24), new Vector2(0, 0), healthGroup);
             healthMax.text = "/" + PlayerHealth.MaxHealth;
-            healthMax.gameObject.AddComponent<Outline>().effectColor = Dim(HealthRed, 0.7f);
 
             staminaGroup = Group("Stamina", TopLeft, new Vector2(30f, -24f - 72f), new Vector2(260, 52), TopLeft);
             staminaIcon = BoltIcon(staminaGroup, new Vector2(6, -6), 32f);
             staminaNumber = new RollingNumber(staminaGroup, "StaminaNumber", 3, 40, new Vector2(0, 1), new Vector2(52, 0), new Vector2(0, 1));
             staminaMax = MakeText("StaminaMax", 24, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(60 + staminaNumber.Width, -staminaNumber.Height + 5), new Vector2(80, 24), new Vector2(0, 0), staminaGroup);
             staminaMax.text = "/" + Mathf.RoundToInt(FirstPersonController.StartMaxStamina);
-            staminaMax.gameObject.AddComponent<Outline>().effectColor = Dim(StaminaGreen, 0.7f);
             healthNumber.Color = HealthRed;
             staminaNumber.Color = StaminaGreen;
             healthMax.color = Dim(HealthRed, 0.7f);
@@ -544,7 +542,7 @@ namespace CoOpHorror.UI
             return text;
         }
 
-        // Seven-segment digits (DSEG7) for plain numbers.
+        // Seven-segment digits (ElecMole Meter) for plain numbers.
         private Text MakeNumberText(string name, int size, Vector2 anchor, Vector2 position, Vector2 pivot, Transform parent)
         {
             var text = MakeText(name, size, TextAnchor.MiddleLeft, anchor, position, new Vector2(120, size + 8), pivot, parent);

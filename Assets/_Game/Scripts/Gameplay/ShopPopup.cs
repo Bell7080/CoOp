@@ -22,7 +22,7 @@ namespace CoOpHorror.Gameplay
             popup.color = color;
             popup.start = Time.time;
             popup.size = size;
-            popup.text = ShopBoard.Make(go.transform, Vector3.zero, new Vector2(1.6f, 0.4f), 44, color);
+            popup.text = ShopBoard.Make(go.transform, Vector3.zero, new Vector2(1.6f, 0.4f), 38, color);
             popup.text.text = message;
             popup.Face();
         }

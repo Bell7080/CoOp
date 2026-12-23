@@ -40,6 +40,7 @@ namespace CoOpHorror.Gameplay
             var canvasGo = new GameObject("DisplayCanvas", typeof(RectTransform));
             canvasGo.transform.SetParent(Faces[i], false);
             canvasGo.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            canvasGo.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 3f; // small letters stay sharp up close
             var rect = (RectTransform)canvasGo.transform;
             rect.sizeDelta = FaceSize * PixelsPerMetre;
             rect.localScale = Vector3.one / PixelsPerMetre;

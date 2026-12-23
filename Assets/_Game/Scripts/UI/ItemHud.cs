@@ -90,7 +90,7 @@ namespace CoOpHorror.UI
             var back2 = MakeImage("ProductCard", root, new Color(0f, 0f, 0f, 0.62f), middle, new Vector2(0, -62), new Vector2(600, 90), new Vector2(0.5f, 1f));
             card = back2.rectTransform;
             cardText = MakeText("Product", card, 24, TextAnchor.MiddleCenter, middle, Vector2.zero, new Vector2(900, 90), middle);
-            cardText.font = GameText.ShopFont;
+            cardText.font = GameText.UiFont;
             cardText.fontSize = 28;
             cardText.lineSpacing = 1.1f;
             cardText.color = new Color(0.95f, 0.95f, 0.88f);

@@ -386,8 +386,10 @@ namespace CoOpHorror.Localization
 
         public static string Format(string key, params object[] args) => string.Format(Get(key), args);
 
-        // Fonts (SIL OFL 1.1, Resources/Fonts): Fusion Pixel 12px for text, one file per script so Chinese and
-        // Japanese glyph shapes are right; DSEG7 Classic (seven-segment) for plain numbers like 47% or 03:12.
+        // Fonts (Resources/Fonts/ElecMole): our own faces, drawn by tools/font/make_font.py. ElecMole Panel for Korean
+        // and Latin text, ElecMole Meter (heavy seven-segment) for plain numbers like 47% or 03:12.
+        // Chinese and Japanese have no face of their own yet and keep Fusion Pixel 12px (SIL OFL 1.1), one file per
+        // script so the glyph shapes are right; it also fills any symbol ElecMole Panel lacks.
         private static Font uiFont;
         private static GameLanguage uiFontLanguage;
         private static Font numberFont;
@@ -399,39 +401,31 @@ namespace CoOpHorror.Localization
                 if (uiFont != null && uiFontLanguage == Current) return uiFont;
                 var file = Current switch
                 {
-                    GameLanguage.Japanese => "fusion-pixel-12px-proportional-ja",
-                    GameLanguage.ChineseSimplified => "fusion-pixel-12px-proportional-zh_hans",
-                    _ => "fusion-pixel-12px-proportional-ko", // Korean + Latin
+                    GameLanguage.Japanese => "FusionPixel/fusion-pixel-12px-proportional-ja",
+                    GameLanguage.ChineseSimplified => "FusionPixel/fusion-pixel-12px-proportional-zh_hans",
+                    _ => "ElecMole/ElecMole-Panel", // Korean + Latin
                 };
-                uiFont = Resources.Load<Font>("Fonts/FusionPixel/" + file);
+                uiFont = Resources.Load<Font>("Fonts/" + file);
                 if (uiFont == null) uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Microsoft YaHei", "Yu Gothic", "Arial" }, 16);
                 uiFontLanguage = Current;
                 return uiFont;
             }
         }
 
-        // Fusion Pixel is drawn on a 12 px grid: snap sizes so the glyphs stay crisp (12, 24, 36...).
-        public static int PixelSize(int size) => Mathf.Max(12, Mathf.RoundToInt(size / 12f) * 12);
-
-        // The shop's signs and popups only: Do Hyeon, a bold sign-painter face (IBM Plex Sans KR fills the symbols it
-        // lacks). Everything else keeps UiFont.
-        private static Font shopFont;
-
-        public static Font ShopFont
+        // Both text faces sit on a 24 (12) px grid: snap sizes so the strokes stay crisp (24, 36, 48...). Small labels
+        // in ElecMole Panel keep the size they ask for, never under 14, because Korean is hard to read below that.
+        public static int PixelSize(int size)
         {
-            get
-            {
-                if (Current is GameLanguage.Japanese or GameLanguage.ChineseSimplified) return UiFont;
-                if (shopFont == null) shopFont = Resources.Load<Font>("Fonts/Korean/DoHyeon-Regular");
-                return shopFont != null ? shopFont : UiFont;
-            }
+            var pixelFace = Current is GameLanguage.Japanese or GameLanguage.ChineseSimplified;
+            if (!pixelFace && size < 18) return Mathf.Max(14, size);
+            return Mathf.Max(12, Mathf.RoundToInt(size / 12f) * 12);
         }
 
         public static Font NumberFont
         {
             get
             {
-                if (numberFont == null) numberFont = Resources.Load<Font>("Fonts/DSEG/DSEG7Classic-Bold");
+                if (numberFont == null) numberFont = Resources.Load<Font>("Fonts/ElecMole/ElecMole-Meter");
                 return numberFont;
             }
         }
