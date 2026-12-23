@@ -34,13 +34,16 @@ namespace CoOpHorror.Gameplay
             CreatureKind.TvWalker => GameText.Get("creature.tv"),
             CreatureKind.FanCrawler => GameText.Get("creature.fan"),
             CreatureKind.ClockSpider => GameText.Get("creature.clock"),
+            CreatureKind.PowerStrip => GameText.Get("creature.strip"),
+            CreatureKind.BlanketGhost => GameText.Get("creature.blanket"),
+            CreatureKind.KettleWalker => GameText.Get("creature.kettle"),
             _ => GameText.Get("creature.generic"),
         };
 
         public int Capacity => senses != null ? senses.Watts : 1000;
         public float FootRadius => body != null ? body.radius : 0.45f;   // (gadgets on the floor)
         private int RemainingWatts => Mathf.CeilToInt(Power.Value - 0.01f);
-        private int DisguiseRemaining => Mathf.Max(1, Mathf.CeilToInt(DisguiseWatts - ambushProgress * PlayerNose.SuckRate));
+        private int DisguiseRemaining => Mathf.Max(1, Mathf.CeilToInt(DisguiseShownWatts - ambushProgress * PlayerNose.SuckRate));
         public bool Alive => IsSpawned && Mode.Value != CreatureMode.Dead;
 
         // The nose finds it (PlayerInteractor's nose assist) while it can be drunk from.
@@ -48,7 +51,7 @@ namespace CoOpHorror.Gameplay
 
         // The HUD gauge under the crosshair: its health (a disguised fan shows a desk fan's 50 W).
         public float GaugeFraction => !IsSpawned ? 0f
-            : Mode.Value == CreatureMode.Disguised ? DisguiseRemaining / (float)DisguiseWatts
+            : Mode.Value == CreatureMode.Disguised ? DisguiseRemaining / (float)DisguiseShownWatts
             : Capacity > 0 ? Mathf.Clamp01(Power.Value / Capacity) : 0f;
         public bool GaugeCharging => false;
 
@@ -58,11 +61,12 @@ namespace CoOpHorror.Gameplay
             switch (Mode.Value)
             {
                 case CreatureMode.Disguised: // exactly what a real fan shows
-                    return Appliance.HoverText(GameText.Get("appliance.fan"), DisguiseRemaining);
+                    return Appliance.HoverText(GameText.Get(DisguiseNameKey), DisguiseRemaining);
                 case CreatureMode.Dead:
                     return string.Empty;
                 default:
-                    return DisplayName + "\n" + GameText.Format("hover.watts", RemainingWatts, Capacity);
+                    return DisplayName + "\n" + GameText.Format("hover.watts", RemainingWatts, Capacity)
+                        + (Kind == CreatureKind.PowerStrip && Loot.Value >= 1f ? "\n" + GameText.Format("creature.stolen", Mathf.RoundToInt(Loot.Value)) : string.Empty);
             }
         }
 
@@ -78,7 +82,7 @@ namespace CoOpHorror.Gameplay
             }
             if (Power.Value <= 0.5f) return InteractKind.None;
             prompt = Mode.Value == CreatureMode.Disguised
-                ? GameText.Format("interact.suck", GameText.Get("appliance.fan"), DisguiseRemaining)
+                ? GameText.Format("interact.suck", GameText.Get(DisguiseNameKey), DisguiseRemaining)
                 : GameText.Format("interact.suck", DisplayName, RemainingWatts);
             return InteractKind.Hold;
         }
@@ -113,11 +117,12 @@ namespace CoOpHorror.Gameplay
             Power.Value = Mathf.Max(0f, Power.Value - drained);
             nose.ServerAdd(drained * (PlayerItems.Level(who, Perk.Transformer) > 0 ? TransformerShare : TankShare));
             nose.ServerSetFlow(drained > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
+            ServerCoolDown(dt); // (the kettle comes off the boil)
             if (drained <= 0f) return true;
             if (Time.time >= nextDrainNoise)
             {
                 nextDrainNoise = Time.time + Appliance.NoisePeriod;
-                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity, 1500)), NoiseKind.Drain);
+                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity, 1500)) * (PlayerItems.Level(who, Perk.Turbo) > 0 ? Suction.TurboNoise : 1f), NoiseKind.Drain);
             }
             return true;
         }
@@ -131,13 +136,13 @@ namespace CoOpHorror.Gameplay
             foreach (var c in GetComponentsInChildren<Collider>(false))
             {
                 if (!c.enabled || c.isTrigger) continue;
-                var p = c.ClosestPoint(from);
+                var p = SkinnedHitboxes.PointOn(c, from);
                 if (piece == null || (p - from).sqrMagnitude < (piece.Value - from).sqrMagnitude) piece = p;
             }
             if (piece.HasValue) return piece.Value;
             if (noseCollider == null) noseCollider = body != null ? body : GetComponent<Collider>();
             if (noseCollider == null || !noseCollider.enabled) return transform.position + Vector3.up * EyeHeight;
-            return Vector3.Lerp(noseCollider.ClosestPoint(from), noseCollider.bounds.center, 0.15f);
+            return Vector3.Lerp(SkinnedHitboxes.PointOn(noseCollider, from), noseCollider.bounds.center, 0.15f);
         }
 
         // ---------- mode changes (host) ----------
@@ -207,7 +212,7 @@ namespace CoOpHorror.Gameplay
             if (p == null) return false;
             foreach (var m in All)
             {
-                if (m == null || !m.IsSpawned || m.Mode.Value != CreatureMode.Latched || m.LatchedTo.Value != p.NetworkObjectId) continue;
+                if (m == null || !m.IsSpawned || m.Kind != CreatureKind.ClockSpider || m.Mode.Value != CreatureMode.Latched || m.LatchedTo.Value != p.NetworkObjectId) continue;
                 m.ServerRelease(true, -p.transform.forward);
                 return true;
             }
@@ -230,6 +235,9 @@ namespace CoOpHorror.Gameplay
             CreatureKind.ClockSpider => 20,
             CreatureKind.FanCrawler => 35,
             CreatureKind.TvWalker => 50,
+            CreatureKind.PowerStrip => 40,
+            CreatureKind.BlanketGhost => 30,
+            CreatureKind.KettleWalker => 25,
             _ => 25,
         };
 
@@ -250,7 +258,11 @@ namespace CoOpHorror.Gameplay
             gustPending = false;
             Power.Value = 0f;
             Mode.Value = CreatureMode.Dead;
-            if (Battery != null) Battery.ServerDrop(dropAt + Flat(transform.right).normalized * 0.6f, Mathf.RoundToInt(Capacity * BatteryShare));
+            if (StageDirector.Instance != null) StageDirector.Instance.ServerCreatureDown();
+            if (Battery != null) Battery.ServerDrop(dropAt + Flat(transform.right).normalized * 0.6f, Mathf.RoundToInt(Capacity * BatteryShare + Loot.Value)); // (and everything the power strip stole)
+            ServerResetNew();
+            ServerEndSearch();
+            ServerEndSiege();
             DeathFxRpc();
             if (StageDirector.Instance != null && StageDirector.Instance.Phase.Value != StagePhase.Shop)
             {

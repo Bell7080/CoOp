@@ -17,6 +17,7 @@ namespace CoOpHorror.Gameplay
         {
             public Vector3 Position, Velocity;
             public float Litres, Radius;
+            public float Stays;   // seconds its splat stays (0: for good)
             public Transform Ignore;
             public float Age;
         }
@@ -26,7 +27,7 @@ namespace CoOpHorror.Gameplay
         private static Material dropMaterial;
         private readonly List<Drop> drops = new();
         private readonly List<Transform> shown = new();
-        private static readonly RaycastHit[] Hits = new RaycastHit[8];
+        private static readonly RaycastHit[] Hits = new RaycastHit[128];
         private float fallBudget;
 
         private static BloodDrips Instance
@@ -39,7 +40,7 @@ namespace CoOpHorror.Gameplay
         }
 
         // A drop leaving `from` (litres: ~0.002-0.01 for a drip) with a starting velocity.
-        public static void Emit(Vector3 from, Vector3 velocity, float litres, Transform ignore)
+        public static void Emit(Vector3 from, Vector3 velocity, float litres, Transform ignore, float stays = 0f)
         {
             var self = Instance;
             if (self.drops.Count >= MaxDrops) return;
@@ -50,6 +51,7 @@ namespace CoOpHorror.Gameplay
                 Litres = litres,
                 Radius = Mathf.Clamp(Mathf.Pow(litres * 0.001f * 0.75f / Mathf.PI, 1f / 3f), 0.004f, 0.012f),
                 Ignore = ignore,
+                Stays = stays,
             });
         }
 
@@ -84,7 +86,7 @@ namespace CoOpHorror.Gameplay
                     // landed: blood on what it hit (a wall or the side of something: it runs down to the foot)
                     var at = hit.point;
                     if (hit.normal.y < 0.5f) at = hit.point + hit.normal * 0.02f + Vector3.down * 0.01f;
-                    if (hit.normal.y >= 0.5f) BloodPool.Drip(at, d.Litres, d.Ignore);
+                    if (hit.normal.y >= 0.5f) BloodPool.Drip(at, d.Litres, d.Ignore, d.Stays);
                     else { d.Position = at; d.Velocity = Vector3.down * 0.3f; drops[i] = d; continue; }
                     drops.RemoveAt(i);
                     continue;

@@ -65,11 +65,41 @@ namespace CoOpHorror.Gameplay
                 var f = Online && !Dark ? Fraction : 0f;
                 var level = f * f;
                 if (f > 0f && f < 0.35f) level *= 0.6f + 0.4f * Mathf.PerlinNoise(Time.time * 9f, transform.position.x);
+                if (Time.time < flashUntil) return Mathf.Clamp01((flashUntil - Time.time) / FlashSeconds * 1.6f) * 1.4f;
+                if (Time.time < flickerUntil) level *= Mathf.PerlinNoise(Time.time * 17f, transform.position.z) > 0.45f ? 1f : 0.15f;
                 return level;
             }
         }
 
-        private Vector3 BulbPosition => Bulb != null ? Bulb.transform.position : transform.position;
+        // Every peer: it stutters for a moment (a nose drains a fixture close by, something disturbs the grid).
+        private float flickerUntil;
+        public void Flicker(float seconds) => flickerUntil = Mathf.Max(flickerUntil, Time.time + seconds);
+
+        // Every peer: every lamp of the building blazes up once, dead ones too (the transmitter is full).
+        private const float FlashSeconds = 0.7f;
+        private float flashUntil;
+        public static void FlashAll()
+        {
+            foreach (var d in Devices) if (d is PowerLamp lamp) lamp.flashUntil = Time.time + FlashSeconds;
+        }
+
+        // Every peer: the `count` lit lamps nearest to `at` (within `radius`, not `except`) stutter.
+        public static void FlickerNear(Vector3 at, float radius, int count, float seconds, InstalledDevice except = null)
+        {
+            PowerLamp first = null, second = null;
+            float d1 = radius * radius, d2 = d1;
+            foreach (var d in Devices)
+            {
+                if (d is not PowerLamp lamp || lamp == except || !lamp.IsSpawned || !lamp.Online || lamp.Dark) continue;
+                var distance = (lamp.BulbPosition - at).sqrMagnitude;
+                if (distance < d1) { second = first; d2 = d1; first = lamp; d1 = distance; }
+                else if (distance < d2) { second = lamp; d2 = distance; }
+            }
+            if (first != null) first.Flicker(seconds);
+            if (second != null && count > 1) second.Flicker(seconds);
+        }
+
+        public Vector3 BulbPosition => Bulb != null ? Bulb.transform.position : transform.position;
 
         protected override void Awake()
         {
@@ -112,9 +142,11 @@ namespace CoOpHorror.Gameplay
             var eye = cam != null ? cam.transform.position : Vector3.zero;
             Lit.Clear();
             foreach (var d in Devices)
-                if (d is PowerLamp lamp && lamp.IsSpawned && lamp.Online) Lit.Add(Pack(lamp.BulbPosition, VisionReach * Mathf.Sqrt(lamp.Level)));
+                if (d is PowerLamp lamp && lamp.IsSpawned && (lamp.Online || Time.time < lamp.flashUntil)) Lit.Add(Pack(lamp.BulbPosition, VisionReach * Mathf.Sqrt(lamp.Level)));
             foreach (var b in DecoyDevice.All) // a decoy bulb from the shop is a lamp too
                 if (b != null && b.Level > 0f) Lit.Add(Pack(b.LightPosition, DecoyDevice.BulbReach * Mathf.Sqrt(b.Level)));
+            foreach (var m in TempMonster.Glowing) // a TV walker's own screen in the blackout
+                if (m != null) Lit.Add(Pack(m.GlowPosition, VisionReach));
             Lit.Sort((a, b) => ((Vector3)a - eye).sqrMagnitude.CompareTo(((Vector3)b - eye).sqrMagnitude));
             publishedCount = Mathf.Min(Lit.Count, MaxShaderLamps);
             for (var i = 0; i < MaxShaderLamps; i++)

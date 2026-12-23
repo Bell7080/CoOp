@@ -180,8 +180,11 @@ namespace CoOpHorror.Editor
                 var wall = Box(root.transform, "Filler", new Vector3(half - filler / 2f, height / 2f, 0f), new Vector3(filler, height, WallThickness), Mat("WallPlaster", new Color(0.62f, 0.6f, 0.55f), tex: Texture("Wallpaper"), tiling: 6f, tilingY: 1.5f));
                 var obstacle = wall.AddComponent<UnityEngine.AI.NavMeshObstacle>(); // paths keep to the open half
                 obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
-                obstacle.center = Vector3.zero;
-                obstacle.size = Vector3.one;
+                // 0.2 m short of the opening: a full-width block left a 0.1 m lane (1.1 m opening, 0.5 m body
+                // radius on both sides), which shut about a quarter of the doorways to every creature
+                const float lane = 0.2f / filler;
+                obstacle.center = new Vector3(lane / 2f, 0f, 0f);
+                obstacle.size = new Vector3(1f - lane, 1f, 1f);
                 obstacle.carving = true;
                 door.LeafWidth = doorWidth - filler;
                 door.SideA = 1f;

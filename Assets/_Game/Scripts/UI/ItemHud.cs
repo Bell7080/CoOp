@@ -44,12 +44,12 @@ namespace CoOpHorror.UI
             if (instance == null) instance = new GameObject("ItemHud").AddComponent<ItemHud>();
         }
 
-        public static void Notice(string message, bool refused)
+        public static void Notice(string message, bool refused, float seconds = NoticeSeconds)
         {
             Ensure();
             instance.noticeText.text = message;
             instance.noticeText.color = refused ? new Color(1f, 0.5f, 0.4f) : Lcd;
-            instance.noticeUntil = Time.time + NoticeSeconds;
+            instance.noticeUntil = Time.time + seconds;
             var cam = Camera.main;
             if (refused && cam != null) ProtoAudio.PlayPitched(ProtoSound.Buzz, cam.transform.position, 0.3f, 1.2f);
         }
@@ -121,8 +121,10 @@ namespace CoOpHorror.UI
             noticeText.enabled = Time.time < noticeUntil;
             UpdateTags(me);
             var looker = PlayerInteractor.Local;
-            var product = looker != null ? looker.Target as ShopShelfItem : null;
+            var product = looker != null && looker.Target is ShopShelfItem or ContractNote ? looker.Target : null;
             if (card.gameObject.activeSelf != (product != null)) card.gameObject.SetActive(product != null);
+            // (a message steps aside for the card)
+            noticeText.rectTransform.anchoredPosition = new Vector2(0f, product != null ? -80f - card.sizeDelta.y : -120f);
             if (product == null) return;
             var info = product.HoverInfo(looker);
             if (cardText.text == info) return;

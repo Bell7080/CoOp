@@ -283,8 +283,28 @@ namespace CoOpHorror.Gameplay
             return Hull(pts, out verts, out tris);
         }
 
+        // Many points on the same flat or evenly round surface can leave the cut undecided (faces that fold over each
+        // other and multiply without end): then again with every point moved by a millionth of the size.
         private static bool Hull(List<Vector3> pts, out List<Vector3> verts, out List<int> tris)
         {
+            if (TryHull(pts, out verts, out tris, out var tangled)) return true;
+            if (!tangled) return false;
+            var size = new Bounds(pts[0], Vector3.zero);
+            foreach (var q in pts) size.Encapsulate(q);
+            for (var attempt = 1; attempt <= 4; attempt++)
+            {
+                var random = new System.Random(attempt);
+                var nudge = size.size.magnitude * 1e-6f * attempt * attempt;
+                var moved = new List<Vector3>(pts.Count);
+                foreach (var q in pts) moved.Add(q + new Vector3((float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f) * nudge);
+                if (TryHull(moved, out verts, out tris, out _)) return true;
+            }
+            return false;
+        }
+
+        private static bool TryHull(List<Vector3> pts, out List<Vector3> verts, out List<int> tris, out bool tangled)
+        {
+            tangled = false;
             verts = null; tris = null;
             var n = pts.Count;
             if (n < 4) return false;
@@ -331,6 +351,7 @@ namespace CoOpHorror.Gameplay
                     if (Vector3d.Dot(fn, p[i] - p[t[0]]) / len > eps) visible.Add(f);
                 }
                 if (visible.Count == 0) continue;
+                if (faces.Count > 2 * n) { tangled = true; return false; } // (a hull of n points has at most 2n - 4)
                 edges.Clear();
                 foreach (var f in visible)
                 {
@@ -355,6 +376,7 @@ namespace CoOpHorror.Gameplay
                     if (!map.TryGetValue(idx, out var m)) { m = map[idx] = verts.Count; verts.Add(pts[idx]); }
                     tris.Add(m);
                 }
+            if (tris.Count / 3 > 2 * verts.Count) { tangled = true; return false; }   // (corners c have at most 2c - 4 faces: these fold over each other)
             return verts.Count >= 4;
         }
 
@@ -439,6 +461,11 @@ namespace CoOpHorror.Gameplay
             return best;
         }
 
+        // Collider.ClosestPoint only answers for convex shapes: for a concave mesh it logs a warning and hands `from`
+        // straight back, as if the thing were touching you. Those answer with their bounds' point.
+        public static Vector3 PointOn(Collider c, Vector3 from) =>
+            c is MeshCollider { convex: false } ? c.bounds.ClosestPoint(from) : c.ClosestPoint(from);
+
         // The enabled solid collider nearest `from` and its closest point (concave meshes: their bounds' point).
         public static Collider Nearest(Collider[] colliders, Vector3 from, out Vector3 point)
         {
@@ -449,7 +476,7 @@ namespace CoOpHorror.Gameplay
             foreach (var c in colliders)
             {
                 if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
-                var p = c is MeshCollider { convex: false } ? c.bounds.ClosestPoint(from) : c.ClosestPoint(from);
+                var p = PointOn(c, from);
                 var d = (p - from).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = c; point = p; }
             }

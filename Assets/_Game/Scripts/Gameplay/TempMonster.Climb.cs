@@ -66,7 +66,7 @@ namespace CoOpHorror.Gameplay
         private Vector3 fallVelocity;
         private float fallFloorY;
         private float silentUntil;       // every peer: the ticking stops before a drop
-        private static readonly RaycastHit[] ClimbHits = new RaycastHit[16];
+        private static readonly RaycastHit[] ClimbHits = new RaycastHit[128];
 
         // Every peer: dropping from the ceiling or hanging on its thread (SpiderLegs lets the clip have its legs back).
         public bool Airborne => Time.time < dropVisualUntil || threadShown
@@ -411,7 +411,7 @@ namespace CoOpHorror.Gameplay
         private void ServerTickRoute()
         {
             if (Time.time < routePauseUntil) return;
-            var step = routeSpeed * Time.deltaTime;
+            var step = routeSpeed * SurgeHaste * Time.deltaTime;
             routePauseAt -= step;
             if (routePauseAt <= 0f)
             {
@@ -725,6 +725,7 @@ namespace CoOpHorror.Gameplay
         private void LateUpdate()
         {
             UpdateClingVisual();
+            UpdateWrapVisual();
             UpdateThread();
             if (!IsServer || !IsSpawned || Kind != CreatureKind.ClockSpider || surface != Surface.Ceiling) return;
             if (Mode.Value != CreatureMode.Active || !agent.enabled) return;
@@ -863,6 +864,7 @@ namespace CoOpHorror.Gameplay
             if (sync != null && sync.CanCommitToTransform && (hit.position - spot).sqrMagnitude > 1f)
                 sync.Teleport(hit.position, transform.rotation, transform.localScale);
             LandFxRpc(missed);
+            ServerLandedFromGust();
             nextSurfaceChange = Time.time + Random.Range(FloorStayMin, FloorStayMax);
             nextLunge = Time.time + 1.5f;
             nextAttack = Time.time + AttackCooldown;
@@ -1031,7 +1033,7 @@ namespace CoOpHorror.Gameplay
             return found;
         }
 
-        private static readonly Collider[] Near = new Collider[24];
+        private static readonly Collider[] Near = new Collider[128];
 
         private bool Crowded(Vector3 at, float radius)
         {
@@ -1081,7 +1083,7 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void LeapFxRpc()
         {
-            ProtoAudio.PlayPitched(ProtoSound.MonsterLunge, transform.position, 0.8f, 1.25f);
+            ProtoAudio.PlayPitched(LungeSound, transform.position, 0.8f, 1.25f);
             var rig = GetComponentInChildren<RigAnimator>();
             if (rig != null) rig.PlayOnce(rig.AttackState, 0.6f);
         }
@@ -1090,7 +1092,7 @@ namespace CoOpHorror.Gameplay
         private void DropFxRpc()
         {
             dropVisualUntil = Time.time + 0.6f;
-            ProtoAudio.Play(ProtoSound.MonsterLunge, transform.position, 0.9f);
+            ProtoAudio.Play(LungeSound, transform.position, 0.9f);
             var rig = GetComponentInChildren<RigAnimator>();
             if (rig != null) rig.PlayOnce(rig.AttackState, 0.8f);
         }

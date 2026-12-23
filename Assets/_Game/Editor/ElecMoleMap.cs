@@ -170,7 +170,7 @@ namespace CoOpHorror.Editor
             if (!door) { WallSegment(parent, material, new Vector3(x, 0f, z0), new Vector3(x, 0f, z1)); return; }
             WallSegment(parent, material, new Vector3(x, 0f, z0), new Vector3(x, 0f, mid - DoorWidth / 2f));
             WallSegment(parent, material, new Vector3(x, 0f, mid + DoorWidth / 2f), new Vector3(x, 0f, z1));
-            Shape(parent, $"Lintel_{x:0}_{mid:0}", PrimitiveType.Cube, new Vector3(x, 3.6f, mid), Vector3.zero, new Vector3(WallThickness + 0.05f, 0.8f, DoorWidth), material);
+            Box(parent, $"Lintel_{x:0}_{mid:0}", new Vector3(x, 3.6f, mid), new Vector3(WallThickness + 0.05f, 0.8f, DoorWidth), material);
         }
 
         private static void WallWithDoorAlongX(Transform parent, Material material, float z, float x0, float x1, bool door)
@@ -179,7 +179,7 @@ namespace CoOpHorror.Editor
             if (!door) { WallSegment(parent, material, new Vector3(x0, 0f, z), new Vector3(x1, 0f, z)); return; }
             WallSegment(parent, material, new Vector3(x0, 0f, z), new Vector3(mid - DoorWidth / 2f, 0f, z));
             WallSegment(parent, material, new Vector3(mid + DoorWidth / 2f, 0f, z), new Vector3(x1, 0f, z));
-            Shape(parent, $"Lintel_{mid:0}_{z:0}", PrimitiveType.Cube, new Vector3(mid, 3.6f, z), Vector3.zero, new Vector3(DoorWidth, 0.8f, WallThickness + 0.05f), material);
+            Box(parent, $"Lintel_{mid:0}_{z:0}", new Vector3(mid, 3.6f, z), new Vector3(DoorWidth, 0.8f, WallThickness + 0.05f), material);
         }
 
         private static void WallSegment(Transform parent, Material material, Vector3 a, Vector3 b)

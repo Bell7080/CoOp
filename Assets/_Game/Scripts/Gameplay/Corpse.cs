@@ -9,8 +9,11 @@ namespace CoOpHorror.Gameplay
     // The discharged body a dead player leaves behind (spawned by the host from the player prefab's
     // CorpsePrefab). A teammate holds E on it to pour in their own energy (PlayerReviver: costs 30 health)
     // and the player comes back here at 1 health. Keep the button down to carry it with telekinesis — into the ship, where
-    // the ship's surge right before launch revives it. The dead player meanwhile spectates as a ghost.
-    public sealed class Corpse : Grabbable
+    // the ship's surge right before launch revives it. What was in the dead player's tank stays in the body: with
+    // power in it, the left button drinks (while your tank has room) and the right button carries; what is left goes
+    // back to its owner when they come back.
+    // (The surge: see above.) The dead player meanwhile spectates as a ghost.
+    public sealed class Corpse : Grabbable, INoseTarget
     {
         public const float HitCooldown = 0.22f; // per hitter, host side
         public const int MinHit = 10;
@@ -25,21 +28,52 @@ namespace CoOpHorror.Gameplay
         public Transform Blood;          // legacy flat pool decal (pre-v0.18 prefabs): hidden; CorpseBleed spills real blood
 
         // Floppy corpse (presentation only): lying, the lump sags flat and its limbs splay; lifted, it hangs
-        // and stretches under its own weight, drags behind its motion, and its head, arms, legs and nose droop
+        // round and heavy, drags behind its motion, and its head, arms, legs and nose droop
         // toward the ground; hitting the floor squashes it. Thick, slow springs: a heavy, viscous body.
         private static readonly Vector3 LyingScale = new(1.25f, 0.42f, 1.2f);
-        private static readonly Vector3 HangingScale = new(0.82f, 1.15f, 0.82f);
+        // (The same along every axis: a squashed body's 223 hulls are cooked again whenever a bone turns, which cost
+        // 13 ms a frame for as long as somebody carried it. Head, limbs and nose still droop.)
+        private static readonly Vector3 HangingScale = new(0.94f, 0.94f, 0.94f);
+        private const float SquashedPose = 0.05f;   // seconds between poses on the way from one to the other
         private static readonly string[] DroopBones = { "Head", "Nose1", "ArmL1", "ArmL2", "ArmR1", "ArmR2", "LegL", "LegR" };
         private Transform[] droop;
         private Quaternion[] droopBind;
         private Vector3 scale, scaleVelocity, lastPosition, lastVelocity, lean, leanVelocity;
         private float hang, droopAmount;
+        private float nextPose;
+        private bool posed;             // lying in its final pose
+        private Quaternion posedAt = Quaternion.identity;
         private CorpseBleed bleed;
         private Quaternion modelBaseRotation;
         private Vector3 modelBasePosition;
 
         public readonly NetworkVariable<ulong> PlayerObjectId = new(NoPlayer);
         public readonly NetworkVariable<ulong> PlayerClientId = new(0);
+        public readonly NetworkVariable<float> Power = new(0f);
+        private float nextNoise;
+        private Collider[] pieces;
+
+        public bool HasPower => IsSpawned && Power.Value > 0.5f;
+        private bool DrinksWith(PlayerInteractor who) => HasPower && !PlayerNose.TankFull(who) && !HeldBy(who) && !who.HandsFull;
+        public override bool NoseLatches(PlayerInteractor who, bool right) => !right && DrinksWith(who);
+
+        // Host: takes everything out of it (its owner is back, or the ship has cashed it in).
+        public float ServerTakePower()
+        {
+            if (!IsServer) return 0f;
+            var watts = Power.Value;
+            Power.Value = 0f;
+            return watts;
+        }
+
+        public override string HoverInfo(PlayerInteractor who) => HasPower ? DisplayName + "\n" + GameText.Format("hover.applianceWatts", Mathf.CeilToInt(Power.Value)) : string.Empty;
+
+        public Vector3 NosePoint(Vector3 from)
+        {
+            pieces ??= GetComponentsInChildren<Collider>(true);
+            var piece = SkinnedHitboxes.Nearest(pieces, from, out var surface);
+            return piece == null ? transform.position + Vector3.up * 0.2f : Vector3.Lerp(surface, piece.bounds.center, 0.2f);
+        }
 
         private MaterialPropertyBlock block;
         private float flashUntil;
@@ -115,9 +149,22 @@ namespace CoOpHorror.Gameplay
                 prompt = revive;
                 return InteractKind.None;
             }
-            prompt = revive + " · " + GameText.Get("interact.corpseCarry");
+            prompt = revive + " · " + (DrinksWith(who)
+                ? GameText.Format("interact.corpseDrink", Mathf.CeilToInt(Power.Value)) : GameText.Get("interact.corpseCarry"));
             return InteractKind.Hold;
         }
+
+        // Right button: carries it while the left one drinks.
+        public override InteractKind DescribeRight(PlayerInteractor who, out string prompt)
+        {
+            prompt = string.Empty;
+            var player = Player;
+            if (player == null || !player.IsDead.Value || HeldBy(who) || !DrinksWith(who)) return InteractKind.None;
+            prompt = GameText.Get("interact.corpseCarryRight");
+            return InteractKind.Hold;
+        }
+
+        public override bool ServerHoldRight(PlayerInteractor who, float dt) => Player != null && ServerGrabTick(who);
 
         // Spark when a revive completes (PlayerReviver).
         public void ServerReviveFx()
@@ -125,7 +172,20 @@ namespace CoOpHorror.Gameplay
             if (IsSpawned) HitFxRpc();
         }
 
-        public override bool ServerHold(PlayerInteractor who, float dt) => Player != null && ServerGrabTick(who);
+        public override bool ServerHold(PlayerInteractor who, float dt)
+        {
+            if (Player == null) return false;
+            if (!who.TryGetComponent<PlayerNose>(out var nose) || nose.Attached.Value != NetworkObjectId) return ServerGrabTick(who);
+            // the nose is on it: drinking, until it is empty or the drinker is full (then a new press carries)
+            if (!HasPower || nose.IsFull) return false;
+            Power.Value = Mathf.Max(0f, Power.Value - Suction.ServerDrink(who, nose, Power.Value, dt, false));
+            if (Time.time >= nextNoise)
+            {
+                nextNoise = Time.time + Appliance.NoisePeriod;
+                Noise.Emit(transform.position, Noise.DrainRadius(30) * Suction.NoiseFactor(this), NoiseKind.Drain);
+            }
+            return HasPower;
+        }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void HitFxRpc()
@@ -140,8 +200,8 @@ namespace CoOpHorror.Gameplay
             if (!IsSpawned) return;
             bleed.Held = IsHeld;
             if (Model == null) return;
-            var dt = Mathf.Max(Time.deltaTime, 0.0001f);
-            var velocity = (transform.position - lastPosition) / dt;
+            var velocity = (transform.position - lastPosition) / Mathf.Max(Time.deltaTime, 0.0001f);
+            var dt = Mathf.Clamp(Time.deltaTime, 0.0001f, 1f / 30f); // (a hitch must not make the spring overshoot)
             lastPosition = transform.position;
             if (velocity.sqrMagnitude > 400f) velocity = Vector3.zero; // teleports
             var accel = (velocity - lastVelocity) / dt;
@@ -154,6 +214,22 @@ namespace CoOpHorror.Gameplay
             // viscous spring (over-damped)
             scaleVelocity += (target - scale) * (60f * dt) - scaleVelocity * Mathf.Min(1f, 12f * dt);
             scale += scaleVelocity * dt;
+            // (never squashed to nothing or inside out: its hulls take this scale)
+            for (var i = 0; i < 3; i++) scale[i] = Mathf.Clamp(scale[i], 0.3f, 1.6f);
+            if (hang >= 1f && (target - scale).sqrMagnitude < 1e-4f && scaleVelocity.sqrMagnitude < 0.01f) { scale = target; scaleVelocity = Vector3.zero; }
+            droopAmount = Mathf.MoveTowards(droopAmount, Mathf.Lerp(0.45f, 0.85f, hang), dt * 1.5f);
+            // Lying still: the pose stays exactly as it is. (A squashed body's hulls are cooked again on every change of
+            // a bone, however small.)
+            var settled = !IsHeld && hang <= 0f && Mathf.Approximately(droopAmount, 0.45f) && scaleVelocity.sqrMagnitude < 1e-5f
+                && (target - scale).sqrMagnitude < 1e-5f && lean.sqrMagnitude < 0.01f && Quaternion.Angle(posedAt, transform.rotation) < 1f;
+            if (settled && posed) return;
+            if (scale != HangingScale)
+            {
+                if (!settled && Time.time < nextPose) return;
+                nextPose = Time.time + SquashedPose;
+            }
+            posed = settled;
+            posedAt = transform.rotation;
             Model.localScale = scale;
             // hanging: it dangles below the hold point and trails behind its motion
             var flat = new Vector3(velocity.x, 0f, velocity.z);
@@ -163,7 +239,6 @@ namespace CoOpHorror.Gameplay
             Model.localPosition = modelBasePosition + Vector3.down * (0.35f * hang);
 
             // head, arms, legs and nose sag toward the ground (more when lifted)
-            droopAmount = Mathf.MoveTowards(droopAmount, Mathf.Lerp(0.45f, 0.85f, hang), dt * 1.5f);
             if (droop == null) return;
             for (var i = 0; i < droop.Length; i++)
             {
@@ -180,6 +255,13 @@ namespace CoOpHorror.Gameplay
         private void Update()
         {
             if (!IsSpawned) return;
+            // Host: down a pit (killed over it, thrown in): it comes back aboard, like the body of one who fell to
+            // their death. It would fall for good otherwise, and nobody could bring them round.
+            if (IsServer && transform.position.y < PlayerHealth.FallKillHeight)
+            {
+                ServerTeleport(Networking.RoomController.PickRespawnPosition(transform) - Vector3.up * 0.6f);
+                Debug.Log("[ElecMole] A body from the pit is back aboard");
+            }
             // Soaked in blood; a spark of current now and then (and when someone pours energy in).
             var color = new Color(0.5f, 0.05f, 0.04f);
             if (Time.time < flashUntil || Random.value < 0.008f) color = new Color(0.55f, 0.9f, 1f);

@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace CoOpHorror.Map
 {
-    public enum SpawnKind : byte { Item, Lamp, Cctv, SwingDoor, Wardrobe, Supply, Crank, Creature, DisguisedCreature, Furniture }
+    public enum SpawnKind : byte { Item, Lamp, Cctv, SwingDoor, Wardrobe, Supply, Creature, DisguisedCreature, Furniture, PowerGate, Breaker }
 
     // One networked thing the host spawns into the built map. Clients build the same list (it costs nothing) so
     // they can configure what arrives (lamp colours, CCTV rooms and names) by where it is.
@@ -21,6 +21,11 @@ namespace CoOpHorror.Map
         public int Order;             // cameras: 1..n
         public float DefaultYaw;      // cameras: resting angle (local, left/right of straight out of the wall)
         public bool StartsOff;        // lamps: out at the start, a player has to give it power
+        public bool Overcharged;      // items: the map's one overcharged appliance (Watts is already three times its own)
+        public Vector3 Side;          // power gates: where the terminal hangs (in the gate's space)
+        public float SideYaw;         // ...and which way it faces
+        public int Zone;              // breaker panels: the part of the map they light
+        public int Pose = -1;         // disguised creatures: the item (index in MapLibrary.Items) it poses as, -1 = its own desk fan
     }
 
     public sealed class MapBuild
@@ -30,7 +35,7 @@ namespace CoOpHorror.Map
         public Transform Ceilings;     // kept out of the NavMesh
         public readonly List<Light> Emergency = new();
         public readonly List<NetSpawn> Spawns = new();
-        public int TotalWatts;
+        public int TotalWatts;         // what can be reached without opening a power gate
         public int RequiredWatts;
         // each room's floor and wall faces sit under a root of its own ("Room_<index>_<Area>", under Root)
         public readonly Dictionary<int, Transform> RoomRoots = new();
@@ -41,12 +46,14 @@ namespace CoOpHorror.Map
         // cameras and the NavMesh bake see it like any piece; right after the bake StageMap removes these and
         // the host spawns the networked one (SpawnKind.Furniture) on the same spot, so the door angles sync
         public readonly List<GameObject> LocalOpenables = new();
+        public readonly List<WaterPuddle> Water = new();
+        public readonly List<LeakSpot> Leaks = new();   // China: where a wall gives shocks
     }
 
     // Builds the geometry of a MapPlan on every peer (floors with their holes, walls and doorways, ceilings,
     // corridor mass, pit shafts, decks, ramps, bridges, railings), furnishes every room from its country recipe
     // and works out where every networked thing goes: appliances on the item spawn zones of the furniture (only
-    // things that belong to that room), lamps, CCTV, swing doors, wardrobes, the supply station, the crank and
+    // things that belong to that room), lamps, CCTV, swing doors, wardrobes, the supply station and
     // the creatures. Same plan, same result everywhere: every random draw comes from the plan's seed.
     public static class MapBuilder
     {
@@ -77,7 +84,10 @@ namespace CoOpHorror.Map
             Furnish(library, plan, build, placed, tall);
             Fixtures(library, plan, build, tall, placed);
             Items(library, plan, build, placed);
+            Vaults(library, plan, build, placed);
             Creatures(library, plan, build, placed);
+            Puddles(library, plan, build);
+            Lures(build, placed);
             foreach (var pair in placed)
                 foreach (var piece in pair.Value)
                 {
@@ -91,9 +101,7 @@ namespace CoOpHorror.Map
                 }
             foreach (var s in build.Spawns)
                 counts[s.Kind] = counts.TryGetValue(s.Kind, out var n) ? n + 1 : 1;
-            var share = plan.Def.RequiredShare;
-            var required = Mathf.RoundToInt(build.TotalWatts * share / 50f) * 50;
-            build.RequiredWatts = Mathf.Clamp(Mathf.Max(required, plan.Def.MinRequired), 300, Mathf.Max(300, build.TotalWatts));
+            build.RequiredWatts = StageCurve.Settle(plan.Stage, plan.Def, build.TotalWatts);
             return build;
         }
 
@@ -456,7 +464,7 @@ namespace CoOpHorror.Map
                             if (library.Hazard != null && random.NextDouble() < 0.75)
                             {
                                 var mid = (pa + pb) / 2f + outward * 0.05f;
-                                var rim = Box(build.Root, "PitRim", new Vector3(mid.x, 0.006f, mid.z), new Vector3(0.18f, 0.012f, len), library.Hazard, false, Quaternion.LookRotation(dir));
+                                var rim = Box(build.Root, "PitRim", new Vector3(mid.x, 0.006f, mid.z), new Vector3(0.18f, 0.012f, len), library.Hazard, true, Quaternion.LookRotation(dir));
                                 // stripes repeat along the rim at their own width, not squashed to the box
                                 var block = new MaterialPropertyBlock();
                                 block.SetVector("_BaseMap_ST", new Vector4(1f, Mathf.Max(1f, Mathf.Round(len / 0.18f)), 0f, 0f));
@@ -466,7 +474,7 @@ namespace CoOpHorror.Map
                             if (library.Railing != null && random.NextDouble() < 0.35 && len > 1.5f)
                             {
                                 var railLength = len * (0.3f + 0.4f * (float)random.NextDouble());
-                                Rail(build.Root, pa + outward * 0.25f, pa + outward * 0.25f + dir * railLength, 0f, library.Railing);
+                                Rail(build.Root, pa + outward * 0.02f, pa + outward * 0.02f + dir * railLength, 0f, library.Railing);   // (right at the edge: the walkway behind it stays whole)
                             }
                         }
                     }
@@ -494,7 +502,9 @@ namespace CoOpHorror.Map
             yield return (new Vector3(r.xMax, 0f, r.yMin), new Vector3(r.xMax, 0f, r.yMax), Vector3.right);
         }
 
-        // A guard rail: posts every 1.5 m, a solid top rail at 1 m (players do not fall through it), a mid rail.
+        // A guard rail: posts every 1.5 m, a top rail at 1 m, a mid rail at 0.55 m, each exactly as solid as it looks and
+        // nothing between them: nobody walks or crouches through (0.52 m), but whoever lies flat can slip under the mid
+        // rail, and so can things. Creatures do not: the bars leave no headroom, so the NavMesh ends in front of them.
         private static void Rail(Transform parent, Vector3 a, Vector3 b, float y, Material material)
         {
             var length = Vector3.Distance(a, b);
@@ -503,14 +513,11 @@ namespace CoOpHorror.Map
             var rot = Quaternion.LookRotation(dir);
             var mid = (a + b) / 2f;
             Box(parent, "RailTop", new Vector3(mid.x, y + 1f, mid.z), new Vector3(0.06f, 0.06f, length), material, true, rot);
-            Box(parent, "RailMid", new Vector3(mid.x, y + 0.55f, mid.z), new Vector3(0.05f, 0.05f, length), material, false, rot);
-            // a thin invisible-free blocker under the top rail so nothing walks through between the rails
-            var block = Box(parent, "RailBlock", new Vector3(mid.x, y + 0.5f, mid.z), new Vector3(0.05f, 1f, length), material, true, rot);
-            block.GetComponent<Renderer>().enabled = false;
+            Box(parent, "RailMid", new Vector3(mid.x, y + 0.55f, mid.z), new Vector3(0.05f, 0.05f, length), material, true, rot);
             for (var t = 0f; t <= length + 0.01f; t += 1.5f)
             {
                 var p = a + dir * Mathf.Min(t, length);
-                Box(parent, "RailPost", new Vector3(p.x, y + 0.5f, p.z), new Vector3(0.06f, 1f, 0.06f), material, false);
+                Box(parent, "RailPost", new Vector3(p.x, y + 0.5f, p.z), new Vector3(0.06f, 1f, 0.06f), material);
             }
         }
 
@@ -577,28 +584,24 @@ namespace CoOpHorror.Map
             }
         }
 
-        // A straight stair: one sloped collider (smooth to walk and for the NavMesh) under visible steps.
+        // The way up to a deck: a sloped gangway of the decks' own grating between two stringers, solid exactly as drawn.
+        // (It was drawn as steps 0.3 m high over an unseen slope; real ones that high stop a body, whose step offset is 0.)
         private static void Ramp(MapLibrary library, MapBuild build, PlanRamp ramp)
         {
             var slope = Mathf.Atan2(ramp.Rise, ramp.Length) * Mathf.Rad2Deg;
             var hyp = Mathf.Sqrt(ramp.Length * ramp.Length + ramp.Rise * ramp.Rise);
             var rot = Quaternion.LookRotation(ramp.Direction) * Quaternion.Euler(-slope, 0f, 0f);
             var center = ramp.Bottom + ramp.Direction * (ramp.Length / 2f) + Vector3.up * (ramp.Rise / 2f) - (rot * Vector3.up) * 0.15f;
-            var body = Box(build.Root, "Stairs", center, new Vector3(ramp.Width, 0.3f, hyp), library.Metal, true, rot);
-            body.GetComponent<Renderer>().enabled = false;
-            var steps = Mathf.CeilToInt(ramp.Rise / 0.3f);
-            var run = ramp.Length / steps;
-            var rise = ramp.Rise / steps;
-            var look = Quaternion.LookRotation(ramp.Direction);
-            for (var i = 0; i < steps; i++)
-            {
-                var p = ramp.Bottom + ramp.Direction * (run * (i + 0.5f)) + Vector3.up * (rise * (i + 0.5f) - 0.02f);
-                Box(build.Root, "Step", p, new Vector3(ramp.Width, rise, run), library.Grating != null ? library.Grating : library.Metal, false, look);
-            }
-            // stringers along both sides
+            var body = Box(build.Root, "Stairs", center, new Vector3(ramp.Width, 0.3f, hyp), library.Grating != null ? library.Grating : library.Metal, true, rot);
+            var tiles = new MaterialPropertyBlock();      // the grating at its own size, not stretched along the slope
+            tiles.SetVector("_BaseMap_ST", new Vector4(4f, Mathf.Round(4f * hyp / ramp.Width), 0f, 0f));
+            body.GetComponent<Renderer>().SetPropertyBlock(tiles);
+            // stringers along both sides, from a little way up: the foot of the gangway is often right at a wall, and
+            // everybody steps on from the side there
+            const float open = 1.2f;
             var side = Vector3.Cross(Vector3.up, ramp.Direction) * (ramp.Width / 2f + 0.05f);
             foreach (var s in new[] { side, -side })
-                Box(build.Root, "Stringer", center + s + (rot * Vector3.up) * 0.1f, new Vector3(0.08f, 0.35f, hyp), library.Metal, false, rot);
+                Box(build.Root, "Stringer", center + s + (rot * Vector3.up) * 0.1f + (rot * Vector3.forward) * (open / 2f), new Vector3(0.08f, 0.35f, hyp - open), library.Metal, true, rot);
         }
 
         // ---------------- furniture ----------------
@@ -613,6 +616,7 @@ namespace CoOpHorror.Map
             public bool[] WallSides = { true, true, true, true }; // west, east, south, north of Zone can take furniture
             public byte[,] Cells;
             public int W, H;
+            public List<Rect> Taken = new();  // what stands on it (shared by its views)
 
             public Surface(Rect area, float y)
             {
@@ -633,7 +637,7 @@ namespace CoOpHorror.Map
                 var z = Rect.MinMaxRect(Mathf.Max(zone.xMin, Area.xMin), Mathf.Max(zone.yMin, Area.yMin), Mathf.Min(zone.xMax, Area.xMax), Mathf.Min(zone.yMax, Area.yMax));
                 return new Surface
                 {
-                    Area = Area, Zone = z, Y = Y, Cells = Cells, W = W, H = H,
+                    Area = Area, Zone = z, Y = Y, Cells = Cells, W = W, H = H, Taken = Taken,
                     WallSides = new[]
                     {
                         WallSides[0] && z.xMin <= Area.xMin + 0.05f, WallSides[1] && z.xMax >= Area.xMax - 0.05f,
@@ -645,6 +649,7 @@ namespace CoOpHorror.Map
             // 2 always wins; 3 (doorway approach) only over free or kept-clear cells; 1 only over free cells.
             public void Mark(Rect r, byte value)
             {
+                if (value == 2) Taken.Add(r);
                 Range(r, out var x0, out var x1, out var z0, out var z1);
                 for (var x = x0; x <= x1; x++)
                     for (var z = z0; z <= z1; z++)
@@ -666,6 +671,15 @@ namespace CoOpHorror.Map
 
             public bool Inside(Rect r) => r.xMin >= Area.xMin - 0.01f && r.xMax <= Area.xMax + 0.01f && r.yMin >= Area.yMin - 0.01f && r.yMax <= Area.yMax + 0.01f;
             private bool InZone(Rect r) => r.xMin >= Zone.xMin - 0.01f && r.xMax <= Zone.xMax + 0.01f && r.yMin >= Zone.yMin - 0.01f && r.yMax <= Zone.yMax + 0.01f;
+
+            // nothing solid and no doorway approach in it (somebody may still walk there)
+            public bool Clear(Rect r)
+            {
+                if (!Inside(r)) return false;
+                Range(r, out var x0, out var x1, out var z0, out var z1);
+                for (var x = x0; x <= x1; x++) for (var z = z0; z <= z1; z++) if (Cells[x, z] >= 2) return false;
+                return true;
+            }
 
             // footprint: every cell free (inside the zone); clearance: nothing solid (anywhere on the floor)
             public bool Free(Rect footprint, Rect clearance)
@@ -702,7 +716,7 @@ namespace CoOpHorror.Map
 
         // Tries to put a piece on the surface. Wall pieces back onto one of its walls, corner pieces into a corner,
         // centre pieces somewhere in the open with a random quarter turn.
-        private static bool TryPlace(Surface s, FurniturePiece piece, System.Random random, out Vector3 position, out Quaternion rotation)
+        private static bool TryPlace(Surface s, FurniturePiece piece, System.Random random, out Vector3 position, out Quaternion rotation, bool tight = false, bool snug = false)
         {
             position = default;
             rotation = Quaternion.identity;
@@ -730,6 +744,9 @@ namespace CoOpHorror.Map
             }
             var sides = new List<int> { 0, 1, 2, 3 };
             MapGenerator.Shuffle(sides, random);
+            // snug: next to what already stands there or in a corner, not anywhere along any wall
+            var bestGap = float.MaxValue;
+            Rect bestFoot = default, bestClear = default;
             foreach (var side in sides)
             {
                 if (!s.WallSides[side]) continue;
@@ -744,11 +761,11 @@ namespace CoOpHorror.Map
                 var rot = Quaternion.LookRotation(inward);
                 var dir = (b - a).normalized;
                 var length = Vector3.Distance(a, b);
-                var half = size.x / 2f + 0.25f;
+                var half = size.x / 2f + (tight ? 0.02f : 0.25f);
                 if (length < half * 2f) continue;
                 var candidates = new List<float>();
                 if (piece.Placement == FurniturePlacement.Corner) { candidates.Add(half); candidates.Add(length - half); }
-                else for (var t = half; t <= length - half; t += 0.5f) candidates.Add(t);
+                else for (var t = half; t <= length - half; t += tight ? 0.1f : snug ? 0.25f : 0.5f) candidates.Add(t);
                 MapGenerator.Shuffle(candidates, random);
                 foreach (var t in candidates)
                 {
@@ -756,6 +773,16 @@ namespace CoOpHorror.Map
                     var fp = Footprint(p, rot, size);
                     var clear = Clearance(p, rot, size, piece.FrontClearance);
                     if (!s.Free(fp, clear)) continue;
+                    if (snug)
+                    {
+                        var gap = Mathf.Min(t - half, length - half - t) + 0.15f; // (a neighbour is better than a bare corner)
+                        foreach (var o in s.Taken)
+                            gap = Mathf.Min(gap, Mathf.Max(0f, Mathf.Max(o.xMin - fp.xMax, fp.xMin - o.xMax)) + Mathf.Max(0f, Mathf.Max(o.yMin - fp.yMax, fp.yMin - o.yMax)));
+                        gap += (float)random.NextDouble() * 0.25f;
+                        if (gap >= bestGap) continue;
+                        (bestGap, bestFoot, bestClear, position, rotation) = (gap, fp, clear, p, rot);
+                        continue;
+                    }
                     s.Mark(fp, 2);
                     s.Mark(clear, 1);
                     position = p;
@@ -763,7 +790,10 @@ namespace CoOpHorror.Map
                     return true;
                 }
             }
-            return false;
+            if (bestGap == float.MaxValue) return false;
+            s.Mark(bestFoot, 2);
+            s.Mark(bestClear, 1);
+            return true;
         }
 
         // ---------------- room set pieces ----------------
@@ -976,15 +1006,21 @@ namespace CoOpHorror.Map
             if (placed == 0) must.Add(id);
         }
 
+        private const float HoleClear = 1.6f;   // nothing stands on the walkway round a pit (a creature needs all of it)
+
         private static Surface RoomSurface(MapPlan plan, PlanRoom room)
         {
             var inset = MapPlan.WallThickness / 2f;
             var area = Rect.MinMaxRect(room.Rect.xMin + inset, room.Rect.yMin + inset, room.Rect.xMax - inset, room.Rect.yMax - inset);
             var s = new Surface(area, 0f);
-            foreach (var h in room.Holes) s.Mark(new Rect(h.xMin - 0.5f, h.yMin - 0.5f, h.width + 1f, h.height + 1f), 2);
+            foreach (var h in room.Holes) s.Mark(new Rect(h.xMin - HoleClear, h.yMin - HoleClear, h.width + HoleClear * 2f, h.height + HoleClear * 2f), 2);
             foreach (var b in room.Bridges) s.Mark(new Rect(b.xMin - 0.5f, b.yMin - 0.5f, b.width + 1f, b.height + 1f), 2);
             foreach (var so in room.Solids) s.Mark(so, 2);
-            foreach (var ramp in room.Ramps) s.Mark(MapGenerator.RampRect(ramp), 2);
+            foreach (var ramp in room.Ramps)
+            {
+                s.Mark(MapGenerator.RampRect(ramp), 2);
+                s.Mark(MapGenerator.RampFoot(ramp), 3);
+            }
             foreach (var deck in room.Decks)
             {
                 // under a deck is fine, but not its posts along the inner edge
@@ -994,8 +1030,70 @@ namespace CoOpHorror.Map
                 if (deck.RailSides[2]) s.Mark(new Rect(d.xMin, d.yMin - 0.3f, d.width, 0.6f), 2);
                 if (deck.RailSides[3]) s.Mark(new Rect(d.xMin, d.yMax - 0.3f, d.width, 0.6f), 2);
             }
+            // the torn hull and rubble on both sides of the ship's door reach into the rooms there
+            foreach (var side in new[] { -3.2f, 1.4f })
+            {
+                var rubble = new Rect(MapPlan.ShipDoor.x, MapPlan.ShipDoor.z + side, 1.6f, 1.8f);
+                if (rubble.Overlaps(area)) s.Mark(rubble, 3);
+            }
             foreach (var a in MapGenerator.DoorApproaches(plan, room)) s.Mark(a, 3);
             return s;
+        }
+
+        private static bool ToiletSpot(MapPlan plan, PlanRoom room, Surface s, FurnitureEntry toilet, out Vector3 position, out Quaternion rotation)
+        {
+            position = default;
+            rotation = Quaternion.identity;
+            if (toilet?.Prefab == null || room.DoorIds.Count == 0) return false;
+            var a = s.Area;
+            var size = toilet.Prefab.Footprint;
+            var alongZ = a.height > a.width;
+            if ((alongZ ? a.width : a.height) < size.x || (alongZ ? a.height : a.width) < size.y + 0.9f) return false;
+            var door = plan.Doors[room.DoorIds[0]].Mid;
+            var inward = alongZ ? (door.z < a.center.y ? Vector3.back : Vector3.forward) : (door.x < a.center.x ? Vector3.left : Vector3.right);
+            var end = alongZ ? new Vector3(a.center.x, 0f, inward.z < 0f ? a.yMax : a.yMin) : new Vector3(inward.x < 0f ? a.xMax : a.xMin, 0f, a.center.y);
+            position = end + inward * (size.y / 2f + 0.03f);
+            rotation = Quaternion.LookRotation(inward);
+            return true;
+        }
+
+        // Which room holds the car (America): a garage if there is one with a wall long enough, else a storeroom
+        // or a workshop. -1: none.
+        private static int Garage(MapLibrary library, MapPlan plan)
+        {
+            var car = library.FindFurniture("car");
+            if (car?.Prefab == null || !car.In(plan.Country)) return -1;
+            foreach (var areas in new[] { MapArea.Utility, MapArea.Storage | MapArea.Workshop, ~MapArea.Bath })
+                foreach (var room in plan.Rooms)
+                {
+                    if (room.Corridor || room.Entrance || room.IsSide || room.Powered || room.Structure != StructureKind.None || (room.Area & areas) == 0 || room.Recipe == null) continue;
+                    if (CarSpot(RoomSurface(plan, room), car, new System.Random(1), out _, out _)) return room.Index;
+                }
+            return -1;
+        }
+
+        private static bool CarSpot(Surface s, FurnitureEntry car, System.Random random, out Vector3 position, out Quaternion rotation)
+        {
+            position = default;
+            rotation = Quaternion.identity;
+            var a = s.Area;
+            var size = car.Prefab.Footprint;
+            var sides = new List<int> { 0, 1, 2, 3 };
+            MapGenerator.Shuffle(sides, random);
+            foreach (var side in sides)
+            {
+                var alongZ = side < 2;
+                var length = alongZ ? a.height : a.width;
+                for (var t = size.y / 2f + 0.05f; t <= length - size.y / 2f - 0.05f; t += 0.1f)
+                {
+                    var off = size.x / 2f + 0.1f;
+                    position = alongZ ? new Vector3(side == 0 ? a.xMin + off : a.xMax - off, 0f, a.yMin + t) : new Vector3(a.xMin + t, 0f, side == 2 ? a.yMin + off : a.yMax - off);
+                    rotation = Quaternion.Euler(0f, alongZ ? 0f : 90f, 0f);
+                    var fp = Footprint(position, rotation, size);
+                    if (s.Free(fp, fp)) return true;
+                }
+            }
+            return false;
         }
 
         private static void Furnish(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed, List<Rect> tall)
@@ -1012,8 +1110,30 @@ namespace CoOpHorror.Map
                 return c != 0 ? c : a.Index.CompareTo(b.Index);
             });
 
+            // walk-in wardrobes (hiding places) go in right after a room's set piece, since nothing that big fits once the
+            // accessories are in: bedrooms and living rooms all over the map first, then the rooms people leave a coat
+            // in, then storerooms, so that hardly any map is without a place to hide
+            int ClosetRank(PlanRoom r) => r.Powered || r.IsSide || r.Corridor || r.Entrance || r.Structure != StructureKind.None ? 9
+                : (r.Area & (MapArea.Bedroom | MapArea.Living)) != 0 ? 0
+                : (r.Area & (MapArea.Office | MapArea.Dining | MapArea.Hall)) != 0 ? 1
+                : (r.Area & (MapArea.Storage | MapArea.Shop | MapArea.Utility)) != 0 ? 2 : 9;
+            var furnishing = new List<PlanRoom>(plan.Rooms);
+            MapGenerator.Shuffle(furnishing, new System.Random(MapGenerator.Hash(plan.Seed, 0, 24, 0)));
+            var draw = new Dictionary<int, int>();
+            for (var i = 0; i < furnishing.Count; i++) draw[furnishing[i].Index] = i;
+            furnishing.Sort((a, b) => (ClosetRank(a) * 1000 + draw[a.Index]).CompareTo(ClosetRank(b) * 1000 + draw[b.Index]));
+            bool Closet(PlanRoom r, Surface s, System.Random with)
+            {
+                if (wardrobes <= 0 || library.WardrobePrefab == null || (!TryPlace(s, WardrobePiece, with, out var at, out var turn, false, true) && !TryPlace(s, WardrobePiece, with, out at, out turn, true, true))) return false;
+                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Wardrobe, Prefab = library.WardrobePrefab, Position = at, Rotation = turn, Room = r.Index, Id = "wardrobe" });
+                tall.Add(Footprint(at, turn, WardrobePiece.Footprint));
+                wardrobes--;
+                return true;
+            }
+
+            var garage = Garage(library, plan);
             var surfaces = new Dictionary<int, Surface>();
-            foreach (var room in plan.Rooms)
+            foreach (var room in furnishing)
             {
                 var list = new List<FurniturePiece>();
                 placed[room.Index] = list;
@@ -1023,13 +1143,14 @@ namespace CoOpHorror.Map
                 if (room.Corridor) continue;
                 var recipe = room.Recipe;
                 if (recipe == null) continue;
+                if (room.Powered && !room.IsSide) ReserveVault(build, room, surface, plan);
                 var counts = new Dictionary<string, int>();
                 bool Put(FurnitureEntry entry, Surface s)
                 {
                     if (entry == null || entry.Prefab == null || !entry.In(plan.Country)) return false;
                     counts.TryGetValue(entry.Prefab.Id, out var n);
                     if (n >= entry.Cap(room.CellCount)) return false;
-                    if (!TryPlace(s, entry.Prefab, random, out var p, out var rot)) return false;
+                    if (!TryPlace(s, entry.Prefab, random, out var p, out var rot, false, true)) return false;
                     var go = Object.Instantiate(entry.Prefab.gameObject, p, rot, build.Root);
                     go.name = entry.Prefab.Id;
                     list.Add(go.GetComponent<FurniturePiece>());
@@ -1055,15 +1176,40 @@ namespace CoOpHorror.Map
                     if (entry.Prefab.Height > 1.9f) tall.Add(Footprint(p, rot, entry.Prefab.Footprint));
                     return true;
                 }
+                void PutHere(FurnitureEntry entry, Vector3 p, Quaternion rot)
+                {
+                    surface.Mark(Footprint(p, rot, entry.Prefab.Footprint), 2);
+                    var go = Object.Instantiate(entry.Prefab.gameObject, p, rot, build.Root);
+                    go.name = entry.Prefab.Id;
+                    list.Add(go.GetComponent<FurniturePiece>());
+                    counts[entry.Prefab.Id] = 1;
+                    if (entry.Prefab.Height > 1.9f) tall.Add(Footprint(p, rot, entry.Prefab.Footprint));
+                }
+                // the narrow bath off a room: the toilet at the end away from the doorway (it never fit by itself)
+                if (room.IsSide && (room.Area & MapArea.Bath) != 0 && ToiletSpot(plan, room, surface, library.FindFurniture("toilet"), out var seat, out var seatTurn))
+                    PutHere(library.FindFurniture("toilet"), seat, seatTurn);
+                // the garage: one car on the map, along a wall
+                if (room.Index == garage) { CarSpot(surface, library.FindFurniture("car"), random, out var bay, out var bayTurn); PutHere(library.FindFurniture("car"), bay, bayTurn); }
                 // the room's set piece first (a kitchen counter run, the TV corner, a bed with its nightstands,
                 // rows of desks, shelf aisles, a grid of tables), then whatever else the recipe lists
                 var optional = new List<string>(recipe.Optional);
                 MapGenerator.Shuffle(optional, random);
+                // (mostly things something can stand on: the appliances need the places)
+                if (random.NextDouble() < 0.7)
+                {
+                    var stands = optional.FindAll(id => library.FindFurniture(id)?.Prefab != null && library.FindFurniture(id).Prefab.GetComponentInChildren<ItemSpawnZone>(true) != null);
+                    optional.RemoveAll(stands.Contains);
+                    optional.InsertRange(0, stands);
+                }
                 // accessories go against the walls and into the corners; only a dining room puts more tables out
                 // in the open (the middle belongs to the anchor sets). Every piece once before any comes twice.
+                // Cupboards, drawers and loud things are for playing with and go in as before; of the rest a small
+                // room takes about half (the numbers date from 8 m cells), and never the same thing twice.
                 void Accessorize(Surface zs, int max)
                 {
                     var added = 0;
+                    var small = room.CellCount < 4;
+                    var loose = small ? Mathf.Max(1, Mathf.RoundToInt(max * 0.55f)) : max;
                     for (var pass = 0; pass < 3 && added < max; pass++)
                         foreach (var id in optional)
                         {
@@ -1072,7 +1218,11 @@ namespace CoOpHorror.Map
                             if (entry?.Prefab == null) continue;
                             if (entry.Prefab.Placement == FurniturePlacement.Center && room.Area != MapArea.Dining) continue;
                             if (counts.TryGetValue(entry.Prefab.Id, out var used) && used > pass) continue;
-                            if (Put(entry, zs)) added++;
+                            var useful = entry.Prefab.Openable || LureFurniture.KindOf(entry.Prefab.Id) != null;
+                            if (!useful && (loose <= 0 || (small && used > 0))) continue;
+                            if (!Put(entry, zs)) continue;
+                            added++;
+                            if (!useful) loose--;
                         }
                 }
                 var zoneRects = new List<Rect>();
@@ -1087,6 +1237,7 @@ namespace CoOpHorror.Map
                     var must = new List<string>(recipe.Must);
                     Compose(library, room, room.Area, surface, random, must, PutAt);
                     foreach (var id in must) Put(library.FindFurniture(id), surface);
+                    if (ClosetRank(room) < 9) Closet(room, surface, random);
                     Accessorize(surface, recipe.OptionalMax * Mathf.Max(1, room.CellCount) / (room.IsSide ? 2 : 1));
                 }
                 else
@@ -1112,6 +1263,7 @@ namespace CoOpHorror.Map
                         }
                         Compose(library, room, area, zs, random, set, PutAt);
                         foreach (var id in set) Put(library.FindFurniture(id.Trim()), zs);
+                        if (zi == 0 && ClosetRank(room) < 9) Closet(room, zs, random);
                         Accessorize(zs, recipe.OptionalMax);
                     }
                 }
@@ -1135,23 +1287,12 @@ namespace CoOpHorror.Map
                         if (Put(entry, ds)) deckPieces++;
                     }
                 }
-                // walk-in wardrobes (hiding places) in bedrooms and living rooms
-                if (wardrobes > 0 && library.WardrobePrefab != null && (room.Area & (MapArea.Bedroom | MapArea.Living)) != 0)
-                {
-                    var wardrobe = WardrobePiece;
-                    if (TryPlace(surface, wardrobe, random, out var p, out var rot))
-                    {
-                        build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Wardrobe, Prefab = library.WardrobePrefab, Position = p, Rotation = rot, Room = room.Index, Id = "wardrobe" });
-                        tall.Add(Footprint(p, rot, wardrobe.Footprint));
-                        wardrobes--;
-                    }
-                }
             }
             // the supply station
             foreach (var room in supplyOrder)
             {
                 if (supplyPlaced || library.SupplyStationPrefab == null) break;
-                if (room.Corridor || room.IsSide || room.Structure != StructureKind.None) continue;
+                if (room.Corridor || room.IsSide || room.Powered || room.Structure != StructureKind.None) continue;
                 var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 23, 0));
                 if (!TryPlace(surfaces[room.Index], SupplyPiece, random, out var p, out var rot)) continue;
                 build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Supply, Prefab = library.SupplyStationPrefab, Position = p, Rotation = rot, Room = room.Index, Id = "supply" });
@@ -1196,7 +1337,7 @@ namespace CoOpHorror.Map
             var corridorLamps = new List<Vector2>();
             var lampOrder = new List<PlanRoom>(plan.Rooms);
             lampOrder.Sort((a, b) => a.Depth.CompareTo(b.Depth) != 0 ? a.Depth.CompareTo(b.Depth) : a.Index.CompareTo(b.Index));
-            if (library.LampPrefab != null)
+            if (library.LampPrefab != null && plan.Special != SpecialStage.NoLamps)
                 foreach (var room in lampOrder)
                 {
                     var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 31, 0));
@@ -1311,11 +1452,17 @@ namespace CoOpHorror.Map
                     foreach (var blockDeck in blockRoom.Decks) blockers.Add(blockDeck.Rect);
                 }
                 var order = 0;
+                var watched = new HashSet<int>();
+                // roomy spots first; in 5 m rooms with a doorway in every side there are few, so what is still missing
+                // goes nearer to a doorway, over a smaller clear patch
+                for (var pass = 0; pass < 2; pass++)
                 foreach (var room in rooms)
                 {
                     if (order >= plan.Def.Cameras) break;
-                    if (!CameraSpot(plan, room, random, blockers, out var p, out var rot, out var defaultYaw)) continue;
+                    if (watched.Contains(room.Index)) continue;
+                    if (!(pass == 0 ? CameraSpot(plan, room, random, blockers, out var p, out var rot, out var defaultYaw) : CameraSpot(plan, room, random, blockers, out p, out rot, out defaultYaw, 1.7f, 1f, 0.9f))) continue;
                     order++;
+                    watched.Add(room.Index);
                     if (room.Height < LowRoom) p.y -= CctvDropLow;
                     build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Cctv, Prefab = library.CctvPrefab, Position = p, Rotation = rot, Room = room.Index, Order = order, DefaultYaw = defaultYaw, Id = "cctv" });
                 }
@@ -1329,8 +1476,116 @@ namespace CoOpHorror.Map
                 if (prefab == null) continue;
                 build.Spawns.Add(new NetSpawn { Kind = SpawnKind.SwingDoor, Prefab = prefab, Position = d.Mid, Rotation = Quaternion.Euler(0f, d.AlongZ ? 90f : 0f, 0f), Room = d.A, Id = d.Double ? "door2" : "door1" });
             }
+            Gates(library, plan, build);
+            Breakers(library, plan, build, tall, placed);
             _ = theme;
         }
+
+        // A power gate in each doorway the plan shuts, with its terminal on the outside: beside the doorway, or on the
+        // side wall of the corridor when that is no wider than the doorway itself.
+        private static void Gates(MapLibrary library, MapPlan plan, MapBuild build)
+        {
+            if (library.PowerGatePrefab == null) return;
+            foreach (var d in plan.PowerDoors)
+            {
+                var inside = plan.Rooms[plan.Rooms[d.A].Powered ? d.A : d.B];
+                var outside = plan.Rooms[inside.Index == d.A ? d.B : d.A];
+                var along = d.AlongZ ? Vector3.forward : Vector3.right;
+                var outward = d.Into(outside);
+                if ((plan.Seed & 1) == 0) along = -along;
+                var at = d.Mid + outward * (MapPlan.WallThickness / 2f) + along * (d.Width / 2f + 0.42f);
+                var facing = outward;
+                var probe = d.Mid + outward * 0.75f;
+                foreach (var s in outside.Solids)
+                {
+                    // the corridor's own mass starts right beside the doorway: hang it on that face
+                    var p = probe + along * (d.Width / 2f + 0.25f);
+                    if (!s.Contains(new Vector2(p.x, p.z))) continue;
+                    var face = d.AlongZ ? (along.z > 0f ? s.yMin : s.yMax) : (along.x > 0f ? s.xMin : s.xMax);
+                    at = d.AlongZ ? new Vector3(probe.x, 0f, face) : new Vector3(face, 0f, probe.z);
+                    facing = -along;
+                    break;
+                }
+                var rotation = Quaternion.Euler(0f, d.AlongZ ? 90f : 0f, 0f);
+                build.Spawns.Add(new NetSpawn
+                {
+                    Kind = SpawnKind.PowerGate, Prefab = library.PowerGatePrefab, Position = d.Mid, Rotation = rotation, Room = inside.Index, Id = "gate",
+                    Side = Quaternion.Inverse(rotation) * (at + Vector3.up * 1.3f - d.Mid),
+                    SideYaw = (Quaternion.Inverse(rotation) * Quaternion.LookRotation(facing)).eulerAngles.y,
+                });
+            }
+        }
+
+        // One breaker panel for each part of the map, on a clear stretch of wall (corridors first).
+        private static void Breakers(MapLibrary library, MapPlan plan, MapBuild build, List<Rect> tall, Dictionary<int, List<FurniturePiece>> placed)
+        {
+            if (library.BreakerPrefab == null || plan.Special == SpecialStage.NoLamps) return;
+            var blockers = new List<Rect>(tall);
+            foreach (var list in placed.Values)
+                foreach (var piece in list)
+                {
+                    if (piece == null) continue;
+                    var f = Footprint(piece.transform.position, piece.transform.rotation, piece.Footprint);
+                    blockers.Add(new Rect(f.xMin - 0.25f, f.yMin - 0.25f, f.width + 0.5f, f.height + 0.5f));
+                }
+            foreach (var s in build.Spawns)
+                if (s.Kind is SpawnKind.Supply or SpawnKind.Wardrobe or SpawnKind.Cctv or SpawnKind.PowerGate)
+                    blockers.Add(Footprint(s.Position + (s.Kind == SpawnKind.PowerGate ? s.Rotation * new Vector3(s.Side.x, 0f, s.Side.z) : Vector3.zero), s.Rotation, new Vector2(1.6f, 1.4f)));
+            foreach (var room in plan.Rooms)
+            {
+                foreach (var ramp in room.Ramps) blockers.Add(MapGenerator.RampRect(ramp));
+                foreach (var deck in room.Decks) blockers.Add(deck.Rect);
+            }
+            for (var zone = 0; zone < plan.Zones; zone++)
+            {
+                var random = new System.Random(MapGenerator.Hash(plan.Seed, zone, 103, plan.Level));
+                var rooms = new List<PlanRoom>();
+                foreach (var r in plan.Rooms) if (r.Zone == zone && !r.IsSide && !r.Powered) rooms.Add(r);
+                MapGenerator.Shuffle(rooms, random);
+                rooms.Sort((a, b) => (a.Corridor ? 0 : a.Entrance ? 2 : 1).CompareTo(b.Corridor ? 0 : b.Entrance ? 2 : 1));
+                // a roomy stretch first, then any bit of wall one can stand at
+                for (var tight = 0; tight < 4; tight++)
+                {
+                    var found = false;
+                    foreach (var room in rooms)
+                    {
+                        if (tight == 0 ? !CameraSpot(plan, room, random, blockers, out var p, out var rot, out _, 1.9f) : !CameraSpot(plan, room, random, blockers, out p, out rot, out _, 1.6f, 1f, 0.9f)) continue;
+                        p.y = 0f;
+                        build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Breaker, Prefab = library.BreakerPrefab, Position = p + Vector3.up * BreakerHeight, Rotation = rot, Room = room.Index, Zone = zone, Id = "breaker" });
+                        blockers.Add(Footprint(p, rot, new Vector2(1.6f, 1.4f)));
+                        found = true;
+                        break;
+                    }
+                    if (found) break;
+                }
+            }
+            if (plan.Country != MapCountry.China) return;
+            // bad wiring: a few spots on the walls that bite whoever comes close
+            var leaky = new List<PlanRoom>();
+            foreach (var r in plan.Rooms) if (!r.IsSide && !r.Entrance) leaky.Add(r);
+            var pick = new System.Random(MapGenerator.Hash(plan.Seed, 0, 111, plan.Level));
+            MapGenerator.Shuffle(leaky, pick);
+            foreach (var room in leaky)
+            {
+                if (build.Leaks.Count >= 3 + plan.Level) break;
+                if (!CameraSpot(plan, room, pick, blockers, out var p, out var rot, out _, 1.9f)) continue;
+                var normal = rot * Vector3.forward;
+                p.y = Mathf.Lerp(0.9f, 1.5f, (float)pick.NextDouble());
+                build.Leaks.Add(new LeakSpot { Point = p, Normal = normal });
+                blockers.Add(Footprint(new Vector3(p.x, 0f, p.z), rot, new Vector2(1.2f, 1f)));
+                if (library.Scorch == null) continue;
+                var mark = new GameObject("Scorch", typeof(MeshFilter), typeof(MeshRenderer));
+                mark.transform.SetParent(RoomRoot(build, room), false);
+                mark.transform.SetPositionAndRotation(p + normal * 0.008f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, (float)pick.NextDouble() * 360f));
+                mark.transform.localScale = Vector3.one * 0.75f;
+                mark.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                mark.GetComponent<MeshRenderer>().sharedMaterial = library.Scorch;
+                mark.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        public const float BreakerHeight = 1.4f;
+        public const string SpiderId = "clockspider", KettleId = "kettlewalker";
 
         private static bool OnStrip(PlanRoom room, Vector2 p)
         {
@@ -1339,7 +1594,7 @@ namespace CoOpHorror.Map
         }
 
         // A wall spot for a camera: on the wall face, looking into the room, at least 2.5 m from any doorway.
-        private static bool CameraSpot(MapPlan plan, PlanRoom room, System.Random random, List<Rect> blockers, out Vector3 position, out Quaternion rotation, out float defaultYaw)
+        private static bool CameraSpot(MapPlan plan, PlanRoom room, System.Random random, List<Rect> blockers, out Vector3 position, out Quaternion rotation, out float defaultYaw, float fromDoor = 2.5f, float wide = 1.8f, float deep = 1.5f)
         {
             position = default;
             rotation = Quaternion.identity;
@@ -1361,19 +1616,20 @@ namespace CoOpHorror.Map
                 var dir = (b - a).normalized;
                 for (var attempt = 0; attempt < 12; attempt++)
                 {
-                    var t = Mathf.Lerp(1.5f, length - 1.5f, (float)random.NextDouble());
+                    var edge = Mathf.Min(length / 2f, wide * 0.5f + 0.6f);
+                    var t = Mathf.Lerp(edge, length - edge, (float)random.NextDouble());
                     var p = a + dir * t;
                     var ok = true;
-                    foreach (var id in room.DoorIds) if ((plan.Doors[id].Mid - p).sqrMagnitude < 2.5f * 2.5f) { ok = false; break; }
+                    foreach (var id in room.DoorIds) if ((plan.Doors[id].Mid - p).sqrMagnitude < fromDoor * fromDoor) { ok = false; break; }
                     // corridors: only on the faces of the strip (not inside the filled mass)
                     if (room.Corridor)
                     {
                         var probe = p + inward * 1f;
                         if (!OnStrip(room, new Vector2(probe.x, probe.z))) ok = false;
                     }
-                    // a clear 1.8 m stretch of wall, 1.5 m deep in front of it
-                    var front = p + inward * 0.85f;
-                    var across = new Vector3(Mathf.Abs(dir.x), 0f, Mathf.Abs(dir.z)) * 1.8f + new Vector3(Mathf.Abs(inward.x), 0f, Mathf.Abs(inward.z)) * 1.5f;
+                    // a clear stretch of wall and floor in front of it (a camera: 1.8 m wide, 1.5 m deep)
+                    var front = p + inward * (deep / 2f + 0.1f);
+                    var across = new Vector3(Mathf.Abs(dir.x), 0f, Mathf.Abs(dir.z)) * wide + new Vector3(Mathf.Abs(inward.x), 0f, Mathf.Abs(inward.z)) * deep;
                     var clear = new Rect(front.x - across.x / 2f, front.z - across.z / 2f, across.x, across.z);
                     foreach (var blocker in blockers) if (blocker.Overlaps(clear)) { ok = false; break; }
                     if (ok && plan.InHole(new Vector2(front.x, front.z), 0.5f)) ok = false;
@@ -1396,39 +1652,11 @@ namespace CoOpHorror.Map
         {
             var perMap = new Dictionary<string, int>();
             var leftovers = new List<(PlanRoom room, ItemSpawnZone zone)>();
-            var crankDone = library.CrankPrefab == null;
-            // the crank first: on a shelf in the deepest storeroom / workshop / utility room
-            if (!crankDone)
-            {
-                var rooms = new List<PlanRoom>(plan.Rooms);
-                rooms.Sort((a, b) => (b.Depth == int.MaxValue ? -1 : b.Depth).CompareTo(a.Depth == int.MaxValue ? -1 : a.Depth));
-                var random = new System.Random(MapGenerator.Hash(plan.Seed, 0, 51, 0));
-                for (var pass = 0; pass < 2 && !crankDone; pass++)
-                    foreach (var room in rooms)
-                    {
-                        if (crankDone) break;
-                        if (pass == 0 && (room.Area & (MapArea.Storage | MapArea.Utility | MapArea.Workshop)) == 0) continue;
-                        foreach (var piece in placed[room.Index])
-                        {
-                            if (StandsFor.ContainsKey(piece.Id)) continue; // may be swapped for an appliance below
-                            foreach (var zone in piece.Zones)
-                            {
-                                if (zone.Kind == ZoneKind.Inside && !piece.Openable) continue;
-                                if (!zone.TryPlace(new Vector2(0.45f, 0.3f), 0.15f, random, out var p, out var rot)) continue;
-                                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Crank, Prefab = library.CrankPrefab, Position = p, Rotation = rot, Room = room.Index, Id = "crank" });
-                                crankDone = true;
-                                break;
-                            }
-                            if (crankDone) break;
-                        }
-                    }
-            }
-
             // the wall under each camera stays clear (players walk up to it to charge the camera)
             var surfaces = lastSurfaces ?? new Dictionary<int, Surface>();
             foreach (var s in build.Spawns)
             {
-                if (s.Kind != SpawnKind.Cctv || !surfaces.TryGetValue(s.Room, out var cs)) continue;
+                if (s.Kind is not (SpawnKind.Cctv or SpawnKind.Breaker) || !surfaces.TryGetValue(s.Room, out var cs)) continue;
                 var c = s.Position + s.Rotation * Vector3.forward * 1f;
                 cs.Mark(Footprint(c, s.Rotation, new Vector2(2.2f, 2f)), 2);
             }
@@ -1495,17 +1723,221 @@ namespace CoOpHorror.Map
             }
             // a map that came out poor gets topped up until the transmitter can be filled with some slack, never
             // past a room's cap (one over it only when the map is still short after a first pass)
-            var floor = Mathf.CeilToInt(plan.Def.MinRequired / Mathf.Max(0.3f, plan.Def.RequiredShare));
+            // From then on (more passes, one more over the cap each) only until the stage can be won with
+            // StageCurve.MapSlack to spare.
+            var need = StageCurve.MinOnMap(plan.Stage, plan.Def.MinRequired);
+            var floor = Mathf.Max(need, Mathf.CeilToInt(plan.Def.MinRequired / Mathf.Max(0.3f, plan.Def.RequiredShare)));
             var top = new System.Random(MapGenerator.Hash(plan.Seed, 0, 71, 0));
             MapGenerator.Shuffle(leftovers, top);
-            for (var pass = 0; pass < 2 && build.TotalWatts < floor; pass++)
+            // the shop's job (D10): three of the appliance it asks for, before the top-up takes the places that are
+            // left (big things have few)
+            if (plan.Wanted != null)
+            {
+                var there = 0;
+                foreach (var s in build.Spawns) if (s.Kind == SpawnKind.Item && s.Id == plan.Wanted && !plan.Rooms[s.Room].Powered) there++;
+                var asked = new[] { plan.Wanted };
+                for (var pass = 0; pass < 2; pass++)
+                    foreach (var (room, zone) in leftovers)
+                    {
+                        if (there >= Gameplay.Contract.DrainGoal) break;
+                        if (!room.Powered && PutItem(library, plan, build, room, zone, top, perMap, asked, false, null, true)) there++;
+                    }
+            }
+            for (var pass = 0; pass < 8 && build.TotalWatts < (pass < 2 ? floor : need); pass++)
                 foreach (var (room, zone) in leftovers)
                 {
-                    if (build.TotalWatts >= floor) break;
-                    if (cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + pass) continue;
+                    if (build.TotalWatts >= (pass < 2 ? floor : need)) break;
+                    if (room.Powered || cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + pass) continue;
                     exceptions.TryGetValue(room.Index, out var except);
                     if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except)) count[room.Index]++;
                 }
+            // Far into a run (stage 11 and later) the rooms are full before the map holds enough: whatever stands
+            // there is wired to a higher voltage instead, all by the same factor.
+            if (build.TotalWatts > 0 && build.TotalWatts < need)
+            {
+                var surge = need / (float)build.TotalWatts;
+                build.TotalWatts = 0;
+                foreach (var s in build.Spawns)
+                {
+                    if (s.Kind != SpawnKind.Item) continue;
+                    s.Watts = Mathf.CeilToInt(s.Watts * surge / 5f) * 5;
+                    if (!plan.Rooms[s.Room].Powered) build.TotalWatts += s.Watts;
+                }
+            }
+            // something to make a racket with on every map (F4): a washer or a karaoke box when there are too few
+            var loud = 0;
+            foreach (var list in placed.Values)
+                foreach (var piece in list) if (piece != null && LureFurniture.KindOf(piece.Id) != null) loud++;
+            foreach (var s in build.Spawns) if (s.Kind == SpawnKind.Item && System.Array.IndexOf(Loud, s.Id) >= 0 && !plan.Rooms[s.Room].Powered) loud++;
+            for (var pass = 0; pass < 2; pass++)
+                foreach (var (room, zone) in leftovers)
+                {
+                    if (loud >= LoudLeast) break;
+                    if (!room.Powered && PutItem(library, plan, build, room, zone, top, perMap, Loud, false, null, pass > 0)) loud++;
+                }
+            Overcharge(plan, build);
+        }
+
+        private static readonly string[] Loud = { "karaoke", "jukebox", "washer", "dryer" };
+        private const int LoudLeast = 3;
+
+        // One appliance per map is overcharged: worth three times as much and heard from everywhere. It is a bonus on
+        // top: the required power was worked out without it. Never the tiniest ones, and not right at the ship.
+        public const int OverchargeLeast = 100;
+        private static void Overcharge(MapPlan plan, MapBuild build)
+        {
+            var random = new System.Random(MapGenerator.Hash(plan.Seed, 0, 91, 0));
+            for (var pass = 0; pass < 2; pass++)
+            {
+                NetSpawn pick = null;
+                var seen = 0;
+                foreach (var s in build.Spawns)
+                {
+                    if (s.Kind != SpawnKind.Item || (s.Room >= 0 && plan.Rooms[s.Room].Powered)) continue;
+                    if (pass == 0 && (s.Watts < OverchargeLeast || s.Room < 0 || plan.Rooms[s.Room].Depth < 2)) continue;
+                    if (random.Next(++seen) == 0) pick = s;
+                }
+                if (pick == null) continue;
+                pick.Overcharged = true;
+                pick.Watts *= CoOpHorror.Gameplay.Appliance.OverchargedPower;
+                return;
+            }
+        }
+
+        // ---------------- behind the power gates ----------------
+
+        public const int VaultWatts = 1000;            // at least one appliance this big behind every gate
+        public const double VaultCreature = 0.3;       // ...and this often something that only looks like one
+        private static readonly Dictionary<int, List<ItemSpawnZone>> vaultSpots = new();
+
+        // Before the furniture goes in: two spots on the floor kept for big things.
+        private static void ReserveVault(MapBuild build, PlanRoom room, Surface surface, MapPlan plan)
+        {
+            var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 105, plan.Level));
+            var spots = new List<ItemSpawnZone>();
+            for (var i = 0; i < 2; i++)
+                if (TryPlace(surface, FloorSpotPiece, random, out var p, out var rot))
+                    spots.Add(MakeZone(build, "VaultSpot", p, rot, new Vector3(FloorSpotSize.x, 2.2f, FloorSpotSize.y)));
+                else if (TryPlace(surface, SmallSpotPiece, random, out p, out rot, true)) // a cramped room: a heater, a washer
+                    spots.Add(MakeZone(build, "VaultSpot", p, rot, new Vector3(SmallSpotSize.x, 2.2f, SmallSpotSize.y)));
+                else if (TryPlace(surface, SlimSpotPiece, random, out p, out rot, true))  // at the very least a heater
+                    spots.Add(MakeZone(build, "VaultSpot", p, rot, new Vector3(SlimSpotSize.x, 2.2f, SlimSpotSize.y)));
+            vaultSpots[room.Index] = spots;
+        }
+
+        private static void Vaults(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed)
+        {
+            foreach (var room in plan.Rooms)
+            {
+                if (!room.Powered || room.IsSide) continue;
+                vaultSpots.TryGetValue(room.Index, out var spots);
+                vaultSpots.Remove(room.Index);
+                spots ??= new List<ItemSpawnZone>();
+                var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 107, plan.Level));
+                // something that belongs in the room if there is such a thing, else any big one
+                for (var pass = 0; pass < 2; pass++)
+                {
+                    var options = new List<int>();
+                    for (var i = 0; i < library.Items.Length; i++)
+                    {
+                        var item = library.Items[i];
+                        if (item?.Prefab == null || item.Watts < VaultWatts || !item.In(plan.Country)) continue;
+                        if (pass == 0 && (item.Areas & room.Area) == 0) continue;
+                        if (item.Height < 2.2f && Mathf.Max(item.Footprint.x, item.Footprint.y) <= FloorSpotSize.x && Mathf.Min(item.Footprint.x, item.Footprint.y) <= FloorSpotSize.y && item.UsesZone(ZoneKind.Floor)) options.Add(i);
+                    }
+                    MapGenerator.Shuffle(options, random);
+                    var done = false;
+                    foreach (var i in options)
+                    {
+                        var item = library.Items[i];
+                        for (var k = 0; k < spots.Count && !done; k++)
+                        {
+                            if (!spots[k].TryPlace(item.Footprint, item.Height, random, out var p, out var rot)) continue;
+                            build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Item, Prefab = item.Prefab, Position = p, Rotation = rot, Room = room.Index, Watts = item.Watts, Id = item.Id });
+                            spots.RemoveAt(k);
+                            done = true;
+                        }
+                        if (done) break;
+                    }
+                    if (done) break;
+                }
+                if (random.NextDouble() >= VaultCreature || plan.Special == SpecialStage.Spiders) continue;
+                CreatureEntry hider = null;
+                foreach (var c in library.Creatures) if (c?.Prefab != null && c.Disguised) hider = c;
+                if (hider == null) continue;
+                // it stands on the floor as one of the big ones, or waits on a table as the desk fan
+                var big = new List<int>();
+                for (var i = 0; i < library.Items.Length; i++)
+                {
+                    var item = library.Items[i];
+                    if (item?.Prefab != null && item.Watts >= VaultWatts && item.In(plan.Country) && item.UsesZone(ZoneKind.Floor)) big.Add(i);
+                }
+                MapGenerator.Shuffle(big, random);
+                var hidden = false;
+                foreach (var i in big)
+                {
+                    foreach (var spot in spots)
+                    {
+                        if (!spot.Fits(library.Items[i].Footprint, library.Items[i].Height) || !spot.TryPlace(library.Items[i].Footprint, library.Items[i].Height, random, out var p, out var rot)) continue;
+                        build.Spawns.Add(new NetSpawn { Kind = SpawnKind.DisguisedCreature, Prefab = hider.Prefab, Position = p, Rotation = rot, Room = room.Index, Id = hider.Id, Route = new List<int> { room.Index }, Pose = i });
+                        hidden = true;
+                        break;
+                    }
+                    if (hidden) break;
+                }
+                if (!hidden) PosesAsBig(library, plan, build, placed, new List<PlanRoom> { room }, hider, random);
+            }
+        }
+
+        // ---------------- water on the floor ----------------
+
+        public const float PuddleRadius = 0.85f;
+        private const int PuddlesLeast = 3;
+        private static readonly (MapArea area, double chance)[] Wet =
+            { (MapArea.Bath, 0.6), (MapArea.Kitchen, 0.45), (MapArea.Utility, 0.4), (MapArea.Storage, 0.3) };
+
+        private static void Puddles(MapLibrary library, MapPlan plan, MapBuild build)
+        {
+            if (library.Water == null || lastSurfaces == null) return;
+            var most = 3 + plan.Level;
+            var rooms = new List<PlanRoom>(plan.Rooms);
+            var order = new System.Random(MapGenerator.Hash(plan.Seed, 0, 109, plan.Level));
+            MapGenerator.Shuffle(rooms, order);
+            // where water runs, by chance; a dry map gets a leak or two all the same
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var enough = pass == 0 ? most : PuddlesLeast;
+                foreach (var room in rooms)
+                {
+                    if (build.Water.Count >= enough) break;
+                    if (room.Corridor || room.Entrance || !lastSurfaces.TryGetValue(room.Index, out var s)) continue;
+                    var chance = 0d;
+                    foreach (var (area, c) in Wet) if ((room.Area & area) != 0) chance = System.Math.Max(chance, c);
+                    if (pass == 0 ? order.NextDouble() >= chance : pass == 1 && chance <= 0d) continue;
+                    if (pass > 0 && build.Water.Exists(w => plan.RoomAt(w.transform.position) == room)) continue;
+                    for (var attempt = 0; attempt < 40; attempt++)
+                    {
+                        var radius = PuddleRadius * (attempt > 15 ? 0.6f : Mathf.Lerp(0.75f, 1.15f, (float)order.NextDouble()));
+                        var a = s.Area;
+                        if (a.width < radius * 2f + 0.1f || a.height < radius * 2f + 0.1f) continue;
+                        var p = new Vector2(Mathf.Lerp(a.xMin + radius, a.xMax - radius, (float)order.NextDouble()), Mathf.Lerp(a.yMin + radius, a.yMax - radius, (float)order.NextDouble()));
+                        var box = new Rect(p.x - radius, p.y - radius, radius * 2f, radius * 2f);
+                        if (!s.Clear(box) || plan.InHole(p, radius + 0.2f)) continue;   // never across a doorway or under furniture
+                        if (plan.RoomAt(new Vector3(p.x, 0f, p.y)) != room) continue;
+                        build.Water.Add(WaterPuddle.Lay(RoomRoot(build, room), library.Water, new Vector3(p.x, 0f, p.y), radius, (float)order.NextDouble() * 360f));
+                        break;
+                    }
+                }
+            }
+        }
+
+        // The furniture that makes a racket when somebody sets it off.
+        private static void Lures(MapBuild build, Dictionary<int, List<FurniturePiece>> placed)
+        {
+            foreach (var list in placed.Values)
+                foreach (var piece in list)
+                    if (piece != null && !piece.Openable && LureFurniture.KindOf(piece.Id) is { } kind)
+                        LureFurniture.Put(piece.gameObject, kind);
         }
 
         // Free floor spots along a room's walls where a floor-standing appliance (a heater, a vending machine)
@@ -1514,6 +1946,14 @@ namespace CoOpHorror.Map
         private static readonly Vector2 FloorSpotSize = new(1.4f, 1f);
         private static FurniturePiece floorSpotPiece;
         private static FurniturePiece FloorSpotPiece => floorSpotPiece != null ? floorSpotPiece : floorSpotPiece = Stand("FloorSpot", FloorSpotSize, 2.2f, 0.9f);
+
+        private static readonly Vector2 SmallSpotSize = new(0.85f, 0.85f);
+        private static FurniturePiece smallSpotPiece;
+        private static FurniturePiece SmallSpotPiece => smallSpotPiece != null ? smallSpotPiece : smallSpotPiece = Stand("SmallSpot", SmallSpotSize, 2.2f, 0.5f);
+
+        private static readonly Vector2 SlimSpotSize = new(0.6f, 0.4f);
+        private static FurniturePiece slimSpotPiece;
+        private static FurniturePiece SlimSpotPiece => slimSpotPiece != null ? slimSpotPiece : slimSpotPiece = Stand("SlimSpot", SlimSpotSize, 2.2f, 0.3f);
 
         private static List<ItemSpawnZone> FloorZones(MapBuild build, PlanRoom room, Surface s, System.Random random)
         {
@@ -1573,29 +2013,38 @@ namespace CoOpHorror.Map
             return swaps;
         }
 
-        private static bool PutItem(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, ItemSpawnZone zone, System.Random random, Dictionary<string, int> perMap, string[] only = null, bool hungry = false, List<string> except = null)
+        // The kettle stage: these turn up on every table, whatever the room.
+        private static readonly string[] Kettles = { "kettle", "thermopot", "soymilkmaker" };
+
+        private static bool PutItem(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, ItemSpawnZone zone, System.Random random, Dictionary<string, int> perMap, string[] only = null, bool hungry = false, List<string> except = null, bool anywhere = false)
         {
             var allowed = zone.AllowedIn(room.Area);
             var options = new List<ItemEntry>();
             var weights = new List<float>();
             foreach (var item in library.Items)
             {
-                if (item?.Prefab == null || !item.In(plan.Country) || item.MinLevel > plan.Level) continue;
+                if (item?.Prefab == null || (!anywhere && !item.In(plan.Country)) || item.MinLevel > plan.Level) continue;
                 if (only != null && System.Array.IndexOf(only, item.Id) < 0) continue;
                 if (except != null && except.Contains(item.Id)) continue;
-                if ((item.Areas & allowed) == 0) continue;
-                if (!item.UsesZone(zone.Kind) || !zone.Fits(item.Footprint, item.Height)) continue;
+                var boils = plan.Special == SpecialStage.Kettles && only == null && System.Array.IndexOf(Kettles, item.Id) >= 0;
+                if (!boils && !anywhere && (item.Areas & allowed) == 0) continue;
+                if (!(item.UsesZone(zone.Kind) || (boils && zone.Kind is ZoneKind.Shelf or ZoneKind.Inside or ZoneKind.Top)) || !zone.Fits(item.Footprint, item.Height)) continue;
                 perMap.TryGetValue(item.Id, out var n);
-                if (n >= item.MaxPerMap) continue;
+                if (!boils && n >= item.MaxPerMap && (only == null || only.Length > 1)) continue;   // (the one a job asks for: as many as it asks)
                 options.Add(item);
                 // the same thing over and over gets rarer; a top-up (hungry) goes for the power-hungry ones
-                weights.Add(item.Weight / (1f + n * 0.35f) * (hungry ? item.Watts + 50f : 1f));
+                weights.Add(boils ? 40f * (hungry ? item.Watts + 50f : 1f) : item.Weight / (1f + n * 0.35f) * (hungry ? item.Watts + 50f : 1f));
             }
             if (options.Count == 0) return false;
+            // ... and where one of them fits, hardly anything else does; where none does, the place mostly stays empty
+            if (plan.Special == SpecialStage.Kettles && only == null && !options.Exists(o => System.Array.IndexOf(Kettles, o.Id) >= 0) && random.NextDouble() < 0.97) return false;
+            if (plan.Special == SpecialStage.Kettles && only == null && random.NextDouble() < 0.98)
+                for (var i = options.Count - 1; i >= 0; i--)
+                    if (System.Array.IndexOf(Kettles, options[i].Id) < 0 && options.Exists(o => System.Array.IndexOf(Kettles, o.Id) >= 0)) { options.RemoveAt(i); weights.RemoveAt(i); }
             var pick = options[MapGenerator.Pick(weights, random)];
             if (!zone.TryPlace(pick.Footprint, pick.Height, random, out var p, out var rot)) return false;
             build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Item, Prefab = pick.Prefab, Position = p, Rotation = rot, Room = room.Index, Watts = pick.Watts, Id = pick.Id });
-            build.TotalWatts += pick.Watts;
+            if (!room.Powered) build.TotalWatts += pick.Watts;
             perMap[pick.Id] = perMap.TryGetValue(pick.Id, out var c) ? c + 1 : 1;
             return true;
         }
@@ -1610,18 +2059,20 @@ namespace CoOpHorror.Map
             foreach (var c in library.Creatures)
             {
                 if (c?.Prefab == null || c.MinLevel > plan.Level) continue;
+                if (plan.Special == SpecialStage.Spiders && c.Id != SpiderId) continue;
                 (c.Disguised ? disguised : walkers).Add(c);
             }
+            var strange = plan.Special == SpecialStage.Kettles ? KettleId : null;   // the first one belongs to the stage
             // walkers start in the rooms farthest from the ship and patrol a random walk through the doorways
             var starts = new List<PlanRoom>();
-            foreach (var r in plan.Rooms) if (!r.IsSide && r.Depth >= 2 && r.Depth != int.MaxValue) starts.Add(r);
-            if (starts.Count == 0) foreach (var r in plan.Rooms) if (!r.Entrance && !r.IsSide) starts.Add(r);
+            foreach (var r in plan.Rooms) if (!r.IsSide && !r.Powered && r.Depth >= 2 && r.Depth != int.MaxValue) starts.Add(r);
+            if (starts.Count == 0) foreach (var r in plan.Rooms) if (!r.Entrance && !r.IsSide && !r.Powered) starts.Add(r);
             MapGenerator.Shuffle(starts, random);
             starts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
             for (var i = 0; i < plan.Def.Creatures && walkers.Count > 0 && starts.Count > 0; i++)
             {
                 var weights = new List<float>();
-                foreach (var w in walkers) weights.Add(w.Weight);
+                foreach (var w in walkers) weights.Add(strange != null && i == 0 ? (w.Id == strange ? 1f : 0f) : w.Weight);
                 var entry = walkers[MapGenerator.Pick(weights, random)];
                 var start = starts[i % starts.Count];
                 var route = new List<int> { start.Index };
@@ -1633,7 +2084,7 @@ namespace CoOpHorror.Map
                     {
                         var d = plan.Doors[id];
                         var other = d.A == at.Index ? d.B : d.A;
-                        if (other < 0 || plan.Rooms[other].Entrance) continue;
+                        if (other < 0 || plan.Rooms[other].Entrance || plan.Rooms[other].Powered) continue;
                         next.Add(other);
                     }
                     if (next.Count == 0) break;
@@ -1646,6 +2097,7 @@ namespace CoOpHorror.Map
             for (var i = 0; i < plan.Def.DisguisedCreatures && disguised.Count > 0; i++)
             {
                 var entry = disguised[random.Next(disguised.Count)];
+                if (random.NextDouble() < PoseShare && PosesAsBig(library, plan, build, placed, starts, entry, random)) continue;
                 var done = false;
                 foreach (var room in starts)
                 {
@@ -1665,6 +2117,34 @@ namespace CoOpHorror.Map
                     }
                 }
             }
+        }
+
+        // Half of the disguised pose as one of the big appliances instead of the desk fan, standing where that one could.
+        public const double PoseShare = 0.5;
+        private static bool PosesAsBig(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed, List<PlanRoom> rooms, CreatureEntry entry, System.Random random)
+        {
+            var big = new List<int>();
+            for (var i = 0; i < library.Items.Length; i++)
+            {
+                var item = library.Items[i];
+                if (item?.Prefab == null || item.Watts < CoOpHorror.Gameplay.TempMonster.BigWatts || !item.In(plan.Country) || item.MinLevel > plan.Level) continue;
+                if (item.UsesZone(ZoneKind.Top)) big.Add(i);
+            }
+            MapGenerator.Shuffle(big, random);
+            foreach (var index in big)
+            {
+                var item = library.Items[index];
+                foreach (var room in rooms)
+                    foreach (var piece in placed[room.Index])
+                        foreach (var zone in piece.Zones)
+                        {
+                            if (zone.Kind != ZoneKind.Top || (item.Areas & zone.AllowedIn(room.Area)) == 0) continue;
+                            if (!zone.TryPlace(item.Footprint, item.Height, random, out var p, out var rot)) continue;
+                            build.Spawns.Add(new NetSpawn { Kind = SpawnKind.DisguisedCreature, Prefab = entry.Prefab, Position = p, Rotation = rot, Room = room.Index, Id = entry.Id, Route = new List<int> { room.Index }, Pose = index });
+                            return true;
+                        }
+            }
+            return false;
         }
 
         // A walkable point in a room: its centre, or just inside its first doorway when the centre is a hole.

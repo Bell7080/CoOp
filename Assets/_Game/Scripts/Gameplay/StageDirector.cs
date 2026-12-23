@@ -16,9 +16,13 @@ namespace CoOpHorror.Gameplay
     // the countdown runs -> escape. (StagePhase.Blackout is no longer entered; kept for the enum's order.)
     // Everyone dead at any point is a defeat. Players left outside when the ship leaves lose their link to the
     // ship's power and slowly die. Every peer applies the matching lighting from the replicated phase.
+    // Everyone left behind costs the team a rescue fee at the shop (RescueFee); nobody's fee is forgiven: a player
+    // the team cannot pay for starts the next stage at half health.
+    // A defeat plays out for DefeatScene seconds, then the results are shown (StageScreens) until the host starts
+    // over or RestartAfter runs out: a new run in the same room, from stage 1 (ShopFlow.ServerNewRun).
     // A few seconds after the escape the ship docks at the shop (ShopFlow, StagePhase.Shop): everyone, the dead
     // and the left-behind too, is brought there; the depart button starts the next stage with the money kept.
-    public sealed class StageDirector : NetworkBehaviour
+    public sealed partial class StageDirector : NetworkBehaviour
     {
         public const float LaunchWait = 10f;           // countdown when pressed before everyone is aboard
         public const float LaunchWhenAllAboard = 3f;   // shortened to this once every living player is aboard
@@ -79,7 +83,8 @@ namespace CoOpHorror.Gameplay
         public bool HasUpgrade(ShipUpgrade upgrade) => IsSpawned && (Ship.Value & (byte)upgrade) != 0;
         public static bool Has(ShipUpgrade upgrade) => Instance != null && Instance.HasUpgrade(upgrade);
         // Watts per dollar at the transmitter and at take-off (the efficient exchanger: 8 instead of 10).
-        public static int Rate => Has(ShipUpgrade.Exchanger) ? ExchangerWattsPerDollar : WattsPerDollar;
+        // On a cursed stage (the shop's capsule) half as many buy the same dollar.
+        public static int Rate => (Has(ShipUpgrade.Exchanger) ? ExchangerWattsPerDollar : WattsPerDollar) / (Instance != null && Instance.IsSpawned && Instance.Cursed.Value ? 2 : 1);
 
         public void ServerAddUpgrade(ShipUpgrade upgrade)
         {
@@ -108,11 +113,64 @@ namespace CoOpHorror.Gameplay
             CoOpHorror.UI.ItemHud.Notice(GameText.Get("ship.hornHeard"), false);
         }
 
+        // ---------- left behind (D6) ----------
+
+        public const int RescueFeePerStage = 15;
+        public int RescueFee => RescueFeePerStage * Mathf.Max(1, Level.Value);
+        public readonly NetworkVariable<byte> RescueCount = new(0);    // the shop's receipt: how many were fetched
+        public readonly NetworkVariable<byte> RescueUnpaid = new(0);   // ... and for how many the money ran out
+        private readonly System.Collections.Generic.List<ulong> leftBehind = new(); // host: who was outside at take-off
+
+        // Host, on arrival in the shop.
+        public void ServerSettleRescue()
+        {
+            if (!IsServer) return;
+            byte count = 0, unpaid = 0;
+            foreach (var p in PlayerHealth.All)
+            {
+                if (p == null || !p.IsSpawned || !leftBehind.Contains(p.OwnerClientId)) continue;
+                count++;
+                if (ServerSpend(RescueFee)) continue;
+                unpaid++;
+                p.HalfStart.Value = true;
+            }
+            ServerMakeTitles();
+            leftBehind.Clear();
+            RescueCount.Value = count;
+            RescueUnpaid.Value = unpaid;
+            if (count > 0) Debug.Log($"[ElecMole] Rescue: {count} left behind at ${RescueFee} each, {unpaid} unpaid, ${Money.Value} left");
+        }
+
+        // ---------- defeat (D7) ----------
+
+        public const float DefeatScene = 6f;     // seconds before the results come up
+        public const float RestartAfter = 20f;   // ... and from then until the run starts over by itself
+        public readonly NetworkVariable<double> DefeatAt = new(0d);
+        public float DefeatElapsed => IsSpawned && Phase.Value == StagePhase.Defeat ? (float)(NetTime - DefeatAt.Value) : 0f;
+        public bool DefeatResults => IsSpawned && Phase.Value == StagePhase.Defeat && DefeatElapsed >= DefeatScene;
+
+        private void ServerDefeat(string why)
+        {
+            DefeatAt.Value = NetTime;
+            ServerMakeTitles();
+            Phase.Value = StagePhase.Defeat;
+            ServerDischargeAll(); // the building dies with them
+            Debug.Log("[ElecMole] Defeat: " + why);
+        }
+
+        // Host only: the results' "start over" button.
+        public bool ServerStartOver()
+        {
+            if (!IsServer || !DefeatResults) return false;
+            ShopFlow.ServerNewRun();
+            return true;
+        }
+
         private float[] roomIntensity;
         private float sunIntensity;
         private Color ambient;
         private bool initialized;
-        private bool? appliedDark;
+        private bool? appliedDark, emergencyOn;
         private float nextDrain;
 
         public double NetTime => NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
@@ -122,6 +180,7 @@ namespace CoOpHorror.Gameplay
         {
             Instance = this;
             Aboard = new NetworkList<ulong>();
+            Titles = new NetworkList<StageTitle>();
             roomIntensity = new float[RoomLights != null ? RoomLights.Length : 0];
             for (var i = 0; i < roomIntensity.Length; i++) roomIntensity[i] = RoomLights[i] != null ? RoomLights[i].intensity : 0f;
             sunIntensity = Sun != null ? Sun.intensity : 0f;
@@ -132,12 +191,14 @@ namespace CoOpHorror.Gameplay
         public override void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            Noise.Server -= OnServerNoise;
             ApplyLighting(false);
             base.OnDestroy();
         }
 
         public override void OnNetworkSpawn()
         {
+            Job.OnValueChanged += OnJobChanged;
             if (!IsServer) return;
             Phase.Value = StagePhase.Exploring;
             IntroStart.Value = NetworkManager.ServerTime.Time + 0.5d;
@@ -148,14 +209,22 @@ namespace CoOpHorror.Gameplay
             CarryMoney = 0;
             Ship.Value = CarryShip;
             CarryShip = 0;
+            ServerReadCarry();
             RescueReadyAt.Value = 0d;
             HornReadyAt.Value = 0d;
             ShopAt.Value = 0d;
+            DefeatAt.Value = 0d;
+            RescueCount.Value = RescueUnpaid.Value = 0;
+            leftBehind.Clear();
             Aboard.Clear();
+            launchedBy = ulong.MaxValue;
+            ServerResetVoltage();
         }
 
         public override void OnNetworkDespawn()
         {
+            Noise.Server -= OnServerNoise;
+            Job.OnValueChanged -= OnJobChanged;
             appliedDark = null;
             ApplyLighting(false);
         }
@@ -193,9 +262,10 @@ namespace CoOpHorror.Gameplay
         public bool LaunchReady => IsSpawned && Phase.Value == StagePhase.Exploring && Transmitter.Instance != null && Transmitter.Instance.IsFull;
 
         // Launch pressed: the transmitter fires, the facility blacks out, the countdown starts.
-        public bool ServerArmLaunch()
+        public bool ServerArmLaunch(PlayerInteractor by = null)
         {
             if (!IsServer || !LaunchReady) return false;
+            launchedBy = by != null ? by.OwnerClientId : ulong.MaxValue;
             Transmitter.Instance.ServerFire();
             ServerDischargeAll();
             LaunchAt.Value = NetTime + LaunchWait;
@@ -207,17 +277,46 @@ namespace CoOpHorror.Gameplay
         {
             if (IsSpawned && IsServer) ServerTick();
             var phase = IsSpawned ? Phase.Value : StagePhase.Exploring;
-            var dark = phase == StagePhase.Blackout || phase == StagePhase.Launching || phase == StagePhase.Escaped;
+            var dark = phase is StagePhase.Blackout or StagePhase.Launching or StagePhase.Escaped or StagePhase.Defeat;
             if (appliedDark != dark) ApplyLighting(dark);
-            if (dark && EmergencyLights != null)
+            UpdateGrid();
+            // the surge (voltage tier 4) lights the emergency lamps before any blackout does
+            var emergency = dark || CurrentTier >= 4;
+            if (EmergencyLights != null && emergencyOn != emergency)
+            {
+                emergencyOn = emergency;
+                foreach (var light in EmergencyLights) if (light != null) light.enabled = emergency;
+            }
+            if (emergency && EmergencyLights != null)
                 foreach (var light in EmergencyLights)
                     if (light != null) light.intensity = 0.35f + Mathf.PingPong(Time.time * 0.8f + light.transform.position.x, 0.25f);
+        }
+
+        // Whoever joins the room while the others are shopping spawns at the old ship: brought over like the rest were.
+        private float nextFetch;
+        private void ServerFetchToShop()
+        {
+            var area = ShopArea.Instance;
+            if (area == null || Time.time < nextFetch) return;
+            nextFetch = Time.time + 1f;
+            for (var i = 0; i < PlayerHealth.All.Count; i++)
+            {
+                var p = PlayerHealth.All[i];
+                if (p == null || !p.IsSpawned || p.IsDead.Value || !InShip(p.transform.position)) continue;
+                var (position, yaw) = area.Arrival(i);
+                p.ServerTeleport(position, yaw);
+            }
         }
 
         private void ServerTick()
         {
             var phase = Phase.Value;
-            if (phase == StagePhase.Defeat || phase == StagePhase.Shop) return;
+            if (phase == StagePhase.Shop) { ServerFetchToShop(); return; }
+            if (phase == StagePhase.Defeat)
+            {
+                if (NetTime >= DefeatAt.Value + DefeatScene + RestartAfter) ShopFlow.ServerNewRun();
+                return;
+            }
 
             var anyPlayer = false;
             var anyAlive = false;
@@ -241,17 +340,21 @@ namespace CoOpHorror.Gameplay
                 if (Time.time < nextDrain) return;
                 nextDrain = Time.time + DrainInterval;
                 foreach (var p in PlayerHealth.All)
-                    if (p != null && p.IsSpawned && !p.IsDead.Value && IsLeftBehind(p)) p.ServerDrain(LeftBehindDrainPerTick);
+                {
+                    if (p == null || !p.IsSpawned || p.IsDead.Value || !IsLeftBehind(p)) continue;
+                    if (leftBehind.Contains(p.OwnerClientId)) p.ServerDrain(LeftBehindDrainPerTick);
+                    else Aboard.Add(p.OwnerClientId); // joined the room after the ship had left: along for the ride
+                }
                 return;
             }
 
             if (anyPlayer && !anyAlive)
             {
-                Phase.Value = StagePhase.Defeat;
-                Debug.Log("[ElecMole] Defeat: everyone is discharged");
+                ServerDefeat("everyone is discharged");
                 return;
             }
 
+            if (phase == StagePhase.Exploring) { ServerTickVoltage(); ServerTickJob(); }
             if (phase != StagePhase.Launching) return;
             if (allAliveAboard && LaunchAt.Value > NetTime + LaunchWhenAllAboard) LaunchAt.Value = NetTime + LaunchWhenAllAboard;
             if (NetTime < LaunchAt.Value) return;
@@ -264,20 +367,28 @@ namespace CoOpHorror.Gameplay
                 Aboard.Add(p.OwnerClientId);
                 aliveAboard++;
             }
+            var bodies = 0;
             // Bodies carried aboard come back in the ship's surge right before launch.
             foreach (var body in Corpse.Bodies)
             {
                 if (body == null || !body.IsSpawned || !InShip(body.transform.position)) continue;
                 var player = body.Player;
                 if (player == null || !player.IsDead.Value || IsAboard(player.OwnerClientId)) continue;
+                // the power still in the body is cashed in like the tanks below
+                var held = Mathf.FloorToInt(body.ServerTakePower());
+                bodies += held;
+                ServerAddMoney(held / Rate);
                 player.ServerRevive(body.transform.position + Vector3.up * 1.05f, LaunchReviveHealth, true);
                 Aboard.Add(player.OwnerClientId);
                 aliveAboard++;
             }
+            leftBehind.Clear();
+            foreach (var p in PlayerHealth.All)
+                if (p != null && p.IsSpawned && !IsAboard(p.OwnerClientId)) leftBehind.Add(p.OwnerClientId);
             if (ShipDoor != null) ShipDoor.ServerClose();
             // Settlement: what the transmitter sent plus the power the survivors carry in their tanks; the
             // tanks are also exchanged for money.
-            var earned = Transmitter.Instance != null ? Transmitter.Instance.StoredWatts : 0;
+            var earned = bodies + (Transmitter.Instance != null ? Transmitter.Instance.StoredWatts : 0);
             foreach (var p in PlayerHealth.All)
                 if (p != null && p.IsSpawned && IsAboard(p.OwnerClientId) && p.TryGetComponent<PlayerNose>(out var tank))
                 {
@@ -287,9 +398,11 @@ namespace CoOpHorror.Gameplay
                 }
             Earned.Value = earned;
             if (Transmitter.Instance != null) Transmitter.Instance.ServerFinish();
-            Phase.Value = aliveAboard > 0 ? StagePhase.Escaped : StagePhase.Defeat;
-            if (aliveAboard > 0) ShopAt.Value = NetTime + ShopDelay;
             Debug.Log($"[ElecMole] Ship left with {aliveAboard} living player(s) aboard");
+            if (aliveAboard == 0) { ServerDefeat("the ship left empty"); return; }
+            ServerSettleJob();
+            Phase.Value = StagePhase.Escaped;
+            ShopAt.Value = NetTime + ShopDelay;
         }
 
         private void ApplyLighting(bool dark)
@@ -299,6 +412,7 @@ namespace CoOpHorror.Gameplay
             if (RoomLights != null)
                 for (var i = 0; i < RoomLights.Length && i < roomIntensity.Length; i++)
                     if (RoomLights[i] != null) RoomLights[i].enabled = !dark;
+            emergencyOn = null;   // (Update puts them right)
             if (EmergencyLights != null)
                 foreach (var light in EmergencyLights) if (light != null) light.enabled = dark;
             if (Sun != null) Sun.intensity = dark ? sunIntensity * 0.15f : sunIntensity;

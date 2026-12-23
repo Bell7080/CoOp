@@ -11,6 +11,9 @@ namespace CoOpHorror.Gameplay
 
         public Renderer Lamp;
 
+        // Where the ship's radio comes out: just above the microphone's lamp (the object's own pivot is the ship's).
+        public Vector3 SpeakerPoint => (Lamp != null ? Lamp.bounds.center : transform.position) + Vector3.up * 0.6f;
+
         private MaterialPropertyBlock block;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 

@@ -39,7 +39,7 @@ namespace CoOpHorror.UI
         private Canvas canvas;
         private Material outline, outlineMask, shardMaterial;
         private MaterialPropertyBlock block;
-        private readonly RaycastHit[] sight = new RaycastHit[16];
+        private readonly RaycastHit[] sight = new RaycastHit[128];
         public static void Ensure()
         {
             if (instance == null) new GameObject("ItemFeedback").AddComponent<ItemFeedback>();

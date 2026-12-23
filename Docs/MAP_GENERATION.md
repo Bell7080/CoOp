@@ -7,14 +7,14 @@ is the only fixed part of the scene.
 ## Flow (network)
 
 1. The host's `StageMap` (scene NetworkObject `Proto_StageMap`) draws a **seed**, a **country**
-   (Korea / Japan / China / USA, random unless `StageMap.NextCountry` is set) and a **difficulty**
-   (`clamp(StageMap.NextLevel, 1, 5)`, the stage number). They are NetworkVariables; `Generation` is written
+   (Korea / Japan / China / USA, random unless `StageMap.NextCountry` is set), a **difficulty** (the stage number; the
+   table below stops at 5, `StageCurve` goes on from there) and, from stage 3 with 20 %, a **special stage**. They are NetworkVariables; `Generation` is written
    last and tells clients the rest has arrived.
 2. Every peer runs `MapGenerator.Plan` (deterministic: same seed, same plan) and `MapBuilder.Build`
    (floors, walls, pits, decks, ramps, bridges, furniture, all local and static), then rebuilds the NavMesh
    on the ship map's `NavMeshSurface`.
 3. Only the host spawns the networked things from `MapBuild.Spawns`: appliances, ceiling lamps, CCTV cameras,
-   swing doors, wardrobes, the supply station, the crank and the creatures (with their batteries).
+   swing doors, wardrobes, the supply station and the creatures (with their batteries).
    Lamps and cameras carry `MapPlaced`, so each peer configures them (lamp colour, camera number, name, room
    bounds, default yaw) from its own plan.
 4. The transmitter requirement (`Required`) is a share of the watts on the map (`LevelDef.RequiredShare`,
@@ -32,8 +32,15 @@ Dev tools: restart = same level, new map; "next level" = level + 1; "other count
   around a 2.4 x 2.4 island, one full bridge and one half bridge).
 - Merged 2x1 rooms (`BigRooms`), corridors (`CorridorShare`), a randomized spanning tree of doorways plus
   `ExtraLoops`; `DoorChance` of the doorways get swing doors.
-- Pits (`PitRooms`): holes 12 m deep (falling below -20 kills), L-shaped from level 3. `CorridorGaps`
-  break a corridor arm and leave a 1.2 m bridge.
+- Pits (`PitRooms`): holes 12 m deep (falling below -20 kills), L-shaped from level 3. The walkway round one is
+  1.7 m wide along walls with a doorway (and along one wall between two opposite doorways), 1.2 m elsewhere;
+  nothing stands on it and guard rails sit right at the edge, so a creature (1 m wide) gets past. `CorridorGaps`
+  break a corridor arm and leave a 1.4 m bridge.
+- Guard rails (`MapBuilder.Rail`) are solid exactly as drawn: posts, a mid bar at 0.55 m, a top bar at 1 m, nothing
+  between. Standing and crouched players are stopped, a player lying flat gets under the mid bar (and hangs on the edge
+  of a pit), and so do things on the floor. Creatures stay out because the bars leave the bake no headroom.
+- Decks are reached over a sloped grating gangway (`MapBuilder.Ramp`), solid as drawn. `MapGenerator.RampFoot` keeps
+  the floor at its low end free, and the side beams start 1.2 m up so that one can step on from the side.
 - Side rooms: some single rooms are split by a partition with an inner doorway. Every bath is one: a
   2.4 x 1.3 m room at one end of the strip behind a bedroom, office, restaurant or shop (never a whole cell),
   its doorway near one end so the toilet and basin stand together; the rest of the strip is a closet with its
@@ -45,11 +52,11 @@ Dev tools: restart = same level, new map; "next level" = level + 1; "other count
 
 | Level | Grid | Pits | Tall halls | Corridor gaps | Creatures (disguised) | Cameras |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 4 x 3 | 0 | 0 | 0 | 1 (0) | 6 |
-| 2 | 5 x 3 | 2 | 0 | 0 | 2 (0) | 7 |
-| 3 | 5 x 4 | 3 | 1 | 1 | 2 (1) | 8 |
-| 4 | 6 x 4 | 4 | 2 | 2 | 3 (1) | 8 |
-| 5 | 6 x 5 | 5 | 3 | 3 | 4 (2) | 8 |
+| 1 | 6 x 4 | 0 | 0 | 0 | 1 (0) | 6 |
+| 2 | 7 x 4 | 2 | 0 | 0 | 2 (0) | 7 |
+| 3 | 8 x 5 | 3 | 1 | 1 | 2 (1) | 8 |
+| 4 | 8 x 6 | 4 | 2 | 2 | 3 (1) | 8 |
+| 5 | 10 x 6 | 5 | 2 | 3 | 4 (2) | 8 |
 
 Lamps get sparser with the level (1.6 → 0.9 per cell).
 
@@ -90,17 +97,47 @@ share one `Area`.
 `ElecMolePatchProps.cs` is the same for the patch.gg models: the clinic and the tyre workshop everywhere, the smoking room
 and the games room in the USA. `SinglePieces` / `SinglePatchPieces` list what a room never has two of.
 
+### Order and tidiness (v0.27.0)
+
+- `MapBuilder.Furnish` first gives every room its set pieces and `Must` furniture, then puts the wardrobes the level asks
+  for against a free wall (`ClosetRank`: bedrooms and living rooms, then offices, dining rooms and halls, then storage,
+  shops and utility rooms), then the optional furniture.
+- Pieces go next to a neighbour or into a corner when there is room (`snug`), so the middle of a 5 m room stays free.
+- In rooms of fewer than 4 cells only 55 % of the accessories that hold nothing and open nothing are placed, and never the
+  same one twice. Furniture with item zones, doors or drawers and lure furniture is never thinned out.
+
+### What else is placed
+
+- `Vaults`: from level 2, 1 or 2 rooms behind a `PowerGate` (300 W opens it), with a big appliance inside. Never on the way
+  to anything the round needs.
+- One `BreakerPanel` per district, `PowerPuddle` surfaces on wet floors, one overcharged appliance per map.
+- If the way on foot from a creature's start room to the ship is cut (pits), the host starts it in the farthest room that does
+  lead there (`StageMap.ServerFreeStart`).
+
 ## Dressing (MapDecor)
 
-After the NavMesh bake every peer runs `MapDecor.Dress`: wall pieces (pictures, clocks, fuse boxes, vents, tools),
+Before the NavMesh bake every peer runs `MapDecor.Dress`: wall pieces (pictures, clocks, fuse boxes, vents, tools),
 small things along the walls, pipes and ducts under the 4 m ceilings, riser pipes, rugs, and decals (cracks, leaks,
-mould, torn wallpaper, footprints). Nothing of it has a collider or a network object. It has its own seeded random,
-so the layout, the items and the NavMesh of a seed do not depend on it. Pieces stay off doorways, CCTV cameras,
-the supply station, wardrobes, holes and whatever furniture stands there.
+mould, torn wallpaper, footprints). None of it is a network object, and all of it except the decals is solid: each
+prefab carries its own render meshes as colliders. It has its own seeded random, so the layout and the items of a seed do
+not depend on it. Pieces stay off doorways, CCTV cameras, the supply station, wardrobes, holes, whatever furniture
+stands there and the places of the things the host spawns later (`Spawned`), with 0.9 m free in front of what opens.
+
+- Creatures walk around the dressing. Pieces taller than 6 cm on the floor, risers, and boxes that stick out of a wall by
+  more than 15 cm below 2 m go under `DecorSolid` (not walkable in the bake), the rest under `Decor` (not in the bake).
+- A solid piece needs 1.35 m of free floor in front (`WayPast`) and must not part floor that was one before (`CutsOff`: a
+  25 cm grid over 3 m around it, flooded with and without the piece). If a piece blocks something, move or drop the
+  placement, never the collider.
+- Pieces lower than 27 cm (`Climbed`) can be walked over. They have nothing but their own wall within 0.9 m
+  (`OpenAround`, `NearLow`), so there is no nook behind them that only a jump leads out of.
+- The torn hull and rubble at the ship's door (`ShipImpactBreach`, in the scene) are solid. Furniture and dressing keep
+  off them, and they end before the first side doorways, 1.5 m from the hull.
 
 - `ElecMoleDecorKit.cs` makes `MapLibrary.Decor` (one row per piece: rooms, countries, weight, height on the wall),
   `Decals` (textures in `Art/Decals`, shader `CoOp/MapDecal`, which multiplies the surface under it) and `LampLooks`.
-- How much goes into each kind of room is at the top of `MapDecor.Dress`.
+- How much goes into each kind of room is at the top of `MapDecor.Dress`. In rooms of fewer than 4 cells (v0.27.0) that is
+  less: about 2 wall pieces per cell and at most one small thing on the floor, all of it within 1.6 m of one spot per
+  room (`Ctx.Mess`), close to the wall and turned by no more than 12 degrees. Tall halls keep what they had.
 - `LampLooks` only changes the shade of the networked ceiling lamps per country and room (`StageMap.Configure`); the
   lamp, its light and its power work as before.
 

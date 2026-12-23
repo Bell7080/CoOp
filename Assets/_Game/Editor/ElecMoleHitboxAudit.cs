@@ -38,6 +38,8 @@ namespace CoOpHorror.Editor
             foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { folder }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
+                // a film of light on the floor, nothing you could bump into: a trigger on purpose
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<CoOpHorror.Gameplay.PowerPuddle>() != null) continue;
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path));
                 go.hideFlags = HideFlags.DontSave;
                 go.transform.position = new Vector3(5000f, 5000f, 5000f);

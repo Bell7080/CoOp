@@ -58,7 +58,7 @@ namespace CoOpHorror.Localization
             // HUD
             ["hud.health"] = "체력 {0} / {1}",
             ["hud.healthLabel"] = "HP",
-            ["hud.controls"] = "WASD 이동 · Shift 달리기 · Ctrl 웅크리기(숨기) · Space 점프 · 좌클릭 코 뻗기(꾹: 전력 흡수) · 우클릭 꾹: 전력 주입(송신기·가전·전등·CCTV) · 1~4 소모품 고르기 · R 소모품 쓰기 · 우클릭: 괴물 방전(방전 코) · V 무전 · F 손전등 · Tab 꾹: 지도 · F1 개발 도구",
+            ["hud.controls"] = "WASD 이동, Shift 달리기 · Space 점프, Ctrl 웅크리기(숨기) · Z / C 고개 기울이기 · 좌클릭 코 뻗기(꾹: 전력 흡수) · 흡수 중 Shift: 두 배로 빠르고 시끄럽게 · 우클릭 꾹: 전력 주입 · 우클릭: 괴물 방전(방전 코) · E 가구 작동, 동료 끌어올리기 · 휠 꾹: 코로 가리키기 · 숨어서 Shift: 숨 참기 · 1~4 소모품 고르기, R 쓰기 · V 무전, F 손전등 · Tab 꾹: 지도(클릭: 표시) · F1 개발 도구",
             ["hud.discharged"] = "방전되었습니다 — 유령이 되어 동료를 관전합니다",
             ["hud.cursorFree"] = "커서 해제됨 — 게임 화면을 클릭하면 조작으로 돌아갑니다",
             ["hud.scoreLine"] = "플레이어 {0}{1}   체력 {2}",
@@ -215,8 +215,6 @@ namespace CoOpHorror.Localization
             ["transmitter.exchangeRate"] = "목표 달성 — 출발 가능 · 더 넣는 전력은 {0}W당 $1로 환전",
             ["settle.exchange"] = "목표 달성 · 출발 가능 · 남는 전력 환전 (팀 돈 ${0})",
             ["hud.money"] = "팀 돈 ${0}",
-            ["item.crank"] = "발전기 손잡이",
-            ["item.crankInfo"] = "우주선 발전기에서 떨어져 나온 손잡이. 어딘가에 쓸 데가 있을지도…",
             ["dev.restart"] = "빠른 재시작",
             ["interact.drainTransmitter"] = "[좌클릭 꾹] 송신기 전력 빼내기 ({0}W)",
             ["settle.ready"] = "가득 참 · 출발 버튼으로 출발",
@@ -381,6 +379,7 @@ namespace CoOpHorror.Localization
             if (Korean.TryGetValue(key, out var fallback)) return fallback;
             if (ApplianceKorean.TryGetValue(key, out var appliance)) return appliance;
             if (ShopKorean.TryGetValue(key, out var shop)) return shop;
+            if (StageKorean.TryGetValue(key, out var stage)) return stage;
             Debug.LogWarning($"Missing text key: {key}");
             return key;
         }

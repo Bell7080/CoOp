@@ -31,6 +31,9 @@ namespace CoOpHorror.Player
         // Permanent max-health upgrades from the shop (health boosters, gacha prizes). Kept across stages.
         public readonly NetworkVariable<int> HealthBonus = new(0);
 
+        // Left behind and not paid for (StageDirector.ServerSettleRescue): starts the next stage at half health.
+        public readonly NetworkVariable<bool> HalfStart = new(false);
+
         // This player's health cap: MaxHealth plus the shop upgrades.
         public int Max => MaxHealth + (IsSpawned ? HealthBonus.Value : 0);
 
@@ -127,12 +130,17 @@ namespace CoOpHorror.Player
         }
 
         // Server only. Returns true when the damage was applied.
-        public bool ServerApplyDamage(int amount, Vector3 knockback)
+        // `by`: the creature that did it. If that was the end, the victim sees how (UI/KillScene).
+        public bool ServerApplyDamage(int amount, Vector3 knockback, TempMonster by = null)
         {
             if (!IsServer || !IsSpawned || IsDead.Value || amount <= 0) return false;
             Health.Value = Mathf.Max(0, Health.Value - amount);
             if (knockback != Vector3.zero) KnockbackRpc(knockback);
-            if (Health.Value == 0) Kill(false);
+            if (Health.Value == 0)
+            {
+                Kill(false);
+                if (by != null) KilledRpc(by.Kind, by.IsSpawned ? by.NetworkObjectId : 0ul, by.transform.position);
+            }
             return true;
         }
 
@@ -164,7 +172,8 @@ namespace CoOpHorror.Player
             var body = Body;
             if (body != null && body.IsSpawned) body.NetworkObject.Despawn(true);
             ReviveCharge.Value = 0;
-            Health.Value = Max;
+            Health.Value = HalfStart.Value ? Mathf.Max(1, Max / 2) : Max;
+            HalfStart.Value = false;
             IsDead.Value = false;
             if (TryGetComponent<PlayerNose>(out var nose)) { nose.ServerDetach(); nose.ServerTake(nose.Energy.Value); }
             if (TryGetComponent<PlayerFlashlight>(out var torch)) torch.On.Value = false;
@@ -200,11 +209,13 @@ namespace CoOpHorror.Player
             reviving = true;
             var body = Body;
             var yaw = transform.eulerAngles.y;
+            var watts = 0f;
             if (body != null && body.IsSpawned)
             {
                 if (atBody) position = body.transform.position + Vector3.up * 1.05f;
                 yaw = body.transform.eulerAngles.y;
                 body.ServerReleaseAll();
+                watts = body.ServerTakePower();
                 body.NetworkObject.Despawn(true);
             }
             RespawnRpc(position, yaw);
@@ -215,17 +226,21 @@ namespace CoOpHorror.Player
             ReviveCharge.Value = 0;
             Health.Value = Mathf.Clamp(health, 1, Max);
             IsDead.Value = false;
+            if (watts > 0f && TryGetComponent<PlayerNose>(out var nose)) nose.ServerAdd(watts); // what was still in the body
         }
 
         private void Kill(bool fell)
         {
             if (IsDead.Value) return;
+            var left = TryGetComponent<PlayerNose>(out var nose) ? nose.Energy.Value : 0f; // (dying empties the tank)
+            StageTally.Of(OwnerClientId).Deaths++;
+            if (StageDirector.Instance != null) StageDirector.Instance.ServerPlayerDown();
             IsDead.Value = true;
             ReviveCharge.Value = 0;
-            SpawnBody(fell);
+            SpawnBody(fell, left);
         }
 
-        private void SpawnBody(bool fell)
+        private void SpawnBody(bool fell, float watts)
         {
             if (CorpsePrefab == null) return;
             var old = Body;
@@ -236,7 +251,16 @@ namespace CoOpHorror.Player
             var corpse = go.GetComponent<Corpse>();
             corpse.PlayerObjectId.Value = NetworkObjectId;
             corpse.PlayerClientId.Value = OwnerClientId;
+            corpse.Power.Value = watts;
             go.GetComponent<NetworkObject>().Spawn(true);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void KilledRpc(CreatureKind kind, ulong killer, Vector3 at)
+        {
+            TempMonster m = null;
+            if (killer != 0ul && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(killer, out var o)) m = o.GetComponent<TempMonster>();
+            CoOpHorror.UI.KillScene.Play(kind, m, at);
         }
 
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]

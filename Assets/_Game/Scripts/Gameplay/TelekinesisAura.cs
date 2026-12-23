@@ -26,10 +26,12 @@ namespace CoOpHorror.Gameplay
             return go.AddComponent<TelekinesisAura>();
         }
 
-        private void Awake()
+        // The soft puff everything misty uses (the kettle's steam too).
+        public static Material Mist
         {
-            if (mistMaterial == null)
+            get
             {
+                if (mistMaterial != null) return mistMaterial;
                 // One shared texture/material, generated once; soft irregular edges without new assets.
                 var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "CurrentMist", wrapMode = TextureWrapMode.Clamp };
                 for (var y = 0; y < 64; y++)
@@ -42,7 +44,12 @@ namespace CoOpHorror.Gameplay
                 }
                 texture.Apply(false, true);
                 mistMaterial = new Material(Resources.Load<Shader>("WorldMist")) { name = "CurrentMist", mainTexture = texture };
+                return mistMaterial;
             }
+        }
+
+        private void Awake()
+        {
             var first = true;
             foreach (var r in transform.parent.GetComponentsInChildren<Renderer>())
             {
@@ -68,7 +75,7 @@ namespace CoOpHorror.Gameplay
             var emission = mist.emission; emission.enabled = false;
             var shape = mist.shape; shape.enabled = false;
             var renderer = mist.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = mistMaterial;
+            renderer.sharedMaterial = Mist;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             mist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

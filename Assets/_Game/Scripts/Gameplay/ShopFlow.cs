@@ -27,8 +27,15 @@ namespace CoOpHorror.Gameplay
             stage.Phase.Value = StagePhase.Shop;
             DecoyDevice.ServerClear();
             Gadget.ServerClear();
-            ShopShelfItem.ServerNewVisit();   // 5-8 random goods on the counter, new prices, one on sale, small stocks
+            PowerPuddle.ServerClear();
+            foreach (var body in Corpse.Bodies) if (body != null && body.IsSpawned) body.ServerTakePower(); // (out there, it is lost)
             stage.ShopAt.Value = stage.NetTime; // when we docked (the HUD's welcome line)
+            stage.ServerSettleRescue();         // the fee for everybody who had to be fetched
+            stage.ServerPayBill();              // ... then the electricity
+            // 5-8 random goods on the counter (3 for a team in debt), new prices, one on sale, small stocks
+            ShopShelfItem.ServerNewVisit(stage.BillPaid ? ShopShelfItem.MaxOnShow : StageDirector.UnpaidShelf, stage.Kept.Value);
+            stage.Kept.Value = default;         // (it is on the counter now; something else can be put by)
+            ContractNote.ServerNewVisit(stage.Level.Value + 1);
             var i = 0;
             foreach (var p in new List<PlayerHealth>(PlayerHealth.All))
             {
@@ -52,8 +59,46 @@ namespace CoOpHorror.Gameplay
             departing = true;
             StageDirector.CarryMoney = stage.Money.Value;
             StageDirector.CarryShip = stage.Ship.Value;
+            stage.ServerHandOver();
             StageMap.NextLevel = stage.Level.Value + 1;
             StageMap.NextCountry = null;
+            Runner.Instance.StartCoroutine(DepartNextFrame());
+        }
+
+        // A new room starts a new run: nothing of the one played before it in this program is handed over.
+        public static void ForgetRun()
+        {
+            departing = false;
+            StageDirector.CarryMoney = 0;
+            StageDirector.CarryShip = 0;
+            StageDirector.Carry = default;
+            StageMap.NextLevel = 1;
+            StageMap.NextCountry = null;
+            StageMap.NextSpecial = null;
+            StageMap.NextWanted = 0;
+            StageMap.NextNeedsLamps = StageMap.NextExtra = false;
+        }
+
+        // After a defeat: a new run in the same room. Stage 1, no money, no ship upgrades, and every player loses
+        // their permanent upgrades but the one they chose to keep (UpgradeKeep).
+        public static void ServerNewRun()
+        {
+            var stage = StageDirector.Instance;
+            if (stage == null || !stage.IsServer || departing) return;
+            departing = true;
+            StageDirector.CarryMoney = 0;
+            StageDirector.CarryShip = 0;
+            StageDirector.Carry = default;
+            StageMap.NextWanted = 0;
+            StageMap.NextNeedsLamps = StageMap.NextExtra = false;
+            StageMap.NextLevel = 1;
+            StageMap.NextCountry = null;
+            foreach (var p in PlayerHealth.All)
+            {
+                if (p == null || !p.IsSpawned) continue;
+                p.HalfStart.Value = false;
+                if (p.TryGetComponent<PlayerItems>(out var items)) UpgradeKeep.ServerStartOver(items);
+            }
             Runner.Instance.StartCoroutine(DepartNextFrame());
         }
 
@@ -69,7 +114,8 @@ namespace CoOpHorror.Gameplay
         // The stage starts over in the same room, without reconnecting (also the dev tools' quick restart). Every
         // object placed in the scene is despawned and spawned again (each resets itself in OnNetworkSpawn; the
         // stage map draws a new random map from StageMap.NextLevel/NextCountry), bodies are removed, and every
-        // player is put back at a spawn slot alive, full health, with an empty tank.
+        // player is put back at a spawn slot alive, full health (half for one the team could not pay the rescue fee
+        // for), with an empty tank.
         public static void ServerRestart()
         {
             var nm = NetworkManager.Singleton;

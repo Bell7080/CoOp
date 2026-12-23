@@ -22,7 +22,7 @@ namespace CoOpHorror.Networking
                 // Editor and virtual players can run concurrently under one OS account.
                 options.SetProfile("dev_" + System.Diagnostics.Process.GetCurrentProcess().Id);
 #endif
-                await UnityServices.InitializeAsync(options);
+                await Voice.VoiceServices.StartAsync(options);
             }
             if (!AuthenticationService.Instance.IsSignedIn)
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();

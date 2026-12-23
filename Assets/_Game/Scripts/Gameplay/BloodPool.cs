@@ -25,8 +25,8 @@ namespace CoOpHorror.Gameplay
 
         private static readonly List<BloodPool> All = new();
         private static Material material;
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
-        private static readonly Collider[] Overlaps = new Collider[16];
+        private static readonly RaycastHit[] Hits = new RaycastHit[128];
+        private static readonly Collider[] Overlaps = new Collider[128];
 
         private int n;
         private float cell;
@@ -38,6 +38,10 @@ namespace CoOpHorror.Gameplay
         private float sourceLeft, sourceRate, sourceRadius;
         private float quietFor, rebuildIn, age;
         private bool isSplat;
+        private float stays;                    // a hurt mole's trail: gone after this many seconds (0: it stays)
+        private const float FadeSeconds = 6f;   // drying away at the end of that
+        private float Fade => stays > 0f ? Mathf.Clamp01((stays - age) / FadeSeconds) : 1f;
+        public static int TrailCount { get { var c = 0; foreach (var p in All) if (p != null && p.stays > 0f) c++; return c; } }
         private Mesh mesh;
         private MeshFilter filter;
         private readonly List<Vector3> verts = new();
@@ -55,11 +59,12 @@ namespace CoOpHorror.Gameplay
             => Create(at, 64, 0.045f, litres, seconds, 0.12f, ignore, seed, false);
 
         // A drip landed: added to blood already there, else a small splat of its own.
-        public static void Drip(Vector3 at, float litres, Transform ignore)
+        public static void Drip(Vector3 at, float litres, Transform ignore, float stays = 0f)
         {
             foreach (var pool in All)
                 if (pool != null && pool.Catch(at, litres)) return;
-            Create(at, 12, 0.02f, litres, 0.05f, 0.015f, ignore, Random.Range(0, 100000), true);
+            var splat = Create(at, 12, 0.02f, litres, 0.05f, 0.015f, ignore, Random.Range(0, 100000), true);
+            if (splat != null) splat.stays = stays;
         }
 
         public static void ClearAll()
@@ -197,6 +202,8 @@ namespace CoOpHorror.Gameplay
         private void Update()
         {
             age += Time.deltaTime;
+            if (stays > 0f && age >= stays) { Destroy(gameObject); return; }
+            if (stays > 0f && age > stays - FadeSeconds && (rebuildIn -= Time.deltaTime) <= 0f) { rebuildIn = 0.25f; Rebuild(); return; }
             if (quietFor > 1.5f && sourceLeft <= 0f) return; // settled: nothing to do
             simTime += Mathf.Min(Time.deltaTime, 0.1f);
             var moved = 0f;
@@ -342,7 +349,7 @@ namespace CoOpHorror.Gameplay
             mesh.RecalculateBounds();
         }
 
-        private float Corner(int cx, int cz) => (Wet(cx - 1, cz - 1) + Wet(cx, cz - 1) + Wet(cx - 1, cz) + Wet(cx, cz)) * 0.25f;
+        private float Corner(int cx, int cz) => (Wet(cx - 1, cz - 1) + Wet(cx, cz - 1) + Wet(cx - 1, cz) + Wet(cx, cz)) * 0.25f * Fade;
 
         // A corner of cell i: on the ground, bent to its neighbours' ground where the step is small (so the
         // blood follows slopes and the rounded edge of a step instead of floating off it), raised by the blood.

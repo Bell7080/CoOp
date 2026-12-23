@@ -27,7 +27,11 @@ namespace CoOpHorror.Player
         // Set every frame by PlayerNose.
         [HideInInspector] public float NoseOut;        // 0 = resting, 1 = fully on its goal
         [HideInInspector] public Vector3 NoseGoal;     // where the tip should touch
+        [HideInInspector] public Vector3? NoseOver;    // bends over this point on the way (over the edge of a pit, not through it)
         [HideInInspector] public float Pulse;          // travelling bulges (phase)
+        [HideInInspector] public float Belly;          // how full the tank is, 0..1: the belly swells and glows with it
+        [HideInInspector] public float Gulp;           // -1..1: swallowing the last of it
+        [HideInInspector] public float Nod;            // 0..1: the head bobbing back as the nose pops off
         [HideInInspector] public int PulseDirection;   // +1 toward the player (drinking), -1 outward, 0 none
 
         private Vector3[] homePosition;
@@ -46,6 +50,7 @@ namespace CoOpHorror.Player
             interactor = GetComponent<PlayerInteractor>();
             avatar = GetComponent<PlayerAvatarVisual>();
             lastPosition = transform.position;
+            FindSpine();
             if (NoseSegments == null) return;
             var n = NoseSegments.Length;
             homePosition = new Vector3[n];
@@ -61,8 +66,88 @@ namespace CoOpHorror.Player
             }
         }
 
+        // ---------- the tank in the belly ----------
+
+        // Full, the spine bone (its skin is the belly) is this much bigger. Everything that hangs on it (head, arms)
+        // is scaled back, so only the belly grows; its hull is a child of the bone and grows with it
+        // (SkinnedHitboxes), so the hitbox stays the model's.
+        public const float BellySwell = 0.14f, GulpSwell = 0.06f;
+        // Lying flat it spreads less, or a full mole would not fit under the bed it hides under.
+        public const float FlatSwell = 0.3f;
+        [HideInInspector] public bool Flat;
+        private float flat;
+        private Transform spine, head;
+        private Transform[] onSpine;
+        private Vector3[] raw, set;
+        private Quaternion headRaw, headSet;
+        private float belly;
+        private Light bellyGlow;
+        public float SpineScale => spine != null ? spine.localScale.x : 1f;
+
+        private void FindSpine()
+        {
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+            {
+                if (spine == null && t.name == "Spine") spine = t;
+                if (head == null && t.name == "Head" && t.parent != null && t.parent.name == "Spine") head = t;
+            }
+            if (spine == null) return;
+            var list = new System.Collections.Generic.List<Transform>();
+            foreach (Transform child in spine) if (!child.name.StartsWith("Hitbox")) list.Add(child);
+            onSpine = list.ToArray();
+            raw = new Vector3[onSpine.Length];
+            set = new Vector3[onSpine.Length];
+            for (var i = 0; i < onSpine.Length; i++) set[i] = Vector3.positiveInfinity;
+        }
+
+        private void SwellBelly()
+        {
+            if (spine == null) return;
+            belly = Mathf.MoveTowards(belly, Belly, Time.deltaTime * 0.8f);
+            flat = Mathf.MoveTowards(flat, Flat ? 1f : 0f, Time.deltaTime * 6f);
+            // (in small steps: a hull that changes size every frame is work for the physics)
+            var scale = 1f + Mathf.Round((belly * BellySwell + Gulp * GulpSwell) * Mathf.Lerp(1f, FlatSwell, flat) * 100f) / 100f;
+            spine.localScale = Vector3.one * scale;
+            for (var i = 0; i < onSpine.Length; i++)
+            {
+                var t = onSpine[i];
+                if (t == null) continue;
+                var at = t.localPosition;
+                if (at == set[i]) at = raw[i];   // (no clip wrote it this frame: still ours from the last one)
+                raw[i] = at;
+                t.localPosition = set[i] = at / scale;
+                t.localScale = Vector3.one / scale;
+            }
+            if (bellyGlow == null)
+            {
+                if (belly < 0.02f) return;
+                bellyGlow = new GameObject("BellyGlow").AddComponent<Light>();
+                bellyGlow.transform.SetParent(transform, false);
+                bellyGlow.type = LightType.Point;
+                bellyGlow.shadows = LightShadows.None;
+                bellyGlow.color = new Color(0.45f, 1f, 0.9f);
+                bellyGlow.range = 1.9f;
+            }
+            bellyGlow.enabled = belly > 0.02f;
+            bellyGlow.transform.position = spine.position + transform.forward * 0.95f - transform.up * 0.15f; // (in front of it: the skin is lit from outside)
+            bellyGlow.intensity = belly * 1.1f * (0.85f + 0.15f * Mathf.Sin(Time.time * 3.1f));
+        }
+
+        private void NodHead()
+        {
+            if (head == null) return;
+            var turn = head.localRotation;
+            if (turn == headSet) turn = headRaw;
+            headRaw = headSet = turn;
+            if (Nod <= 0.001f) return;
+            head.rotation = Quaternion.AngleAxis(-16f * Nod, transform.right) * head.rotation;
+            headSet = head.localRotation;
+        }
+
         private void LateUpdate()
         {
+            SwellBelly();
+            NodHead();
             StretchNose();
             PoseArms();
             ReachArms();
@@ -97,17 +182,21 @@ namespace CoOpHorror.Player
             var distance = Mathf.Max(0.01f, toGoal.magnitude);
             var startDir = (rest[anchor + 1] - rest[anchor]).normalized;
             var control = start + Vector3.Slerp(startDir, toGoal / distance, 0.55f) * (distance * 0.45f);
+            if (NoseOver.HasValue) control = NoseOver.Value;
             var endDir = (NoseGoal - control).normalized;
             var last = NoseGoal - endDir * tipLength;
+            var leave = start + startDir * 0.12f + transform.forward * 0.26f + Vector3.up * 0.12f;
             var stretch = Mathf.Clamp01((distance / Mathf.Max(0.01f, restLength) - 1f) / 3f);
             for (var i = 0; i < n; i++)
             {
                 if (i < anchor) { curve[i] = rest[i]; continue; }
                 var u = (i - anchor) / (float)(n - 1 - anchor);
                 var v = 1f - u;
-                curve[i] = v * v * start + 2f * v * u * control + u * u * last;
+                // (over an edge: first out of the face, then up and over; a sharp fold there tore the skin open)
+                curve[i] = NoseOver.HasValue ? v * v * v * start + 3f * v * v * u * leave + 3f * v * u * u * control + u * u * u * last
+                    : v * v * start + 2f * v * u * control + u * u * last;
             }
-            if (avatar != null && avatar.IsOwnerView) KeepClearOfEye(curve, avatar.OwnBodyHidden ? 0 : anchor + 1, n);
+            if (avatar != null && avatar.IsOwnerView && !NoseOver.HasValue) KeepClearOfEye(curve, avatar.OwnBodyHidden ? 0 : anchor + 1, n);
 
             // Orientations by parallel transport along the curve (each segment turns from the previous one's
             // tangent to its own, keeping the resting twist between them), so the nose never twists flat.

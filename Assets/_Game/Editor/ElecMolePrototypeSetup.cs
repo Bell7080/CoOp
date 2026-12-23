@@ -287,8 +287,8 @@ namespace CoOpHorror.Editor
             var shipRoom = GameObject.Find("Room_Ship");
             if (shipRoom != null) SkinShip(shipRoom.transform, GameObject.Find(Prefix + "Map")?.transform);
 
-            // appliances, CCTV cameras, lamps, creatures, swing doors, wardrobes, the supply station and the
-            // crank are spawned by the stage map (ElecMoleMapKit makes their prefabs)
+            // appliances, CCTV cameras, lamps, creatures, swing doors, wardrobes, and the supply station
+            // are spawned by the stage map (ElecMoleMapKit makes their prefabs)
 
             var spawn = new GameObject(Prefix + "SpawnArea");
             spawn.transform.SetPositionAndRotation(Ship.Spawn, Quaternion.Euler(0f, 90f, 0f));
@@ -319,38 +319,6 @@ namespace CoOpHorror.Editor
         private static Vector3 OfficeDeskFan => new(-24.7f, 1.05f, 15.35f);
         // Break room counter (top 0.95 m): toaster 12.2, microwave 14.2, kettle 16.2, rice cooker at the end.
         private static Vector3 BreakroomRiceCooker => new(16.95f, 0.95f, 9.15f);
-
-        // Where the ship's generator crank handle ended up: on a side table in the old transmitter room.
-        private static readonly Vector3 CrankPosition = new(31f, 0f, 23f);
-
-        // The generator's hand crank (tools/blender/make_crank.py), lying on a table: a map item that only says
-        // what it is for now. It does not turn.
-        private static void BuildCrankItem(Vector3 position, float yaw)
-        {
-            var root = NetRoot("Item_Crank", position, yaw);
-            var collider = root.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0f, 0.06f, 0f);
-            collider.size = new Vector3(0.45f, 0.12f, 0.3f);
-            var crank = PropModel(ShipProp("ShipCrank"));
-            if (crank != null)
-            {
-                var c = (GameObject)PrefabUtility.InstantiatePrefab(crank);
-                c.transform.SetParent(root.transform, false);
-                c.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-                c.transform.localRotation = Quaternion.Euler(0f, 0f, 90f); // lying on its side
-                foreach (var r in c.GetComponentsInChildren<Renderer>())
-                {
-                    var mats = r.sharedMaterials;
-                    for (var i = 0; i < mats.Length; i++) mats[i] = PropMaterial(ShipProp("ShipCrank"), mats[i]);
-                    r.sharedMaterials = mats;
-                }
-                c.name = "Model_ShipCrank";
-            }
-            else Shape(root.transform, "Handle", PrimitiveType.Cube, new Vector3(0f, 0.05f, 0f), Vector3.zero, new Vector3(0.4f, 0.08f, 0.08f), Mat("Generator", new Color(0.45f, 0.3f, 0.12f)));
-            var item = root.AddComponent<MapItem>();
-            item.NameKey = "item.crank";
-            item.InfoKey = "item.crankInfo";
-        }
 
         // Door along the Z axis (the wall runs north-south); the panel slides up when powered.
         private static PoweredDoor BuildPoweredDoor(string name, Vector3 position, float yaw)
@@ -819,7 +787,7 @@ namespace CoOpHorror.Editor
             collider.center = new Vector3(0f, 0.36f, 0f);
             collider.size = new Vector3(0.42f, 0.72f, 0.3f);
             // a Korean standing fan (Tripo), a bit taller than the old shapes
-            if (Dress(root.transform, ShipProp("KrFan"), Vector3.zero, new Vector3(0.5f, 1.05f, 0.4f), 0f, true) != null)
+            if (Dress(root.transform, ShipProp("KrFan") + "Split", Vector3.zero, new Vector3(0.5f, 1.05f, 0.4f), 0f, true) != null)
             {
                 HideRenderers(root.transform, "Base", "Pole", "Head");
                 collider.center = new Vector3(0f, 0.52f, 0f);
@@ -1021,7 +989,7 @@ namespace CoOpHorror.Editor
                 }
                 for (var i = 0; i < 12; i++)
                 {
-                    var forward = 0.25f + (i % 4) * 0.57f;
+                    var forward = 0.25f + (i % 4) * 0.35f;  // (the first side doorways begin 1.5 m from the hull)
                     var z = side * (1.75f + (i / 4) * 0.48f);
                     Shape(root, "EjectedMasonry", PrimitiveType.Cube, new Vector3(forward, 0.07f + (i % 3) * 0.035f, z),
                         new Vector3(9f + i * 17f, i * 47f, i * 23f), new Vector3(0.25f + (i % 3) * 0.12f, 0.15f, 0.24f + (i % 2) * 0.18f), concrete);
@@ -1032,20 +1000,20 @@ namespace CoOpHorror.Editor
             for (var i = 0; i < 5; i++)
                 Shape(root, "BrokenLintel", PrimitiveType.Cube, new Vector3(0.35f + (i % 2) * 0.25f, 3.55f + (i % 2) * 0.12f, -1.6f + i * 0.8f),
                     new Vector3(i * 7f, 11f, 14f - i * 6f), new Vector3(0.72f, 0.38f, 0.86f), concrete);
-            // Visual fragments never snag players, appliances, or the door; the existing building
-            // wall owns collision. The central 3 m doorway and both button approaches remain clear.
-            foreach (var collider in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(collider);
-            // Solid torn hull edges enclose the widened seam. They are visible, sit outside the
-            // 3 m entrance, and do not create invisible walls or loose physics clutter.
+            // Torn hull edges enclose the widened seam, outside the 3 m entrance and short of the first side doorways.
             for (var side = -1; side <= 1; side += 2)
-                Shape(root, "FoldedHullEdge", PrimitiveType.Cube, new Vector3(0.65f, 1.95f, side * 2.5f),
-                    new Vector3(side * 3f, 0f, side * 4f), new Vector3(1.9f, 3.9f, 0.24f), hull);
+                Shape(root, "FoldedHullEdge", PrimitiveType.Cube, new Vector3(0.3f, 1.95f, side * 2.5f),
+                    new Vector3(side * 3f, 0f, side * 4f), new Vector3(1f, 3.9f, 0.24f), hull);
             // Keep even rotated debris completely outside the cabin-side wall plane.
             foreach (var renderer in root.GetComponentsInChildren<Renderer>())
             {
                 var penetration = Ship.Door.x + 0.24f - renderer.bounds.min.x;
                 if (penetration > 0f) renderer.transform.position += Vector3.right * penetration;
             }
+            // Every fragment is a cube and as solid as it looks. They all lie outside the central 3 m doorway and both
+            // button approaches.
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
+                if (!renderer.TryGetComponent<Collider>(out _)) renderer.gameObject.AddComponent<BoxCollider>();
         }
 
     }

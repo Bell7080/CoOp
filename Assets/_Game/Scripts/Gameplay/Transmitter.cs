@@ -103,6 +103,7 @@ namespace CoOpHorror.Gameplay
             var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Stored.Value));
             Stored.Value = Mathf.Max(0f, Stored.Value - taken);
             nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
+            StageTally.Of(who.OwnerClientId).Stolen += taken;
             return Stored.Value > 0.01f;
         }
 
@@ -128,6 +129,7 @@ namespace CoOpHorror.Gameplay
             if (nose == null) return false;
             var given = nose.ServerTake(InjectRate * dt);
             nose.ServerSetFlow(given > 0f ? PlayerNose.FlowOut : PlayerNose.FlowNone);
+            StageTally.Of(who.OwnerClientId).Sent += given;
             var fill = Mathf.Min(given, Mathf.Max(0f, RequiredWatts - Stored.Value));
             Stored.Value += fill;
             ServerExchange(given - fill);
@@ -194,6 +196,11 @@ namespace CoOpHorror.Gameplay
             {
                 celebrated = true;
                 ProtoAudio.Play(ProtoSound.TransmitterFull, transform.position + Vector3.up * 2f, 1f);
+                // the whole building answers: a low boom everywhere, every lamp once, and the ship shakes
+                ProtoAudio.Play(ProtoSound.TransmitterBoom, transform.position, 1f);
+                PowerLamp.FlashAll();
+                var me = CoOpHorror.Player.PlayerHealth.Local;
+                if (me != null && StageDirector.Instance != null) CrashIntro.Scare(StageDirector.Instance.InShip(me.transform.position) ? 0.25f : 0.15f, 1.4f);
             }
             if (firing && !firedFx)
             {

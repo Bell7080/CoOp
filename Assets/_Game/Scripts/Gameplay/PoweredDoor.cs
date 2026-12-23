@@ -41,7 +41,8 @@ namespace CoOpHorror.Gameplay
             if (previous != current) ProtoAudio.Play(ProtoSound.DoorMove, transform.position + Vector3.up, 0.7f);
         }
 
-        public override bool TargetedBy(Collider c) => Buttons == null || Buttons.Length == 0 || System.Array.IndexOf(Buttons, c) >= 0;
+        public override bool TargetedBy(Collider c) => Buttons == null || Buttons.Length == 0
+            || System.Array.Exists(Buttons, b => b != null && c.transform.IsChildOf(b.transform));
 
         protected override void Awake()
         {

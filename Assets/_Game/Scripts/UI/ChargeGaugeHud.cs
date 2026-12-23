@@ -75,7 +75,7 @@ namespace CoOpHorror.UI
             var me = PlayerInteractor.Local;
             var target = me != null ? me.Target as IChargeGauge : null;
             var mouse = Mouse.current;
-            var holding = mouse != null && mouse.leftButton.isPressed && FirstPersonController.GameplayInputReady;
+            var holding = mouse != null && (mouse.leftButton.isPressed || (target is PowerIntake && mouse.rightButton.isPressed)) && FirstPersonController.GameplayInputReady;
             var fraction = target != null ? Mathf.Clamp01(target.GaugeFraction) : 0f;
             if (!ReferenceEquals(target, last)) { last = target; filled = -1; lastFraction = fraction; lastChange = -10f; }
             if (!Mathf.Approximately(fraction, lastFraction)) { lastFraction = fraction; lastChange = Time.time; }

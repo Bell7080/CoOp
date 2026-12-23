@@ -73,7 +73,13 @@ namespace CoOpHorror.Gameplay
                 if (Flicker[i] != null) Flicker[i].intensity = lit ? baseIntensity[i] : baseIntensity[i] * 0.08f;
             if (FlickerTubes != null)
                 foreach (var tube in FlickerTubes)
-                    if (tube != null) tube.enabled = lit;
+                {
+                    if (tube == null) continue;
+                    // (it goes dark, it does not vanish: a tube nobody sees would still be solid)
+                    tube.GetPropertyBlock(block);
+                    block.SetColor(BaseColor, lit ? tube.sharedMaterial.GetColor(BaseColor) : new Color(0.3f, 0.32f, 0.3f));
+                    tube.SetPropertyBlock(block);
+                }
         }
     }
 }

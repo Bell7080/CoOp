@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CoOpHorror.Gameplay;
+using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -16,8 +17,9 @@ namespace CoOpHorror.Map
         Rug,     // in the middle of a room; pivot: the middle of its underside
     }
 
-    // Something only there to be looked at. It has no collider and no network object: every peer puts the same
-    // ones in the same places (seeded), and neither the NavMesh, the items nor the furniture know about them.
+    // Dressing: no network object, every peer puts the same ones in the same places (seeded). As solid as it looks:
+    // each prefab carries its own render meshes as colliders (ElecMoleDecorKit), stains and decals have none. The items
+    // and the furniture do not know about it; creatures do (it is there before the NavMesh bake, see Obstacle).
     [Serializable]
     public sealed class DecorEntry
     {
@@ -59,16 +61,16 @@ namespace CoOpHorror.Map
     }
 
     // Dresses a built map (Docs/MAP_GENERATION.md): pictures, clocks, fuse boxes, vents, tools and pipes on the
-    // walls, litter along them, rugs, and stains, cracks and peeling wallpaper. Runs after MapBuilder.Build on
-    // every peer, with a random of its own, so the layout of a seed does not depend on it.
+    // walls, litter along them, rugs, and stains, cracks and peeling wallpaper. Runs after MapBuilder.Build and before
+    // the NavMesh bake on every peer, with a random of its own, so the layout of a seed does not depend on it.
     public static class MapDecor
     {
         private const MapArea Home = MapArea.Living | MapArea.Bedroom | MapArea.Dining | MapArea.Kitchen | MapArea.Bath;
         private const MapArea Work = MapArea.Storage | MapArea.Utility | MapArea.Workshop;
         private const float Gap = 0.12f;
 
-        private static readonly RaycastHit[] Hits = new RaycastHit[24];
-        private static readonly Collider[] Touching = new Collider[24];
+        private static RaycastHit[] Hits = new RaycastHit[24];
+        private static Collider[] Touching = new Collider[24];
 
         private sealed class Context
         {
@@ -76,10 +78,12 @@ namespace CoOpHorror.Map
             public MapPlan Plan;
             public MapBuild Build;
             public PlanRoom Room;
-            public Transform Parent;
+            public Transform Parent, Solid;   // what creatures need not mind; what they have to walk around
+            public List<Block> Blocks;        // the networked things that will stand on this map, and the solid pieces so far
             public System.Random Random;
             public readonly List<(Vector3 at, float radius)> Taken = new();
             public readonly Dictionary<string, int> Counts = new();
+            public Vector3? Mess;             // where this room's litter lies: one spot, not a bit of it everywhere
 
             public float R(float a, float b) => a + (float)Random.NextDouble() * (b - a);
         }
@@ -97,15 +101,36 @@ namespace CoOpHorror.Map
             if (library.Decor.Length == 0 && library.Decals.Length == 0) return 0;
             var root = new GameObject("Decor").transform;
             root.SetParent(build.Root, false);
+            root.gameObject.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
+            var solid = new GameObject("DecorSolid").transform;
+            solid.SetParent(build.Root, false);
+            var around = solid.gameObject.AddComponent<NavMeshModifier>();
+            around.overrideArea = true;
+            around.area = 1;                  // not walkable: nobody climbs over a carton
+            var blocks = Spawned(library, build);
+            Standable.Clear();
+            Squeeze.Clear();
+            Holes.Clear();
+            Lanes.Clear();
+            Stairs.Clear();
+            foreach (var room in plan.Rooms)
+            {
+                Holes.AddRange(room.Holes);
+                Stairs.AddRange(room.Ramps);
+                foreach (var b in room.Bridges)
+                    Lanes.Add(b.width > b.height ? new Rect(b.xMin - 0.8f, b.center.y - 0.3f, b.width + 1.6f, 0.6f) : new Rect(b.center.x - 0.3f, b.yMin - 0.8f, 0.6f, b.height + 1.6f));
+            }
             foreach (var room in plan.Rooms)
             {
                 var c = new Context
                 {
-                    Library = library, Plan = plan, Build = build, Room = room, Parent = root,
+                    Library = library, Plan = plan, Build = build, Room = room, Parent = root, Solid = solid, Blocks = blocks,
                     Random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 77, plan.Level)),
                 };
                 var cells = room.IsSide ? 0.5f : Mathf.Max(1, room.CellCount);
                 int Count(float perCell) => Mathf.Max(1, Mathf.RoundToInt(perCell * cells));
+                // (the counts were made for 12 m and 8 m cells; at 5 m the same number is clutter. Tall halls keep theirs.)
+                var tight = room.CellCount < 4;
                 var work = (room.Area & Work) != 0;
                 var home = (room.Area & Home) != 0;
                 if (room.Height >= MapBuilder.LowRoom && !room.IsSide)
@@ -116,13 +141,14 @@ namespace CoOpHorror.Map
                 }
                 if (!home && c.Random.NextDouble() < (work ? 0.8 : 0.4)) Riser(c);
                 if ((room.Area & (MapArea.Living | MapArea.Bedroom)) != 0 && !room.IsSide) Rug(c);
-                for (var i = Count(room.Corridor ? 2f : work ? 4f : 3f); i > 0; i--) Wall(c);
-                for (var i = Count(work ? 2f : 1f); i > 0; i--) Floor(c);
+                for (var i = Count(!tight ? (room.Corridor ? 2f : work ? 4f : 3f) : room.Corridor ? 1.4f : work ? 2.6f : 2f); i > 0; i--) Wall(c);
+                var litter = !tight ? Count(work ? 2f : 1f) : work ? Count(1.3f) : room.CellCount > 1 ? 1 : c.Random.NextDouble() < 0.65 ? 1 : 0;
+                for (; litter > 0; litter--) Floor(c);
                 for (var i = Count(work || room.Corridor ? 3f : 2f); i > 0; i--) WallDecal(c, home);
                 for (var i = Count(work || room.Corridor ? 2f : 1f); i > 0; i--) FlatDecal(c, home, false);
                 if (c.Random.NextDouble() < 0.6) FlatDecal(c, home, true);
             }
-            return root.childCount;
+            return root.childCount + solid.childCount;
         }
 
         // ---------------- pieces ----------------
@@ -149,9 +175,28 @@ namespace CoOpHorror.Map
             return c.Counts.TryGetValue(e.Id, out var n) && n >= e.MaxPerRoom ? 0f : e.Weight;
         }
 
+        private const float Flat = 0.06f;       // lower than this one walks over it (papers, a wrench)
+        private const float Way = 1.35f;        // a creature's body and what the bake loses at the edges
+
+        // In the way of a creature: anything standing on the floor, and boxes that stick out of a wall below its head.
+        private static bool Obstacle(DecorEntry e) => e.Kind switch
+        {
+            DecorKind.Floor => e.Size.y > Flat,
+            DecorKind.Riser => true,
+            DecorKind.Wall => e.Size.z > 0.15f && e.YMin - e.Size.y / 2f < 2f,
+            _ => false,
+        };
+
         private static GameObject Put(Context c, DecorEntry e, Vector3 position, Quaternion rotation)
         {
-            var go = Object.Instantiate(e.Prefab, position, rotation, c.Parent);
+            var go = Object.Instantiate(e.Prefab, position, rotation, Obstacle(e) ? c.Solid : c.Parent);
+            if (Obstacle(e))
+                c.Blocks.Add(new Block
+                {
+                    At = position + rotation * new Vector3(0f, 0f, e.Kind == DecorKind.Floor ? 0f : e.Size.z / 2f), Rotation = rotation,
+                    Half = new Vector2(e.Size.x, e.Size.z) / 2f, Low = position.y - (e.Kind == DecorKind.Wall ? e.Size.y / 2f : 0f),
+                    High = e.Kind == DecorKind.Riser ? 9f : position.y + (e.Kind == DecorKind.Wall ? e.Size.y / 2f : e.Size.y), Dressing = true,
+                });
             go.name = "Decor_" + e.Id;
             c.Counts[e.Id] = c.Counts.TryGetValue(e.Id, out var n) ? n + 1 : 1;
             return go;
@@ -166,6 +211,9 @@ namespace CoOpHorror.Map
                 var y = Mathf.Min(c.R(e.YMin, e.YMax), c.Room.Height - e.Size.y / 2f - 0.1f);
                 if (!FindWall(c, y, out var spot)) continue;
                 if (!Fits(c, spot, e.Size)) continue;
+                if (Obstacle(e) && !WayPast(c, spot.Point, spot.Normal, e.Size.x / 2f, e.Size.z)) continue;
+                if (Obstacle(e) && CutsOff(c, spot.Point + spot.Normal * (e.Size.z / 2f), Quaternion.LookRotation(spot.Normal), new Vector2(e.Size.x, e.Size.z) / 2f)) continue;
+                if (NearLow(c, spot.Point + spot.Normal * (e.Size.z / 2f), Quaternion.LookRotation(spot.Normal), new Vector2(e.Size.x, e.Size.z) / 2f, e)) continue;
                 Put(c, e, spot.Point + spot.Normal * 0.005f, Quaternion.LookRotation(spot.Normal));
                 c.Taken.Add((spot.Point, Mathf.Max(e.Size.x, e.Size.y) / 2f));
                 return;
@@ -183,6 +231,9 @@ namespace CoOpHorror.Map
                 if (!Fits(c, spot, size)) continue;
                 var foot = new Vector3(spot.Point.x, 0f, spot.Point.z);
                 if (!OnFloor(c, foot + spot.Normal * 0.2f, 0.1f)) continue;
+                if (!WayPast(c, foot, spot.Normal, e.Size.x / 2f, e.Size.z)) continue;
+                if (CutsOff(c, foot + spot.Normal * (e.Size.z / 2f), Quaternion.LookRotation(spot.Normal), new Vector2(e.Size.x, e.Size.z) / 2f)) continue;
+                if (NearLow(c, foot + spot.Normal * (e.Size.z / 2f), Quaternion.LookRotation(spot.Normal), new Vector2(e.Size.x, e.Size.z) / 2f, e)) continue;
                 var go = Put(c, e, foot, Quaternion.LookRotation(spot.Normal));
                 go.transform.localScale = new Vector3(1f, c.Room.Height / Mathf.Max(0.1f, e.Size.y), 1f);
                 for (var y = 0.5f; y < c.Room.Height; y += 1f) c.Taken.Add((foot + Vector3.up * y, 0.5f));
@@ -196,15 +247,22 @@ namespace CoOpHorror.Map
             var e = Draw(c, DecorKind.Floor);
             if (e == null) return;
             var radius = Mathf.Max(e.Size.x, e.Size.z) / 2f;
-            for (var tries = 0; tries < 14; tries++)
+            for (var tries = 0; tries < 30; tries++)
             {
                 if (!FindWall(c, 0.4f, out var spot)) continue;
-                var p = spot.Point + spot.Normal * (radius + c.R(0.04f, 0.3f));
+                var p = spot.Point + spot.Normal * (radius + c.R(0.04f, 0.12f));
                 p.y = 0f;
+                if (c.Mess.HasValue && tries < 24 && (p - c.Mess.Value).sqrMagnitude > 1.6f * 1.6f) continue;
                 if (NearDoor(c, p, 0.8f + radius) || Crowded(c, p, radius) || !OnFloor(c, p, radius)) continue;
                 if (Blocked(c, p + Vector3.up * (e.Size.y / 2f + 0.03f), new Vector3(radius, e.Size.y / 2f, radius), Quaternion.LookRotation(spot.Normal))) continue;
-                Put(c, e, p + Vector3.up * 0.003f, Quaternion.LookRotation(spot.Normal) * Quaternion.Euler(0f, c.R(-35f, 35f), 0f));
+                if (Meets(c, new Block { At = p, Rotation = Quaternion.LookRotation(spot.Normal), Half = new Vector2(radius, radius), Low = 0f, High = e.Size.y }, true)) continue;
+                if (Obstacle(e) && !WayPast(c, p, spot.Normal, radius, radius)) continue;
+                if (Obstacle(e) && CutsOff(c, p, Quaternion.LookRotation(spot.Normal), new Vector2(radius, radius))) continue;
+                if (Obstacle(e) && e.Size.y < Climbed && !OpenAround(c, p, spot.Normal, radius)) continue;
+                if (NearLow(c, p, Quaternion.LookRotation(spot.Normal), new Vector2(radius, radius), e)) continue;
+                Put(c, e, p + Vector3.up * 0.003f, Quaternion.LookRotation(spot.Normal) * Quaternion.Euler(0f, c.R(-12f, 12f), 0f));
                 c.Taken.Add((p, radius + 0.1f));
+                c.Mess ??= p;
                 return;
             }
         }
@@ -368,6 +426,256 @@ namespace CoOpHorror.Map
             }
         }
 
+        // ---------------- what will stand there ----------------
+
+        // An upright box: a networked thing the host spawns after the dressing (nobody can touch it yet, but every peer
+        // knows where it goes), the room its doors need, or a solid piece already put down.
+        private struct Block
+        {
+            public Vector3 At;              // the middle (the height is Low..High)
+            public Quaternion Rotation;
+            public Vector2 Half;            // to its sides, to its front
+            public float Low, High;
+            public bool Front;              // only the free floor in front of something: pictures over it are fine
+            public bool Dressing;
+        }
+
+        private static readonly Dictionary<GameObject, Bounds> Extents = new();
+
+        private static Bounds ExtentOf(GameObject prefab)
+        {
+            if (Extents.TryGetValue(prefab, out var b)) return b;
+            var first = true;
+            var home = prefab.transform.worldToLocalMatrix;
+            foreach (var f in prefab.GetComponentsInChildren<MeshFilter>())
+            {
+                if (f.sharedMesh == null || !f.TryGetComponent<Renderer>(out var r) || !r.enabled) continue;
+                var m = home * f.transform.localToWorldMatrix;
+                var q = f.sharedMesh.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var p = m.MultiplyPoint3x4(q.center + Vector3.Scale(q.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
+                    if (first) { b = new Bounds(p, Vector3.zero); first = false; } else b.Encapsulate(p);
+                }
+            }
+            return Extents[prefab] = b;
+        }
+
+        private static List<Block> Spawned(MapLibrary library, MapBuild build)
+        {
+            var list = new List<Block>();
+            const float air = 0.04f;
+            foreach (var s in build.Spawns)
+            {
+                if (s.Prefab == null || s.Kind is SpawnKind.Lamp or SpawnKind.Creature or SpawnKind.SwingDoor) continue;
+                Vector3 at, half;
+                var front = 0f;
+                var item = s.Kind == SpawnKind.Item ? Array.Find(library.Items, x => x != null && x.Prefab == s.Prefab)
+                    : s.Kind == SpawnKind.DisguisedCreature && s.Pose >= 0 && s.Pose < library.Items.Length ? library.Items[s.Pose] : null;
+                if (item != null)
+                {
+                    half = new Vector3(item.Footprint.x, item.Height, item.Footprint.y) / 2f;
+                    at = s.Position + Vector3.up * half.y;
+                }
+                else if (s.Kind == SpawnKind.PowerGate)
+                {
+                    half = new Vector3(0.3f, 0.5f, 0.3f);          // its terminal; doorways are kept free anyway
+                    at = s.Position + s.Rotation * s.Side;
+                    front = 0.9f;
+                }
+                else
+                {
+                    var b = ExtentOf(s.Prefab);
+                    half = b.extents;
+                    if (s.Kind == SpawnKind.Cctv) half.x = half.z = Mathf.Max(half.x, half.z);   // it turns
+                    at = s.Position + s.Rotation * b.center;
+                    if (s.Kind is SpawnKind.Wardrobe or SpawnKind.Supply or SpawnKind.Breaker or SpawnKind.Furniture) front = 0.9f;
+                }
+                list.Add(new Block { At = at, Rotation = s.Rotation, Half = new Vector2(half.x + air, half.z + air), Low = at.y - half.y - air, High = at.y + half.y + air });
+                if (front <= 0f) continue;
+                var turn = s.Kind == SpawnKind.PowerGate ? s.Rotation * Quaternion.Euler(0f, s.SideYaw, 0f) : s.Rotation;
+                list.Add(new Block { At = at + turn * new Vector3(0f, 0f, half.z + front / 2f), Rotation = turn, Half = new Vector2(half.x, front / 2f), Low = 0f, High = 2f, Front = true });
+            }
+            return list;
+        }
+
+        private static bool Meets(Context c, Block a, bool standing)
+        {
+            foreach (var b in c.Blocks)
+            {
+                if (b.Front && !standing) continue;
+                if (a.Low < b.High && a.High > b.Low && Cross(a, b)) return true;
+            }
+            return false;
+        }
+
+        // Two turned rectangles on the floor: apart if some side of either has the other wholly beyond it.
+        private static bool Cross(Block a, Block b)
+        {
+            var d = b.At - a.At;
+            Vector3 ax = a.Rotation * Vector3.right, az = a.Rotation * Vector3.forward, bx = b.Rotation * Vector3.right, bz = b.Rotation * Vector3.forward;
+            bool Apart(Vector3 n) => Mathf.Abs(d.x * n.x + d.z * n.z) >
+                a.Half.x * Mathf.Abs(Vector3.Dot(ax, n)) + a.Half.y * Mathf.Abs(Vector3.Dot(az, n)) + b.Half.x * Mathf.Abs(Vector3.Dot(bx, n)) + b.Half.y * Mathf.Abs(Vector3.Dot(bz, n));
+            return !(Apart(ax) || Apart(az) || Apart(bx) || Apart(bz));
+        }
+
+        // Solid pieces only go where a creature (and so a player) still gets past them: free floor in front, as wide as it is.
+        private static bool WayPast(Context c, Vector3 at, Vector3 normal, float halfWidth, float depth)
+        {
+            var turn = Quaternion.LookRotation(normal);
+            var middle = new Vector3(at.x, 1.05f, at.z) + normal * (depth + Way / 2f);
+            if (Blocked(c, middle, new Vector3(halfWidth, 0.9f, Way / 2f - 0.02f), turn)) return false;
+            if (!OnFloor(c, new Vector3(at.x, 0f, at.z) + normal * (depth + Way), 0.05f) && c.Plan.InHole(new Vector2(at.x, at.z) + new Vector2(normal.x, normal.z) * (depth + Way), 0.05f)) return false;
+            var way = new Block { At = middle, Rotation = turn, Half = new Vector2(halfWidth, Way / 2f - 0.02f), Low = 0.1f, High = 1.95f };
+            foreach (var b in c.Blocks) if (b.Dressing && way.Low < b.High && way.High > b.Low && Cross(way, b)) return false;
+            return true;
+        }
+
+        // A body slides up on a low piece and down behind it, but does not always get back: into a nook between the
+        // piece, a wall and a cabinet, out of which only a jump leads. So a low piece has nothing but its own wall
+        // within a body's width (OpenAround), and nothing is put that close to one afterwards (NearLow).
+        private static bool OpenAround(Context c, Vector3 p, Vector3 normal, float radius)
+        {
+            var turn = Quaternion.LookRotation(normal);
+            var from = -radius;                                                  // (just off the wall behind it)
+            var half = new Vector3(radius + Beside, 0.6f, (radius + Beside - from) / 2f);
+            var middle = new Vector3(p.x, 0.75f, p.z) + normal * ((radius + Beside + from) / 2f);
+            if (Blocked(c, middle, half, turn)) return false;
+            var room = new Block { At = middle, Rotation = turn, Half = new Vector2(half.x, half.z) };
+            foreach (var b in c.Blocks) if (b.Low < 1.35f && b.High > 0.15f && Cross(room, b)) return false;
+            return true;
+        }
+
+        private static bool NearLow(Context c, Vector3 at, Quaternion rotation, Vector2 half, DecorEntry e)
+        {
+            if (!Obstacle(e)) return false;
+            var wide = new Block { At = at, Rotation = rotation, Half = half + new Vector2(Beside, Beside) };
+            foreach (var b in c.Blocks) if (b.Dressing && b.High < Climbed && Cross(wide, b)) return true;
+            return false;
+        }
+
+        // WayPast looks straight ahead; this looks around the piece: does it part floor a creature could cross before
+        // (a slanted corner across from it, a door jamb, the edge of a pit, the foot of a bridge or a stair)? A grid
+        // over the floor around it, flooded without and with the piece.
+        private const float Cell = 0.25f;
+        private const float Body = 0.62f;       // the agent's 0.5 m and what the bake's voxels take off...
+        private const float Tight = 0.5f;       // ...at worst: some gaps this narrow are ways as well
+        private const int Side = 25;            // cells across: 3 m to every side of the piece's middle
+        private const float Beside = 0.9f;      // the player's capsule and a little
+        private const float Climbed = 0.27f;    // the round foot of that capsule slides up on pieces this low (books, a wheel rim)
+        private static readonly Dictionary<Vector2Int, bool> Standable = new(), Squeeze = new();
+        private static readonly bool[] Before = new bool[Side * Side], After = new bool[Side * Side];
+        private static readonly int[] BeforePart = new int[Side * Side], AfterPart = new int[Side * Side];
+        private static readonly Stack<int> Open = new();
+
+        private static bool CutsOff(Context c, Vector3 at, Quaternion rotation, Vector2 half) =>
+            CutsOff(c, at, rotation, half, Standable, Body, Body) || CutsOff(c, at, rotation, half, Squeeze, Tight, Body + 0.13f);
+
+        private static bool CutsOff(Context c, Vector3 at, Quaternion rotation, Vector2 half, Dictionary<Vector2Int, bool> known, float body, float reach)
+        {
+            var corner = new Vector2Int(Mathf.RoundToInt(at.x / Cell) - Side / 2, Mathf.RoundToInt(at.z / Cell) - Side / 2);
+            var piece = new Foot(new Block { At = at, Rotation = rotation, Half = half });
+            Around.Clear();
+            foreach (var b in c.Blocks)
+            {
+                if (!b.Dressing || b.Low >= 2f) continue;
+                var far = Side * Cell * 0.71f + body + b.Half.magnitude;
+                if ((b.At.x - at.x) * (b.At.x - at.x) + (b.At.z - at.z) * (b.At.z - at.z) < far * far) Around.Add(new Foot(b));
+            }
+            for (var i = 0; i < Before.Length; i++)
+            {
+                var cell = corner + new Vector2Int(i % Side, i / Side);
+                var p = new Vector3(cell.x * Cell, 0f, cell.y * Cell);
+                if (!known.TryGetValue(cell, out var free)) known[cell] = free = CanStand(c, p, body);
+                for (var k = 0; free && k < Around.Count; k++) free = !Around[k].Within(p, body);
+                Before[i] = free;
+                After[i] = free && !piece.Within(p, reach);
+            }
+            Flood(Before, BeforePart, null);
+            var parts = Flood(After, AfterPart, Sizes);
+            // every piece of floor worth having that was one before has to be one still (a nook behind it may go)
+            Kept.Clear();
+            for (var i = 0; i < After.Length; i++)
+            {
+                if (!After[i] || Sizes[AfterPart[i]] < 8) continue;
+                if (!Kept.TryGetValue(BeforePart[i], out var part)) Kept[BeforePart[i]] = AfterPart[i];
+                else if (part != AfterPart[i]) return true;
+            }
+            return parts == 0;
+        }
+
+        private static readonly List<int> Sizes = new();
+        private static readonly Dictionary<int, int> Kept = new();
+
+        private static int Flood(bool[] free, int[] part, List<int> sizes)
+        {
+            Array.Fill(part, -1);
+            sizes?.Clear();
+            var parts = 0;
+            for (var start = 0; start < free.Length; start++)
+            {
+                if (!free[start] || part[start] >= 0) continue;
+                var size = 0;
+                part[start] = parts;
+                Open.Push(start);
+                while (Open.Count > 0)
+                {
+                    var i = Open.Pop();
+                    size++;
+                    void Go(int j) { if (free[j] && part[j] < 0) { part[j] = parts; Open.Push(j); } }
+                    if (i % Side > 0) Go(i - 1);
+                    if (i % Side < Side - 1) Go(i + 1);
+                    if (i >= Side) Go(i - Side);
+                    if (i < Side * (Side - 1)) Go(i + Side);
+                }
+                sizes?.Add(size);
+                parts++;
+            }
+            return parts;
+        }
+
+        // A block's outline on the floor.
+        private readonly struct Foot
+        {
+            private readonly float x, z, cos, sin, halfX, halfZ;
+
+            public Foot(Block b)
+            {
+                var f = b.Rotation * Vector3.forward;
+                (x, z, cos, sin, halfX, halfZ) = (b.At.x, b.At.z, f.z, f.x, b.Half.x, b.Half.y);
+            }
+
+            public bool Within(Vector3 p, float reach)
+            {
+                float dx = p.x - x, dz = p.z - z;
+                var a = Math.Max(0f, Math.Abs(dx * cos - dz * sin) - halfX);
+                var b = Math.Max(0f, Math.Abs(dx * sin + dz * cos) - halfZ);
+                return a * a + b * b < reach * reach;
+            }
+        }
+
+        private static readonly List<Foot> Around = new();
+        private static readonly List<Rect> Holes = new(), Lanes = new();
+        private static readonly List<PlanRamp> Stairs = new();
+
+        // The middle of a creature may be here, as far as the building goes (bridges and stairs: along their middle).
+        private static bool CanStand(Context c, Vector3 p, float body)
+        {
+            var q = new Vector2(p.x, p.z);
+            foreach (var lane in Lanes) if (lane.Contains(q)) return true;
+            foreach (var ramp in Stairs)
+            {
+                var d = Quaternion.Inverse(Quaternion.LookRotation(ramp.Direction)) * (p - ramp.Bottom);
+                if (Mathf.Abs(d.x) < 0.3f && d.z > -0.8f && d.z < ramp.Length) return true;
+            }
+            foreach (var h in Holes) if (q.x > h.xMin - 0.5f && q.x < h.xMax + 0.5f && q.y > h.yMin - 0.5f && q.y < h.yMax + 0.5f) return false;
+            int n;
+            while ((n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.7f, p + Vector3.up * 1.35f, body, Touching, ~0, QueryTriggerInteraction.Ignore)) == Touching.Length) Touching = new Collider[n * 2];
+            for (var i = 0; i < n; i++)
+                if (Touching[i].name != "Floor" && Touching[i].transform.IsChildOf(c.Build.Root) && !Touching[i].transform.IsChildOf(c.Solid) && !Touching[i].transform.IsChildOf(c.Parent)) return false;
+            return true;
+        }
+
         // ---------------- finding room ----------------
 
         private static readonly Vector2[] Corners = { Vector2.zero, new(1, 1), new(1, -1), new(-1, 1), new(-1, -1) };
@@ -382,7 +690,9 @@ namespace CoOpHorror.Map
         private static bool Ray(Context c, Vector3 origin, Vector3 direction, float distance, out RaycastHit best)
         {
             best = default;
-            var n = Physics.RaycastNonAlloc(origin, direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            int n;
+            // (someone who comes in late builds the map among its appliances, each of some 200 hulls: full means cut off)
+            while ((n = Physics.RaycastNonAlloc(origin, direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore)) == Hits.Length) Hits = new RaycastHit[n * 2];
             var found = false;
             for (var i = 0; i < n; i++)
             {
@@ -428,15 +738,18 @@ namespace CoOpHorror.Map
         {
             if (!Covered(c, s, size.x / 2f, size.y / 2f)) return false;
             if (Crowded(c, s.Point, size.x / 2f, size.y / 2f)) return false;
+            if (InBreach(s.Point + s.Normal * (size.z / 2f), size / 2f, Quaternion.LookRotation(s.Normal))) return false;
             if (NearDoor(c, s.Point, size.x / 2f + (size.z > 0.12f ? 0.6f : 0.3f))) return false;
             foreach (var n in c.Build.Spawns)
             {
                 if (n.Kind is SpawnKind.Item or SpawnKind.Creature or SpawnKind.Furniture or SpawnKind.SwingDoor) continue;
-                var d = n.Position - s.Point;
+                var d = (n.Kind == SpawnKind.PowerGate ? n.Position + n.Rotation * n.Side : n.Position) - s.Point;
                 if (new Vector2(d.x, d.z).magnitude > size.x / 2f + (n.Kind == SpawnKind.Cctv ? 0.6f : 1.2f)) continue;
                 if (n.Kind == SpawnKind.Cctv && Mathf.Abs(d.y) > size.y / 2f + 0.7f) continue;
                 return false;
             }
+            var standing = s.Point.y - size.y / 2f < 0.3f;   // (a riser stands on the floor like a piece of litter)
+            if (Meets(c, new Block { At = s.Point + s.Normal * (size.z / 2f), Rotation = Quaternion.LookRotation(s.Normal), Half = new Vector2(size.x, size.z) / 2f, Low = s.Point.y - size.y / 2f, High = s.Point.y + size.y / 2f }, standing)) return false;
             var depth = size.z + 0.05f;
             return !Blocked(c, s.Point + s.Normal * (depth / 2f + 0.02f), new Vector3(size.x / 2f + Gap / 2f, size.y / 2f + Gap / 2f, depth / 2f), Quaternion.LookRotation(s.Normal));
         }
@@ -465,16 +778,35 @@ namespace CoOpHorror.Map
         private static bool OnFloor(Context c, Vector3 p, float margin) =>
             !c.Plan.InHole(new Vector2(p.x, p.z), margin) && Ray(c, p + Vector3.up * 0.3f, Vector3.down, 0.5f, out var hit) && hit.collider.name == "Floor";
 
+        // The torn hull and rubble at the ship's door stand in the scene, not in the generated map.
+        private static bool Breach(Transform t) => t.parent != null && t.parent.name == "ShipImpactBreach";
+
+        private static bool InBreach(Vector3 centre, Vector3 half, Quaternion rotation)
+        {
+            int n;
+            while ((n = Physics.OverlapBoxNonAlloc(centre, half, Touching, rotation, ~0, QueryTriggerInteraction.Ignore)) == Touching.Length) Touching = new Collider[n * 2];
+            for (var i = 0; i < n; i++) if (Breach(Touching[i].transform)) return true;
+            return false;
+        }
+
         private static bool Blocked(Context c, Vector3 centre, Vector3 half, Quaternion rotation)
         {
-            var n = Physics.OverlapBoxNonAlloc(centre, half, Touching, rotation, ~0, QueryTriggerInteraction.Ignore);
-            for (var i = 0; i < n; i++) if (Touching[i].transform.IsChildOf(c.Build.Root) && Touching[i].name != "Floor") return true;
+            int n;
+            while ((n = Physics.OverlapBoxNonAlloc(centre, half, Touching, rotation, ~0, QueryTriggerInteraction.Ignore)) == Touching.Length) Touching = new Collider[n * 2];
+            for (var i = 0; i < n; i++) if (Touching[i].name != "Floor" && (Touching[i].transform.IsChildOf(c.Build.Root) || Breach(Touching[i].transform))) return true;
             return false;
         }
 
         // ---------------- lamps ----------------
 
         private static readonly List<LampLook> Looks = new();
+
+        // Not drawn any more, so not solid any more either.
+        private static void Gone(Renderer part)
+        {
+            part.enabled = false;
+            foreach (var solid in part.GetComponents<Collider>()) solid.enabled = false;
+        }
 
         // Hangs the country's lampshade on a networked ceiling lamp in place of its plain tin one.
         public static void DressLamp(MapLibrary library, MapPlan plan, PlanRoom room, GameObject fixture, Renderer glass)
@@ -488,7 +820,7 @@ namespace CoOpHorror.Map
             if (Looks.Count == 0) return;
             var look = Looks[MapGenerator.Hash(plan.Seed, (int)room.Area, 71, plan.Level) % Looks.Count];
             var shade = fixture.transform.Find("Shade");
-            if (shade != null && shade.TryGetComponent<Renderer>(out var tin)) tin.enabled = false;
+            if (shade != null && shade.TryGetComponent<Renderer>(out var tin)) Gone(tin);
             var bulb = glass.transform;
             var low = room.Height < MapBuilder.LowRoom;
             var top = low ? room.Height : bulb.position.y + look.BulbDrop;
@@ -499,7 +831,7 @@ namespace CoOpHorror.Map
             {
                 bulb.position = new Vector3(bulb.position.x, top - look.BulbDrop, bulb.position.z);
                 var cord = fixture.transform.Find("Cord");
-                if (cord != null && cord.TryGetComponent<Renderer>(out var line)) line.enabled = false;
+                if (cord != null && cord.TryGetComponent<Renderer>(out var line)) Gone(line);
             }
             bulb.localScale *= look.BulbScale;
             var lamp = fixture.GetComponentInParent<PowerLamp>(true);

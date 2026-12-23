@@ -124,6 +124,9 @@ namespace CoOpHorror.Editor
                 "TvWalker" => CreatureKind.TvWalker,
                 "FanCrawler" => CreatureKind.FanCrawler,
                 "ClockSpider" => CreatureKind.ClockSpider,
+                "PowerStrip" => CreatureKind.PowerStrip,
+                "BlanketGhost" => CreatureKind.BlanketGhost,
+                "KettleWalker" => CreatureKind.KettleWalker,
                 _ => CreatureKind.Generic,
             };
             monster.Waypoints = waypoints;

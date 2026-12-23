@@ -30,7 +30,7 @@ namespace CoOpHorror.Localization
             ["store.staticFur"] = "정전기 털",
             ["store.staticFurEffect"] = "괴물에게 맞으면 그 괴물이 {0}초 기절 · {1}초마다 (계속 유지)",
             ["store.noseToNose"] = "코 맞대기",
-            ["store.noseToNoseEffect"] = "동료의 에너지 통에서 전력을 빨아올 수 있음 (계속 유지)",
+            ["store.noseToNoseEffect"] = "동료의 에너지 통을 온전한 속도로 빨 수 있음, 원래는 40% (계속 유지)",
 
             // monster counters
             ["store.mat"] = "과전압 매트",
