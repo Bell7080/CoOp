@@ -44,10 +44,11 @@ namespace CoOpHorror.UI
             healthText = MakeText("Health", "", 30, TextAnchor.LowerLeft, Vector2.zero, Vector2.zero, new Vector2(28, 64), new Vector2(500, 50));
             // Esc page on the right, between the health readout and the bottom corner: the room, then the keys.
             var right = new Vector2(1f, 0.5f);
-            scoreText = MakeText("Scoreboard", "", 24, TextAnchor.UpperRight, right, right, new Vector2(-30, 200), new Vector2(520, 120));
-            hintText = MakeText("Controls", GameText.Get("hud.controls").Replace(" · ", "\n"), 24, TextAnchor.UpperRight, right, right, new Vector2(-30, -50), new Vector2(720, 320));
+            var top = new Vector2(0.5f, 1f);   // (the voice panel is in the right corner, the room panel in the left)
+            scoreText = MakeText("Scoreboard", "", 24, TextAnchor.UpperCenter, top, top, new Vector2(0, -24), new Vector2(520, 120));
+            hintText = MakeText("Controls", GameText.Get("hud.controls").Replace(" · ", "\n"), 24, TextAnchor.UpperRight, right, right, new Vector2(-30, -55), new Vector2(720, 480));
             hintText.color = new Color(0.85f, 0.92f, 0.95f, 0.85f);
-            centerText = MakeText("CenterMessage", "", 26, TextAnchor.MiddleCenter, Center, Center, new Vector2(0, -120), new Vector2(1000, 60));
+            centerText = MakeText("CenterMessage", "", 26, TextAnchor.MiddleCenter, Center, Center, new Vector2(0, -330), new Vector2(1000, 60));
             canvas.enabled = screenCanvas.enabled = false;
         }
 
@@ -99,7 +100,7 @@ namespace CoOpHorror.UI
             healthText.text = GameText.Format("hud.health", bound.Health.Value, bound.Max);
             healthText.color = bound.Health.Value > 30 ? new Color(0.9f, 0.96f, 0.95f) : new Color(1f, 0.4f, 0.35f);
             var paused = !FirstPersonController.CursorCaptured;
-            centerText.text = bound.IsDead.Value ? GameText.Get("hud.discharged") : paused ? GameText.Get("hud.cursorFree") : "";
+            centerText.text = KillScene.Playing ? "" : bound.IsDead.Value ? GameText.Get("hud.discharged") : paused ? GameText.Get("hud.cursorFree") : "";
 
             hurt = Mathf.MoveTowards(hurt, 0f, Time.deltaTime * 1.1f);
             flash.color = new Color(0.8f, 0f, 0f, 0.12f * hurt * hurt);

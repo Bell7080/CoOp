@@ -52,7 +52,7 @@ namespace CoOpHorror.Gameplay
         public override void ServerUse(PlayerInteractor who)
         {
             var stage = StageDirector.Instance;
-            if (stage != null && stage.ServerArmLaunch()) ProtoAudio.Play(ProtoSound.Clunk, transform.position, 1f);
+            if (stage != null && stage.ServerArmLaunch(who)) ProtoAudio.Play(ProtoSound.Clunk, transform.position, 1f);
         }
 
         private void Update()

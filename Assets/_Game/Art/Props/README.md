@@ -6,13 +6,11 @@ embedded AI-generation markers) from text prompts, H3.1 smart low-poly, and conv
 
 | Model | Used for |
 | --- | --- |
-| `ShipGenerator` | hand-crank generator body (the primitive rotor/colliders stay underneath) |
 | `ShipCctvDesk` | CCTV desk; the live feed quad is placed on its CRT by `FitCctvDesk` |
 | `ShipLaunchConsole` | launch button pedestal; the state lamp sits on its mushroom button |
 | `ShipMic` | broadcast microphone on the desk |
 | `ShipConsole` | the three wall consoles |
 | `ShipCoreEngine` | the generator: core engine body (reactor window to the cabin) |
-| `ShipCrank` | the generator's hand crank (made in Blender by `tools/blender/make_crank.py`, not Tripo) |
 | `KrTV`, `KrMicrowave`, `KrRadio`, `KrFan`, `KrToaster`, `KrKettle`, `KrRiceCooker` | 1990s Korean home appliances over the collectable appliances (charge LED kept on the front) |
 | `KrKimchiFridge` | kimchi refrigerator in the break room (decoration) |
 | `CctvCam` | wall-mounted CCTV camera on its bracket (static mount; also the ripped-off salvage) |

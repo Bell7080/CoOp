@@ -110,6 +110,7 @@ namespace CoOpHorror.Editor
             }
             BuildShopItems(); // the display counter and every good that can stand on it (ElecMoleShopItems.cs)
             BuildShopV25();   // all the gambling machines (ElecMoleCasino.cs)
+            BuildContracts(); // the job board by the exit (ElecMoleV27.Contracts.cs)
         }
 
         private static Vector3 ShopPoint(Vector3 local) => ShopOrigin + local;

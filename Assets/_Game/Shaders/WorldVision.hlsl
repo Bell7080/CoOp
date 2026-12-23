@@ -1,6 +1,7 @@
 #ifndef ELECMOLE_WORLD_VISION
 #define ELECMOLE_WORLD_VISION
 float _ElecTorch, _ElecVisionActive;
+float _ElecFog; // the fog stage (StageMap): how much thicker the dark is
 float _ElecTorchBoost, _ElecSightBoost; // shop upgrades: high-beam flashlight tiers, mole eyes (0 = none)
 float4 _ElecEye, _ElecForward;
 // Lit ceiling lamps (xyz = bulb, w = reach in metres, 0 when dark), nearest first; set by PowerLamp.
@@ -37,7 +38,7 @@ float ElecVisibility(float3 world)
     float distance = length(offset);
     float cone = smoothstep(0.76, 0.94, dot(offset / max(distance, 0.001), _ElecForward.xyz));
     float torch = saturate(_ElecTorch) * cone;
-    float density = lerp(0.33, 0.2 / (1.0 + _ElecTorchBoost), torch) / (1.0 + _ElecSightBoost);
+    float density = lerp(0.33, 0.2 / (1.0 + _ElecTorchBoost), torch) * (1.0 + _ElecFog) / (1.0 + _ElecSightBoost);
     float mist = 1.0 + 0.085 * sin(world.x * 0.71 + world.z * 0.43 + _Time.y * 0.12)
                            * sin(world.y * 1.31 - world.z * 0.35);
     float optical = max(0.0, distance - 1.2) * density * mist * (1.0 - 0.85 * ElecLampLight(world));

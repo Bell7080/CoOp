@@ -1,4 +1,5 @@
 using CoOpHorror.Gameplay;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,11 +10,19 @@ namespace CoOpHorror.Player
 
     // E (hold) = talk on the radio. Outside: raise the walkie-talkie; the voice is broadcast inside the ship.
     // Inside, looking at the ship microphone: broadcast to every player like an earpiece.
-    // This is the game-state side only (who transmits, on which path). Microphone capture/transport is a
-    // separate voice provider that has not been added yet (see Docs/VOICE.md); VoiceRouting holds the rules.
+    // This is the game-state side only (who transmits, on which path). The microphone itself is Voice/VoiceChat's
+    // (see Docs/VOICE.md); VoiceRouting holds the rules.
     public sealed class PlayerRadio : NetworkBehaviour
     {
         public readonly NetworkVariable<RadioMode> Mode = new(RadioMode.Off);
+        // This player's name in the voice service, so everyone can tell whose voice arrives.
+        public readonly NetworkVariable<FixedString64Bytes> VoiceId = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        public void ShareVoiceId(string id)
+        {
+            if (!IsOwner || id == null || id.Length > 60 || VoiceId.Value.ToString() == id) return;
+            VoiceId.Value = id;
+        }
 
         private PlayerInteractor interactor;
         private PlayerHealth health;
@@ -77,7 +86,7 @@ namespace CoOpHorror.Player
             {
                 var k = Keyboard.current;
                 // Push-to-talk is V (E is for plugs and reviving).
-                var talk = AutomationTalk ?? (FirstPersonController.GameplayInputReady && k != null && k.vKey.isPressed);
+                var talk = AutomationTalk ?? (FirstPersonController.TalkInputReady && k != null && k.vKey.isPressed);
                 var desired = !talk || Dead ? RadioMode.Off : interactor != null && interactor.Target is ShipMic ? RadioMode.ShipMic : RadioMode.Walkie;
                 if (desired != sent)
                 {

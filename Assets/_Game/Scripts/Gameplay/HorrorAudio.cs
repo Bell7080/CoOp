@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CoOpHorror.Gameplay
 {
     // Local presentation of replicated events. Fixed voices, distance culling, occlusion and ambience ducking.
-    public sealed class HorrorAudio : MonoBehaviour
+    public sealed partial class HorrorAudio : MonoBehaviour
     {
         private static HorrorAudio instance;
         public static HorrorAudio Ensure()
@@ -17,7 +17,7 @@ namespace CoOpHorror.Gameplay
         private readonly AudioLowPassFilter[] filters = new AudioLowPassFilter[VoiceCount];
         private readonly float[] ends = new float[VoiceCount];
         private readonly float[] lastEvent = new float[System.Enum.GetValues(typeof(ProtoSound)).Length];
-        private readonly AudioSource[] loops = new AudioSource[4];
+        private readonly AudioSource[] loops = new AudioSource[5];
         private float nextStinger, duckUntil;
         private bool wasInRoom;
 
@@ -33,41 +33,44 @@ namespace CoOpHorror.Gameplay
             instance = this;
             foreach(ProtoSound sound in System.Enum.GetValues(typeof(ProtoSound)))
             {
-                var clip=ProtoAudio.Clip(sound);
-                if(clip!=null)clip.LoadAudioData();
+                foreach(var clip in ProtoAudio.Takes(sound))clip.LoadAudioData();
             }
             for (var i=0;i<lastEvent.Length;i++) lastEvent[i]=float.NegativeInfinity;
             for (var i=0;i<VoiceCount;i++) { voices[i]=Source("WorldVoice"); filters[i]=voices[i].gameObject.AddComponent<AudioLowPassFilter>(); }
-            var clips=new[]{ProtoSound.AmbientBed,ProtoSound.ShipHum,ProtoSound.GeneratorLoop,ProtoSound.TelekinesisLoop};
+            var clips=new[]{ProtoSound.AmbientBed,ProtoSound.ShipHum,ProtoSound.GeneratorLoop,ProtoSound.TelekinesisLoop,ProtoSound.GridHum};
             for(var i=0;i<loops.Length;i++)
             {
                 loops[i]=Source(clips[i].ToString()); loops[i].clip=ProtoAudio.Clip(clips[i]);
-                loops[i].loop=true; loops[i].volume=0f; loops[i].spatialBlend=i<2?0f:1f;
+                loops[i].loop=true; loops[i].volume=0f; loops[i].spatialBlend=i<2||i==4?0f:1f; if(i<2||i==4)loops[i].reverbZoneMix=0f;
             }
+            BuildLayers();
         }
         private void OnDestroy() { if(instance==this)instance=null; }
         public void Play(ProtoSound sound,Vector3 position,float volume,float pitch=1f)
         {
-            var clip=ProtoAudio.Clip(sound); var camera=Camera.main;
-            if(clip==null||camera==null||volume<=0f)return;
+            var camera=Camera.main;
+            if(camera==null||volume<=0f)return;
             var distance=Vector3.Distance(position,camera.transform.position);
-            if(distance>30f&&sound!=ProtoSound.TransmitterFull)return;
+            if(distance>30f&&!Everywhere(sound))return;
             // Avoid piles of identical network/physics events becoming a wall of noise.
             var index=(int)sound;
             if(Time.unscaledTime-lastEvent[index]<0.045f)return;
+            var clip=ProtoAudio.Pick(sound);
+            if(clip==null)return;
             lastEvent[index]=Time.unscaledTime;
+            Heard?.Add(sound);
             var slot=-1;
             for(var i=0;i<VoiceCount;i++)if(!voices[i].isPlaying){slot=i;break;}
             if(slot<0)
             {
-                if(sound==ProtoSound.FootstepConcrete||sound==ProtoSound.FootstepMetal||sound==ProtoSound.Pop)return;
+                if(IsStep(sound)||sound==ProtoSound.Pop)return;
                 slot=0;for(var i=1;i<VoiceCount;i++)if(ends[i]<ends[slot])slot=i;
             }
             var source=voices[slot];source.Stop();source.transform.position=position;
             var stinger=index>=(int)ProtoSound.StingerMetal&&index<=(int)ProtoSound.StingerBreath;
             var creature=index>=(int)ProtoSound.MonsterNotice&&index<=(int)ProtoSound.MonsterHit;
             source.minDistance=stinger?6f:creature?3.5f:1.5f;
-            source.clip=clip;source.pitch=Mathf.Clamp(pitch,0.55f,1.7f);var global=sound==ProtoSound.TransmitterFull; // the quest-complete chime is heard by everyone, everywhere
+            source.clip=clip;source.pitch=Mathf.Clamp(pitch,0.55f,1.7f);var global=Everywhere(sound); // the quest-complete chime is heard by everyone, everywhere
             source.spatialBlend=global||distance<0.65f?0f:1f;
             source.volume=Mathf.Clamp01(volume)*0.68f;
             filters[slot].cutoffFrequency=22000f;
@@ -78,6 +81,8 @@ namespace CoOpHorror.Gameplay
             if(sound==ProtoSound.MonsterNotice||sound==ProtoSound.MonsterLunge||sound==ProtoSound.Shatter||sound==ProtoSound.Bang)
                 duckUntil=Time.unscaledTime+1.5f;
         }
+        private static bool IsStep(ProtoSound s)=>s is ProtoSound.FootstepConcrete or ProtoSound.FootstepMetal or ProtoSound.StepJangpan or ProtoSound.StepTatami
+            or ProtoSound.StepTile or ProtoSound.StepWood or ProtoSound.StepCarpet;
         private void Loop(int index,float level,Vector3 position)
         {
             var source=loops[index]; source.transform.position=position;
@@ -93,17 +98,23 @@ namespace CoOpHorror.Gameplay
             if(!active)
             {
                 for(var i=0;i<loops.Length;i++)Loop(i,0f,transform.position);
+                StopLayers();
                 if(wasInRoom){foreach(var voice in voices)voice.Stop();wasInRoom=false;}
                 return;
             }
             if(!wasInRoom){wasInRoom=true;nextStinger=Time.unscaledTime+Random.Range(24f,42f);}
             var at=camera.transform.position;var stage=StageDirector.Instance;
             var cabin=stage!=null&&at.x>=stage.ShipMin.x&&at.x<=stage.ShipMax.x&&at.z>=stage.ShipMin.z&&at.z<=stage.ShipMax.z;
-            var duck=Time.unscaledTime<duckUntil?0.4f:1f;
+            var duck=(Time.unscaledTime<duckUntil?0.4f:1f)*Hush(at);
             var alive=!player.IsDead.Value;
             Loop(0,(cabin?0.07f:0.14f)*duck*(alive?1f:0.4f),at);
             Loop(1,cabin?0.085f*duck:0f,at);
             Loop(2,0f,at); // (the ship's generator is gone)
+            // the wiring in the walls hums louder with the building's voltage (StageDirector.Voltage)
+            var tier=StageDirector.CurrentTier;
+            Loop(4,tier<2?0f:(cabin?0.35f:1f)*(tier==2?0.07f:tier==3?0.12f:0.19f)*duck,at);
+            loops[4].pitch=0.85f+0.08f*tier;
+            UpdateLayers(at,tier,cabin,alive,duck);
             Grabbable nearest=null;var best=15f*15f;
             foreach(var item in Grabbable.All)
             {
@@ -115,9 +126,30 @@ namespace CoOpHorror.Gameplay
             if(Time.unscaledTime<nextStinger)return;
             nextStinger=Time.unscaledTime+Random.Range(24f,48f);
             if(cabin||!alive)return;
-            var angle=Random.Range(0f,Mathf.PI*2f);var distanceFrom=Random.Range(7f,13f);
-            var point=at+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*distanceFrom;
-            Play((ProtoSound)((int)ProtoSound.StingerMetal+Random.Range(0,4)),point,0.45f,Random.Range(0.94f,1.04f));
+            Stinger(at);
+        }
+
+        // The noises in the dark. Most of them come from where a creature really is (its direction, not its
+        // distance), the rest from somewhere it is not, so they are worth listening to and never certain.
+        public const float StingerTruth=0.7f,StingerNear=12f,StingerFar=28f,StingerLieAngle=70f;
+        public static Vector3 LastStinger{get;private set;}
+        public static bool LastStingerTrue{get;private set;}
+        public void Stinger(Vector3 at)
+        {
+            TempMonster real=null;var seen=0;
+            foreach(var m in TempMonster.All) // (a disguised one keeps its secret)
+                if(m!=null&&m.Alive&&m.Mode.Value!=CreatureMode.Disguised&&Random.Range(0,++seen)==0)real=m;
+            var truth=real!=null&&Random.value<StingerTruth;
+            Vector3 way;
+            if(real==null)way=Quaternion.Euler(0f,Random.Range(0f,360f),0f)*Vector3.forward;
+            else
+            {
+                way=real.transform.position-at;way.y=0f;
+                way=way.sqrMagnitude>0.01f?way.normalized:Vector3.forward;
+                if(!truth)way=Quaternion.Euler(0f,Random.Range(StingerLieAngle,360f-StingerLieAngle),0f)*way;
+            }
+            LastStinger=at+way*Random.Range(StingerNear,StingerFar);LastStingerTrue=truth;
+            Play((ProtoSound)((int)ProtoSound.StingerMetal+Random.Range(0,4)),LastStinger,0.8f,Random.Range(0.94f,1.04f));
         }
     }
 }

@@ -34,7 +34,7 @@ namespace CoOpHorror.Gameplay
     // monsters). Several players can pull the same panel. Reusable: put it on any NetworkObject and list its
     // moving parts; map builders only have to make the pivots.
     // The host simulates every part and writes Positions (one writer); every peer only animates the pivots.
-    public class DragOpenable : Interactable, INoseTarget
+    public partial class DragOpenable : Interactable, INoseTarget
     {
         public const float Spring = 70f;           // acceleration per metre between the nose spot and where you look
         public const float Damping = 11f;
@@ -106,7 +106,10 @@ namespace CoOpHorror.Gameplay
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            if (TryGetComponent<CoOpHorror.Map.FurniturePiece>(out var piece) && CoOpHorror.Map.LureFurniture.KindOf(piece.Id) is { } lure
+                && GetComponent<CoOpHorror.Map.LureFurniture>() == null) CoOpHorror.Map.LureFurniture.Put(gameObject, lure);
             if (!IsServer) return;
+            searched = 0;
             grabbers.Clear();
             Grabs.Clear();
             Positions.Clear();
@@ -196,7 +199,7 @@ namespace CoOpHorror.Gameplay
                     {
                         if (!c.enabled || c.isTrigger) continue;
                         var along = Mathf.Max(0.3f, Vector3.Dot(c.bounds.center - ray.origin, ray.direction));
-                        var point = c.ClosestPoint(ray.GetPoint(along));
+                        var point = SkinnedHitboxes.PointOn(c, ray.GetPoint(along));
                         var d = Vector3.Distance(point, ray.GetPoint(along));
                         if (d >= best) continue;
                         best = d;
@@ -263,11 +266,13 @@ namespace CoOpHorror.Gameplay
                 var q = Positions[i];
                 var accel = 0f;
                 var pulled = false;
+                PlayerInteractor puller = null;
                 for (var g = 0; g < Grabs.Count; g++)
                 {
                     var grab = Grabs[g];
                     if (grab.Part != i || !grabbers.TryGetValue(grab.Player, out var who) || who == null) continue;
                     pulled = true;
+                    puller = who;
                     accel += GrabAcceleration(i, q, grab, who);
                 }
                 var shove = ServerShove(i);
@@ -290,6 +295,7 @@ namespace CoOpHorror.Gameplay
                 if (q < p.Min) { q = p.Min; HitStop(i, velocity[i] < 0f); }
                 else if (q > p.Max) { q = p.Max; HitStop(i, velocity[i] > 0f); }
                 if (!Mathf.Approximately(q, Positions[i])) Positions[i] = q;
+                if (puller != null) ServerSearch(i, puller);
             }
             // noses that slipped off (the view is too far from the grabbed spot)
             for (var i = 0; i < slipping.Count; i++)
@@ -346,6 +352,9 @@ namespace CoOpHorror.Gameplay
             }
         }
 
+        // Japan's light sliding-door leaves barely knock (StageMap.Features).
+        private float QuietDoor => this is SwingDoor && CoOpHorror.Map.StageMap.In(CoOpHorror.Map.MapCountry.Japan) ? CoOpHorror.Map.StageMap.QuietDoors : 1f;
+
         private void HitStop(int i, bool intoStop)
         {
             if (!intoStop) return;
@@ -353,7 +362,7 @@ namespace CoOpHorror.Gameplay
             velocity[i] = -velocity[i] * StopBounce;
             if (edgeSpeed < SlamSpeed) return;
             var loud = Mathf.Clamp01((edgeSpeed - SlamSpeed) / 4f);
-            Noise.Emit(Parts[i].Pivot.position + Vector3.up, Noise.SwingDoorRadius * (0.6f + loud), NoiseKind.Door);
+            Noise.Emit(Parts[i].Pivot.position + Vector3.up, Noise.SwingDoorRadius * (0.6f + loud) * QuietDoor, NoiseKind.Door);
             SlamFxRpc(i, loud);
         }
 
@@ -362,7 +371,7 @@ namespace CoOpHorror.Gameplay
         {
             if (part < 0 || part >= Parts.Length || Parts[part].Pivot == null) return;
             // a dull, heavy wooden thump: quiet for a nudge, never a sharp bang
-            ProtoAudio.PlayPitched(ProtoSound.DoorThud, Parts[part].Pivot.position, 0.14f + strength * 0.36f, 0.92f + UnityEngine.Random.Range(-0.05f, 0.05f));
+            ProtoAudio.PlayPitched(ProtoSound.DoorThud, Parts[part].Pivot.position, (0.14f + strength * 0.36f) * QuietDoor, 0.92f + UnityEngine.Random.Range(-0.05f, 0.05f));
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
@@ -415,7 +424,7 @@ namespace CoOpHorror.Gameplay
                 foreach (var c in part.Pivot.GetComponentsInChildren<Collider>())
                 {
                     if (!c.enabled || c.isTrigger) continue;
-                    var p = c.ClosestPoint(from);
+                    var p = SkinnedHitboxes.PointOn(c, from);
                     var d = (p - from).sqrMagnitude;
                     if (d < nearestDistance) { nearestDistance = d; nearest = p; }
                 }

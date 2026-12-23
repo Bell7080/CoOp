@@ -35,9 +35,8 @@ namespace CoOpHorror.Editor
             var mounting=button.localPosition;
             mounting.x=Mathf.Sign(mounting.x)*0.205f;
             button.localPosition=mounting;
-            var scale = button.localScale;
             var hit = button.GetComponent<BoxCollider>();
-            if (hit != null) { hit.size = Vector3.Scale(hit.size, scale); hit.center = Vector3.Scale(hit.center, scale); }
+            if (hit != null) { hit.size = new Vector3(0.10f, 0.42f, 0.30f); hit.center = Vector3.zero; } // the backplate, exactly
             button.localScale = Vector3.one;
             var renderer = button.GetComponent<MeshRenderer>();
             var filter = button.GetComponent<MeshFilter>();
@@ -65,6 +64,19 @@ namespace CoOpHorror.Editor
             foreach(var y in new[]{-0.17f,0.17f})
             foreach(var z in new[]{-0.10f,0.10f})
                 Shape(root,"Fastener",PrimitiveType.Cylinder,new Vector3(side*0.057f,y,z),new Vector3(0,0,90),new Vector3(0.024f,0.006f,0.024f),dark);
+            SolidDoorButton(button);
+        }
+
+        // What stands proud of the backplate (inset, cap, screws) is solid as drawn; aiming at any of it is aiming
+        // at the button (PoweredDoor.TargetedBy).
+        private static void SolidDoorButton(Transform button)
+        {
+            if (button.TryGetComponent<BoxCollider>(out var plate)) { plate.size = new Vector3(0.10f, 0.42f, 0.30f); plate.center = Vector3.zero; }
+            foreach (var part in button.GetComponentsInChildren<MeshFilter>())
+            {
+                if (part.name == "Backplate" || part.TryGetComponent<Collider>(out _)) continue;
+                part.gameObject.AddComponent<MeshCollider>().sharedMesh = part.sharedMesh;
+            }
         }
 
         private static int FitFurnitureCollision(Transform root)

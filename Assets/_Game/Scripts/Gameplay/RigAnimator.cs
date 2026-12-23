@@ -155,6 +155,17 @@ namespace CoOpHorror.Gameplay
             string next;
             // Powered down (drained flat, or the fan lying still as a fake appliance): frozen like a prop.
             if (monster != null && monster.PoweredDown) { Animator.speed = 0f; return; }
+            Limp();
+            var held = monster != null ? monster.HeldClip : null;   // (plugged in, wrapped round somebody, whistling)
+            if (held != null)
+            {
+                forcedUntil = 0f;
+                Animator.speed = 1f;
+                if (current == held) return;
+                current = held;
+                Animator.CrossFadeInFixedTime(held, 0.2f);
+                return;
+            }
             if (Time.time < forcedUntil) { Animator.speed = 1f; return; }
             if (crouched && !string.IsNullOrEmpty(CrouchState)) next = CrouchState;
             else if (chasing && speed < MoveSpeed && !string.IsNullOrEmpty(AttackState)) next = AttackState;
@@ -173,13 +184,31 @@ namespace CoOpHorror.Gameplay
             // Playback follows the ground speed so hands and feet don't skate.
             var perMetre = next == FastState && FastClipSpeedPerMetre > 0f ? FastClipSpeedPerMetre : ClipSpeedPerMetre;
             Animator.speed = moving ? Mathf.Clamp(speed * perMetre, 0.4f, 2.6f) : crouched ? Mathf.Clamp(0.5f + speed * 0.6f, 0.5f, 2f) : 1f;
+            if (moving && limp > 0f) Animator.speed *= 1f + 0.55f * limp * Mathf.Sin(limpPhase); // drags one leg
             if (StepsPerCycle > 0 && moving)
             {
                 var state = Animator.GetCurrentAnimatorStateInfo(0);
                 var cycles = state.normalizedTime * StepsPerCycle;
-                if (Mathf.Floor(cycles) != Mathf.Floor(stepPhase)) ProtoAudio.PlayPitched(ProtoSound.Clunk, MotionRoot.position, StepVolume, next == FastState ? 1.15f : 0.85f);
+                if (Mathf.Floor(cycles) != Mathf.Floor(stepPhase)) ProtoAudio.PlayPitched(monster != null ? monster.StepSound : ProtoSound.Clunk, MotionRoot.position, StepVolume, next == FastState ? 1.15f : 0.85f);
                 stepPhase = cycles;
             }
+        }
+
+        // A creature running out of power (TempMonster.Weakness): every other step is a stumble, the body dipping to
+        // one side. The clock spider's feet are planted on their own (SpiderLegs), so it only slows.
+        private float limp, limpPhase;
+        private Quaternion upright;
+        private bool uprightKnown;
+
+        private void Limp()
+        {
+            if (monster == null) return;
+            limp = Mathf.MoveTowards(limp, monster.Weakness / 3f, Time.deltaTime);
+            if (monster.Kind == CreatureKind.ClockSpider || (limp <= 0f && !uprightKnown)) return;
+            if (!uprightKnown) { upright = Animator.transform.localRotation; uprightKnown = true; }
+            limpPhase += Time.deltaTime * (speed > MoveSpeed ? 5.5f : 1.2f);
+            var dip = Mathf.Max(0f, Mathf.Sin(limpPhase));
+            Animator.transform.localRotation = Quaternion.Euler(4f * limp * dip, 0f, 9f * limp * dip) * upright;
         }
 
         // Spring lag: each bone's tip trails its animated position and the bone turns to follow it.

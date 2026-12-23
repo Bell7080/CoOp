@@ -313,6 +313,12 @@ namespace CoOpHorror.UI
 
             var cam = cams[index];
             if (m == null || minimapPage) return;
+            // The speaker on the camera: a noise over there.
+            if (k != null && k.fKey.wasPressedThisFrame && cam.Online) cam.RequestSpeaker();
+            // A click (not a drag) on the picture marks that spot on everyone's Tab map.
+            if (m.leftButton.wasPressedThisFrame) { pressAt = m.position.ReadValue(); pressedAt = Time.unscaledTime; }
+            if (m.leftButton.wasReleasedThisFrame && dragging && cam.Online && Time.unscaledTime - pressedAt < 0.35f
+                && (m.position.ReadValue() - pressAt).magnitude < 8f) MarkAt(new Vector2(pressAt.x / Screen.width, pressAt.y / Screen.height));
             // Drag on the picture (not on the map) to turn the camera head.
             if (m.leftButton.wasPressedThisFrame) dragging = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
             if (!m.leftButton.isPressed) dragging = false;
@@ -326,6 +332,50 @@ namespace CoOpHorror.UI
             var scroll = m.scroll.ReadValue().y;
             if (Mathf.Abs(scroll) > 0.01f) zoom = Mathf.Clamp(zoom * (scroll > 0f ? 1.12f : 1f / 1.12f), MinZoom, MaxZoom);
             cam.LocalAim(yaw, pitch);
+        }
+
+        private Vector2 pressAt;
+        private float pressedAt, markedUntil;
+
+        // Marks what the camera sees under this point of the screen (0..1). Public for development checks.
+        public bool MarkAt(Vector2 screenPoint)
+        {
+            var cams = CctvCamera.All;
+            if (!viewing || index >= cams.Count || !cams[index].Online || !FeedPoint(screenPoint, out var uv)) return false;
+            var ray = renderCamera.ViewportPointToRay(new Vector3(uv.x, uv.y, 0f));
+            if (!Physics.Raycast(ray, out var hit, CctvCamera.MarkRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+            cams[index].RequestMark(hit.point);
+            markedUntil = Time.unscaledTime + 1.5f;
+            return true;
+        }
+
+        // From a point of the screen, through the bent glass (the viewing lens) and the monitor, to the feed's picture.
+        private bool FeedPoint(Vector2 p, out Vector2 uv)
+        {
+            uv = default;
+            if (playerCamera == null || monitorScreen == null) return false;
+            var weight = viewingVolume != null ? viewingVolume.weight : 0f;
+            if (viewingProfile != null && viewingProfile.TryGet<LensDistortion>(out var lens) && weight > 0f)
+            {
+                // the same sum as URP's lens distortion: which point of the undistorted view shows at p
+                var strength = lens.intensity.value * weight * 100f;
+                if (Mathf.Abs(strength) > 0.01f)
+                {
+                    var theta = Mathf.Deg2Rad * Mathf.Min(160f, 1.6f * Mathf.Max(Mathf.Abs(strength), 1f));
+                    var sigma = 2f * Mathf.Tan(theta * 0.5f);
+                    p = (p - Vector2.one * 0.5f) / Mathf.Lerp(1f, lens.scale.value, weight) + Vector2.one * 0.5f;
+                    var from = p - Vector2.one * 0.5f;
+                    var r = from.magnitude;
+                    if (r > 1e-5f) p += from * ((strength >= 0f ? Mathf.Tan(r * theta) / (r * sigma) : Mathf.Atan(r * sigma) / (r * theta)) - 1f);
+                }
+            }
+            var ray = playerCamera.ViewportPointToRay(new Vector3(p.x, p.y, 0f));
+            var screen = monitorScreen.transform;
+            if (!new Plane(screen.forward, screen.position).Raycast(ray, out var far)) return false;
+            var local = screen.InverseTransformPoint(ray.GetPoint(far));
+            if (Mathf.Abs(local.x) > 0.5f || Mathf.Abs(local.y) > 0.5f) return false;
+            uv = new Vector2(local.x, local.y) / Mathf.Max(zoom, 0.01f) + Vector2.one * 0.5f;
+            return true;
         }
 
         // Rescue teleporter (ship upgrade): the teammate or body nearest the middle of the picture comes home.
@@ -533,7 +583,10 @@ namespace CoOpHorror.UI
             var rec = Mathf.PingPong(Time.unscaledTime, 1f) > 0.5f ? GameText.Get("cctv.rec") : "      ";
             nameText.text = minimapPage ? GameText.Get("cctv.radarTitle") : rec + "  " + cam.DisplayName;
             timeText.text = System.DateTime.Now.ToString("HH:mm:ss");
+            var speaker = cam.SpeakerWait;
             zoomText.text = minimapPage ? GameText.Get("cctv.radarLegend") : GameText.Format("cctv.zoom", zoom.ToString("0.0"))
+                + (live ? "   " + GameText.Get(Time.unscaledTime < markedUntil ? "cctv.marked" : "cctv.mark")
+                    + "   " + (speaker > 0f ? GameText.Format("cctv.speakerWait", Mathf.CeilToInt(speaker)) : GameText.Get("cctv.speaker")) : string.Empty)
                 + (live && StageDirector.Has(ShipUpgrade.Teleporter) ? "   " + GameText.Get("ship.rescueKey") : string.Empty);
             centerText.text = live || minimapPage ? string.Empty : GameText.Get("cctv.noSignal");
         }

@@ -13,7 +13,7 @@ namespace CoOpHorror.Player
     // desks and beds; tucked under something, monsters only notice you up close.
     // Movement stays owner-authoritative through the Owner NetworkTransform (prototype, not anti-cheat).
     [RequireComponent(typeof(CharacterController))]
-    public sealed class FirstPersonController : NetworkBehaviour
+    public sealed partial class FirstPersonController : NetworkBehaviour
     {
         // Slower all round (2026-12-09 응태: players swept the map too fast): walk -30 %, a smaller sprint gain,
         // a clearly slow crouch, and stamina that runs out sooner and comes back much later.
@@ -93,6 +93,44 @@ namespace CoOpHorror.Player
         public readonly NetworkVariable<float> Pitch = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public readonly NetworkVariable<bool> Crouched = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public readonly NetworkVariable<bool> Flat = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // Holding their breath in a hiding place (Shift): a creature about to open it mostly turns away (TempMonster.Search).
+        public readonly NetworkVariable<bool> HoldingBreath = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public const float BreathSeconds = 6f, BreathDrain = 5f;   // at most this long; stamina points a second
+        private float breathHeld;
+        private bool breathSpent, breathHinted;
+        private float nextHeartBeat;
+
+        // Owner, every frame: Shift while hidden.
+        private bool UpdateBreath(bool hiding, bool shift, float dt)
+        {
+            if (!shift) { breathSpent = false; breathHeld = 0f; }
+            if (breathHeld <= 0f) nextHeartBeat = Time.time + 0.7f; // (after the breath in)
+            var hold = hiding && shift && !breathSpent && Stamina > 0f;
+            if (hold)
+            {
+                breathHeld += dt;
+                // the owner's own heart, faster as the air runs out
+                if (Time.time >= nextHeartBeat)
+                {
+                    var spent = Mathf.Clamp01(breathHeld / BreathSeconds);
+                    nextHeartBeat = Time.time + Mathf.Lerp(1.05f, 0.7f, spent);
+                    ProtoAudio.PlayPitched(ProtoSound.HeartBeat, HeadPoint, Mathf.Lerp(0.16f, 0.3f, spent), 1f);
+                }
+                Stamina = Mathf.Max(0f, Stamina - BreathDrain * dt);
+                staminaRestAt = Time.time + StaminaRegenDelay;
+                if (breathHeld >= BreathSeconds || Stamina <= 0f) { breathSpent = true; hold = false; } // (gasps; let go of Shift first)
+            }
+            if (HoldingBreath.Value != hold) HoldingBreath.Value = hold;
+            if (hiding && !breathHinted && !TempMonster.LocalWrapped && Time.timeSinceLevelLoad > 1f)
+            {
+                breathHinted = true;
+                CoOpHorror.UI.ItemHud.Notice(CoOpHorror.Localization.GameText.Get("hide.breath"), false);
+            }
+            return hold;
+        }
+
+        private void OnBreath(bool was, bool now) =>
+            ProtoAudio.PlayPitched(now ? ProtoSound.BreathIn : ProtoSound.BreathOut, transform.position + Vector3.up * 0.5f, IsOwner ? 0.4f : 0.22f, 1f);
         public bool IsFlat => IsSpawned && Crouched.Value && Flat.Value;
 
         public bool AutomationCrouch { get; set; }
@@ -102,7 +140,9 @@ namespace CoOpHorror.Player
         // A full-screen view (CCTV) owns the mouse and keys: no walking, looking or interacting.
         public static bool ViewLocked { get; set; }
         // True when gameplay mouse buttons belong to the game (not the frame that re-captured the cursor).
-        public static bool GameplayInputReady => CursorCaptured && !ViewLocked && Time.frameCount != captureFrame && !IsTyping();
+        public static bool GameplayInputReady => CursorCaptured && !ViewLocked && Time.frameCount != captureFrame && !IsTyping() && !CoOpHorror.UI.PlayerMapView.Pointing;
+        // Keys that keep working with the pointer on the Tab map (talking).
+        public static bool TalkInputReady => CursorCaptured && !ViewLocked && Time.frameCount != captureFrame && !IsTyping();
 
         private static int captureFrame = -1;
         private static float captureTime = -10f;
@@ -125,6 +165,7 @@ namespace CoOpHorror.Player
         private Quaternion bobTiltApplied = Quaternion.identity;
         private PlayerFoley foley;
         private float lastStep, stepKick;
+        private PlayerNose noseForShift;
         private Vector3 faceApplied;
         private PlayerAvatarVisual faceVisual;
 
@@ -163,6 +204,7 @@ namespace CoOpHorror.Player
 
         public override void OnNetworkSpawn()
         {
+            HoldingBreath.OnValueChanged += OnBreath;
             var visual = GetComponent<PlayerAvatarVisual>();
             if (visual != null) visual.Configure(IsOwner, OwnerClientId);
             if (!IsOwner) return;
@@ -179,6 +221,8 @@ namespace CoOpHorror.Player
 
         public override void OnNetworkDespawn()
         {
+            HoldingBreath.OnValueChanged -= OnBreath;
+            EndPointing();
             if (!IsOwner) return;
             DetachCamera();
             if (Local == this)
@@ -228,7 +272,14 @@ namespace CoOpHorror.Player
             var height = Mathf.Lerp(0.032f, 0.05f, run);
             bobApplied = new Vector3(side * Mathf.Lerp(0.012f, 0.02f, run), (lift - 0.5f) * height - kick * 0.012f, 0f) * bobAmount;
             // roll with the sway and a little nod down on each running footfall
-            bobTiltApplied = Quaternion.Euler(kick * 0.9f, 0f, side * Mathf.Lerp(0.15f, 0.8f, run) * bobAmount);
+            var nod = noseForShift != null ? noseForShift.RecoilNod * 2.6f : 0f; // the nose popping off something
+            // out of breath the view heaves a little; limping, it sinks onto the bad leg; leaning, it tips along
+            pantSway = Mathf.MoveTowards(pantSway, Panting.Value ? 1f : 0f, Time.deltaTime * 1.5f);
+            var heave = pantSway * Mathf.Sin(Time.time * 2f * Mathf.PI / PantEvery);
+            var limp = Limping ? Mathf.Max(0f, -side) * Mathf.Clamp01(bobAmount * 2f) : 0f;
+            bobApplied += new Vector3(0f, heave * 0.008f - limp * 0.035f, 0f);
+            bobTiltApplied = Quaternion.Euler(kick * 0.9f - nod + heave * 0.7f, 0f, side * Mathf.Lerp(0.15f, 0.8f, run) * bobAmount
+                + pantSway * Mathf.Sin(Time.time * 1.9f) * 0.6f + limp * 1.6f - LeanAngle * 0.35f);
             // out in front of the face, level whatever the pitch (scaled with the crouch squash of the body)
             if (faceVisual == null) faceVisual = GetComponent<PlayerAvatarVisual>();
             var squash = faceVisual != null && faceVisual.BodyRoot != null ? faceVisual.BodyRoot.localScale.z : 1f;
@@ -251,6 +302,7 @@ namespace CoOpHorror.Player
             {
                 if (AimPivot != null)
                     AimPivot.localRotation = Quaternion.Slerp(AimPivot.localRotation, Quaternion.Euler(Pitch.Value, 0, 0), 1f - Mathf.Exp(-20f * Time.deltaTime));
+                ShowPointing();
                 return;
             }
 
@@ -261,12 +313,26 @@ namespace CoOpHorror.Player
             var dt = Mathf.Clamp(Time.deltaTime, 0f, 0.05f);
 
             // Dead: an invisible ghost spectating the living.
-            if (!alive) { ResetJumpGrace(); UpdateSpectator(dt); return; }
+            if (!alive)
+            {
+                if (HoldingBreath.Value) HoldingBreath.Value = false;
+                if (Panting.Value) Panting.Value = false;
+                if (Lean.Value != 0f) Lean.Value = 0f;
+                if (Hanging.Value || Climbing) LetGo();
+                splatUntil = 0f;
+                ResetJumpGrace();
+                StopPointing();
+                ShowPointing();
+                UpdateSpectator(dt);
+                return;
+            }
             if (spectating) StopSpectating();
+            UpdatePointing(GameplayInputReady && !TempMonster.LocalPinned);
+            ShowPointing();
 
             // Locking the cursor produces one large delta; ignore the first frames after capture.
             var turningHeld = interactor != null && interactor.RotatingHeld;
-            if (CursorCaptured && !ViewLocked && !turningHeld && Mouse.current != null && Time.frameCount > captureFrame + 2 && Time.unscaledTime > captureTime + 0.2f)
+            if (CursorCaptured && !ViewLocked && !CoOpHorror.UI.PlayerMapView.Pointing && !turningHeld && Mouse.current != null && Time.frameCount > captureFrame + 2 && Time.unscaledTime > captureTime + 0.2f)
             {
                 // Clamp per-frame jumps (cursor warp on lock/focus) so the view never snaps.
                 var delta = Vector2.ClampMagnitude(Mouse.current.delta.ReadValue(), 250f) * LookSensitivity;
@@ -280,11 +346,13 @@ namespace CoOpHorror.Player
             var run = false;
             var jump = false;
             var crouch = AutomationCrouch;
+            var lean = AutomationLean;
             if (k != null && !typing && alive && !ViewLocked)
             {
                 crouch |= k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed;
                 input = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
                 run = k.leftShiftKey.isPressed || k.rightShiftKey.isPressed;
+                lean += (k.cKey.isPressed ? 1f : 0f) - (k.zKey.isPressed ? 1f : 0f);
                 // Space is the skill-check key while holding the use button on something.
                 jump = k.spaceKey.wasPressedThisFrame && (interactor == null || !interactor.HoldingUse);
                 // E is reserved for the radio (planned); the dev sync signal is on G.
@@ -292,16 +360,26 @@ namespace CoOpHorror.Player
             }
 
             if (alive && AutomationMove != Vector2.zero) { input = AutomationMove; run |= AutomationRun; }
+            var shift = run || AutomationRun;
             jump |= alive && automationJump;
             automationJump = false;
+            if (UpdateLedge(jump, dt)) return;
+            crouch |= Splatted; // (squashed by the landing)
 
             // Stay squeezed while something is overhead.
             if (!crouch && Crouched.Value && !CanStandUp()) crouch = true;
             if (Crouched.Value != crouch) Crouched.Value = crouch;
             if (crouch) { run = false; jump = false; }
-            var flat = crouch && WantsFlat(input);
+            if (noseForShift == null) noseForShift = GetComponent<PlayerNose>();
+            if (noseForShift != null && noseForShift.MayOverload) run = false; // Shift overloads the drink instead
+            var flat = crouch && (Splatted || WantsFlat(input));
             if (Flat.Value != flat) Flat.Value = flat;
             ApplyStance(); // resize before this frame's movement, not one frame later
+            // hidden (under something, or in a shut wardrobe): Shift holds the breath
+            var hiding = TempMonster.InHidingPlace(this);
+            UpdateBreath(hiding, shift && !(noseForShift != null && noseForShift.MayOverload), dt);
+            if (hiding) run = false;
+            if (TempMonster.LocalWrapped) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); } // (the blanket ghost has them)
             if (ViewLocked) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); }
 
             var cap = StartMaxStamina + Mathf.Max(0f, StaminaBonus.Value);
@@ -313,6 +391,9 @@ namespace CoOpHorror.Player
             }
 
             var running = run && !Exhausted && !Slowed && input != Vector2.zero;
+            UpdateLean(Mathf.Clamp(lean, -1f, 1f), running, dt);
+            var panting = Exhausted && !HoldingBreath.Value;
+            if (Panting.Value != panting) Panting.Value = panting;
             if (running)
             {
                 if (!Boosted) Stamina = Mathf.Max(0f, Stamina - StaminaDrain * dt);
@@ -328,7 +409,7 @@ namespace CoOpHorror.Player
             }
 
             var move = (transform.right * input.x + transform.forward * input.y);
-            move = Vector3.ClampMagnitude(move, 1f) * (flat ? FlatSpeed : crouch ? CrouchSpeed : running ? RunSpeed * (PlayerItems.Level(this, Perk.SprintLegs) > 0 ? SprintLegsScale : 1f) : WalkSpeed) * (Slowed ? slowFactor : 1f);
+            move = Vector3.ClampMagnitude(move, 1f) * (flat ? FlatSpeed : crouch ? CrouchSpeed : running ? RunSpeed * (PlayerItems.Level(this, Perk.SprintLegs) > 0 ? SprintLegsScale : 1f) : WalkSpeed) * (Slowed ? slowFactor : 1f) * (Limping ? LimpSpeed : 1f);
             var grounded = controller.isGrounded;
             if (grounded && verticalVelocity <= 0f)
             {
@@ -360,7 +441,15 @@ namespace CoOpHorror.Player
                 var collisions = controller.Move((move + impulse + Vector3.up * verticalVelocity) * dt);
                 if ((collisions & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
                 UpdateWedge(dt, move, before, grounded);
+                WatchFall(controller.isGrounded);
             }
+        }
+
+        // Shouldering a parked car sets its alarm off in one country (StageMap.Bumped).
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (IsSpawned && IsOwner && Mathf.Abs(hit.normal.y) < 0.6f && CoOpHorror.Map.StageMap.Instance != null)
+                CoOpHorror.Map.StageMap.Instance.Bumped(hit.collider, new Vector2(controller.velocity.x, controller.velocity.z).magnitude);
         }
 
         // ---------- wedged ----------
@@ -412,15 +501,17 @@ namespace CoOpHorror.Player
             var flat = crouched && Flat.Value;
             var height = flat ? FlatHeight : crouched ? CrouchHeight : StandHeight;
             controller.radius = StanceRadius(crouched, flat) * (1f - SqueezeShrink * squeeze);
-            controller.stepOffset = flat ? 0.08f : crouched ? 0.12f : 0.3f;
+            var step = flat ? 0.08f : crouched ? 0.12f : 0.3f;
+            controller.stepOffset = Mathf.Min(step, controller.stepOffset); // (never higher than the body it still has: flat straight to standing)
             if (!Mathf.Approximately(controller.height, height))
             {
                 controller.height = height;
                 controller.center = new Vector3(0f, flat ? FlatCenterY : crouched ? CrouchCenterY : StandCenterY, 0f);
             }
+            controller.stepOffset = step;
             if (AimPivot != null)
             {
-                var eye = new Vector3(0f, flat ? FlatEyeY : crouched ? CrouchEyeY : StandEyeY, 0f);
+                var eye = new Vector3(LeanOffset, (flat ? FlatEyeY : crouched ? CrouchEyeY : StandEyeY) - Mathf.Abs(LeanOffset) * 0.08f, 0f);
                 AimPivot.localPosition = Vector3.MoveTowards(AimPivot.localPosition, eye, 4f * Time.deltaTime);
             }
         }
@@ -459,16 +550,27 @@ namespace CoOpHorror.Player
         private bool WantsFlat(Vector2 input)
         {
             var crouchFitsHere = FitsCapsule(transform.position, CrouchCenterY, CrouchHeight, CrouchRadius);
-            if (Flat.Value && !crouchFitsHere) return true;
+            if (Flat.Value && !CrouchClears(transform.position)) return true;
             // a lid shut on a crouching player (a chest, a trunk): squashed flat inside
             if (!crouchFitsHere && FitsCapsule(transform.position, FlatCenterY, FlatHeight, FlatRadius)) return true;
             if (input == Vector2.zero) return false;
             var dir = (transform.right * input.x + transform.forward * input.y).normalized;
             var ahead = transform.position + dir * (CrouchRadius + 0.2f);
             // the crouch bumps into something there, but a flat body slips under it
-            return !FitsCapsule(ahead, CrouchCenterY, CrouchHeight, CrouchRadius) && FitsCapsule(ahead, FlatCenterY, FlatHeight, FlatRadius)
-                && LowOverhead(ahead);
+            if (!CrouchClears(ahead) && FitsCapsule(ahead, FlatCenterY, FlatHeight, FlatRadius) && LowOverhead(ahead)) return true;
+            // something thin on the way there (the mid bar of a guard rail), which the look ahead reaches past
+            for (var d = 0f; d < CrouchRadius + 0.2f; d += 0.11f)
+            {
+                var on = transform.position + dir * d;
+                if (!FitsCapsule(on, FlatCenterY, FlatHeight, FlatRadius)) return false;
+                if (!FitsCapsule(on, CrouchCenterY + 0.05f, CrouchHeight + 0.1f, FlatRadius)) return true;
+            }
+            return false;
         }
+
+        // Room for the crouch to move through, with the skin the controller keeps over its feet and its head: a gap
+        // of 0.52 m (under a guard rail's mid bar) looks high enough for the bare capsule and still stops it.
+        private bool CrouchClears(Vector3 root) => FitsCapsule(root, CrouchCenterY + 0.05f, CrouchHeight + 0.1f, CrouchRadius);
 
         private bool FitsCapsule(Vector3 root, float centerY, float height, float radius)
         {
@@ -514,6 +616,7 @@ namespace CoOpHorror.Player
                 spectating = true;
                 cam.transform.SetParent(null, true);
             }
+            if (CoOpHorror.UI.KillScene.Playing) return;    // (it moves the camera itself)
             Living.Clear();
             foreach (var p in PlayerHealth.All)
                 if (p != null && p.IsSpawned && !p.IsDead.Value && p.gameObject != gameObject) Living.Add(p);
@@ -548,12 +651,15 @@ namespace CoOpHorror.Player
                 desired = focus + toDesired.normalized * Mathf.Max(0.4f, hit.distance - 0.1f);
             cam.transform.position = Vector3.SmoothDamp(cam.transform.position, desired, ref spectateVelocity, 0.15f, 50f, dt);
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(focus - cam.transform.position), 1f - Mathf.Exp(-10f * dt));
+            UpdatePrank(cam);
         }
 
         private void StopSpectating()
         {
             spectating = false;
             SpectatingClient = null;
+            CoOpHorror.UI.KillScene.Stop();
+            EndPrank();
             if (attachedCamera == null || AimPivot == null) return;
             attachedCamera.transform.SetParent(AimPivot, false);
             attachedCamera.transform.localPosition = Vector3.zero;
@@ -589,6 +695,9 @@ namespace CoOpHorror.Player
             verticalVelocity = 0f;
             ResetJumpGrace();
             impulse = Vector3.zero;
+            LetGo();
+            fallTop = position.y;
+            hangSpent = false;
         }
 
         // A full-screen view (CCTV) frees the cursor and takes it back when it closes.

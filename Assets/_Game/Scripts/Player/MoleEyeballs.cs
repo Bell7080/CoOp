@@ -17,6 +17,8 @@ namespace CoOpHorror.Player
     // Each eye has an upper and a lower lid: skin-coloured half shells just over the ball, folded back into the
     // head while open, swinging shut over the ball now and then for a blink (each player's own timing: a blink is
     // too short to be worth sending). They follow the socket, not the eye's roll, and grow with the eye.
+    // After MoleRig (200): its belly moves and widens the sockets, and the eyes go with them.
+    [DefaultExecutionOrder(210)]
     public sealed class MoleEyeballs : MonoBehaviour
     {
         public Transform LeftEye;   // pivots; their rest rotation is the model's own frame (+Z forward, +X right)
@@ -30,6 +32,14 @@ namespace CoOpHorror.Player
             public Transform[] Bones;
             public Matrix4x4[] Bindposes;
             public float[] Weights;
+
+            // How much of the socket hangs on the swelling belly bone (MoleRig).
+            public float OnSpine()
+            {
+                var share = 0f;
+                for (var i = 0; i < Bones.Length; i++) if (Bones[i] != null && Bones[i].name == "Spine") share += Weights[i];
+                return share;
+            }
 
             public bool Valid => Bones != null && Bones.Length > 0;
 
@@ -102,6 +112,8 @@ namespace CoOpHorror.Player
         private Vector2 look, lookVelocity, glance;
         private float lastYaw, nextGlance, size = 1f, sizeVelocity;
         private bool ready;
+        private MoleRig rig;
+        private float leftOnSpine = -1f;
 
         private void Awake()
         {
@@ -258,6 +270,13 @@ namespace CoOpHorror.Player
                 if (LeftEye != null) LeftEye.localRotation = leftRest * roll;
                 if (RightEye != null) RightEye.localRotation = rightRest * roll;
             }
+            if (leftOnSpine < 0f)
+            {
+                rig = GetComponentInChildren<MoleRig>();
+                leftOnSpine = LeftSkin.Valid ? LeftSkin.OnSpine() : 0f;
+            }
+            // a full tank stretches the holes: the balls grow with them
+            if (rig != null) scale *= 1f + (rig.SpineScale - 1f) * leftOnSpine;
             if (LeftEye != null) LeftEye.localScale = leftScale * scale;
             if (RightEye != null) RightEye.localScale = rightScale * scale;
             foreach (var lid in new[] { LeftLidUp, LeftLidDown, RightLidUp, RightLidDown })

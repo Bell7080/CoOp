@@ -6,7 +6,7 @@ using UnityEngine;
 namespace CoOpHorror.Gameplay
 {
     // Only append. v0.25: consumables, a very rare permanent upgrade, and the cash they turn into when they cannot be given.
-    public enum GachaPrize : byte { Nothing, Refund, Coins, Stamina, Health, Jackpot, Mega, Bulb, FakeKettle, Transformer, SlotsFullCash, OwnedCash }
+    public enum GachaPrize : byte { Nothing, Refund, Coins, Stamina, Health, Jackpot, Mega, Bulb, FakeKettle, Transformer, SlotsFullCash, OwnedCash, Curse }
 
     // The shop's capsule-toy machine (gambling corner). Left-click pays Price from the team's money: the crank
     // turns, a capsule rolls out into the tray and pops open with the prize: nothing, some money back, a
@@ -24,7 +24,7 @@ namespace CoOpHorror.Gameplay
         // Prize table, out of 1000 (cash pays to the team, upgrades go to the one who pulled).
         private static readonly (GachaPrize prize, int weight)[] Table =
         {
-            (GachaPrize.Nothing, 400), (GachaPrize.Refund, 230), (GachaPrize.Coins, 140), (GachaPrize.Stamina, 70),
+            (GachaPrize.Nothing, 300), (GachaPrize.Curse, 100), (GachaPrize.Refund, 230), (GachaPrize.Coins, 140), (GachaPrize.Stamina, 70),
             (GachaPrize.Health, 50), (GachaPrize.Jackpot, 28), (GachaPrize.Mega, 5),
             (GachaPrize.Bulb, 35), (GachaPrize.FakeKettle, 35), (GachaPrize.Transformer, 7),
         };
@@ -93,6 +93,8 @@ namespace CoOpHorror.Gameplay
         // Host: an item prize for somebody with full slots, or the transformer for somebody who has it, is cash.
         private static GachaPrize Settle(GachaPrize prize, Component who)
         {
+            // one curse at a time
+            if (prize == GachaPrize.Curse && StageDirector.Instance != null && StageDirector.Instance.CurseNext.Value) return GachaPrize.Nothing;
             var items = who != null ? who.GetComponent<PlayerItems>() : null;
             if (items == null) return prize;
             if ((prize == GachaPrize.Bulb || prize == GachaPrize.FakeKettle) && items.FreeSlot < 0) return GachaPrize.SlotsFullCash;
@@ -133,6 +135,7 @@ namespace CoOpHorror.Gameplay
                     ShopFlow.ServerGiveHealth(who, MegaHealth);
                     ShopFlow.ServerGiveStamina(who, MegaStamina);
                     break;
+                case GachaPrize.Curse: if (StageDirector.Instance != null) StageDirector.Instance.ServerCurse(); break;
                 case GachaPrize.SlotsFullCash: ShopFlow.ServerGiveMoney(SlotsFullDollars); break;
                 case GachaPrize.OwnedCash: ShopFlow.ServerGiveMoney(OwnedDollars); break;
                 case GachaPrize.Bulb:
@@ -161,6 +164,7 @@ namespace CoOpHorror.Gameplay
             GachaPrize.Transformer => GameText.Format("gacha.rare", GameText.Get("store.transformer")),
             GachaPrize.SlotsFullCash => GameText.Format("gacha.slotsFullCash", SlotsFullDollars),
             GachaPrize.OwnedCash => GameText.Format("gacha.ownedCash", OwnedDollars),
+            GachaPrize.Curse => GameText.Get("gacha.curse"),
             _ => GameText.Get("gacha.nothing"),
         };
 
@@ -175,6 +179,7 @@ namespace CoOpHorror.Gameplay
             GachaPrize.Bulb or GachaPrize.FakeKettle => new Color(0.4f, 0.9f, 1f),
             GachaPrize.Transformer => new Color(1f, 0.85f, 0.2f),
             GachaPrize.SlotsFullCash or GachaPrize.OwnedCash => new Color(0.3f, 0.85f, 0.35f),
+            GachaPrize.Curse => new Color(0.55f, 0.1f, 0.95f),
             _ => new Color(0.45f, 0.45f, 0.45f),
         };
 
@@ -257,6 +262,14 @@ namespace CoOpHorror.Gameplay
             var prize = Prize.Value;
             var at = transform.TransformPoint(CapsuleTo + new Vector3(0f, 0.4f, 0.2f));
             var good = prize != GachaPrize.Nothing;
+            if (prize == GachaPrize.Curse)
+            {
+                // nobody in the shop misses it
+                ProtoAudio.PlayPitched(ProtoSound.StingerStatic, at, 0.9f, 0.6f);
+                ShopPopup.Show(at, PrizeText(prize), PrizeColor(prize));
+                CoOpHorror.UI.ItemHud.Notice(GameText.Get("curse.drawn"), false, 5f);
+                return;
+            }
             ProtoAudio.PlayPitched(good ? ProtoSound.TransmitterFull : ProtoSound.Buzz, at, good ? 0.7f : 0.4f, prize is GachaPrize.Jackpot or GachaPrize.Mega or GachaPrize.Transformer ? 1.4f : 1f);
             if (Rare(prize)) StartCoroutine(CasinoShow.Fanfare(at));
             else if (prize is GachaPrize.Refund or GachaPrize.Coins or GachaPrize.SlotsFullCash) StartCoroutine(CasinoShow.Coins(at, 6));

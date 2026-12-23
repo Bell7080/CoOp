@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace CoOpHorror.Map
 {
+    // A stage with a rule of its own (v0.27): no lamps at all, thick fog, kettles everywhere, nothing but clock spiders.
+    public enum SpecialStage : byte { None, NoLamps, Fog, Kettles, Spiders }
+
     public enum StructureKind : byte { None, Mezzanine, PitHall }
 
     // The layout of one stage map, worked out from (seed, country, level) by MapGenerator. Every peer builds the
@@ -34,7 +37,10 @@ namespace CoOpHorror.Map
 
         public int Seed;
         public MapCountry Country;
-        public int Level;
+        public int Level;                          // which row of the difficulty table (1..5)
+        public int Stage = 1;                      // the stage number itself (no upper end): sets the required power
+        public SpecialStage Special;
+        public string Wanted;     // the job's appliance: at least three of them on the map (null: no such job)
         public LevelDef Def;
         public ThemeDef Theme;
 
@@ -43,6 +49,8 @@ namespace CoOpHorror.Map
         public int[,] RoomOfCell;                  // cell -> index of its top-level room
         public readonly List<PlanRoom> Rooms = new();
         public readonly List<PlanDoor> Doors = new();
+        public readonly List<PlanDoor> PowerDoors = new();   // doorways shut by a power gate (v0.27)
+        public int Zones = 1;                      // parts of the map with a breaker panel each
         public int EntranceRoom;
 
         public Rect CellRect(int cx, int cz) => new(X0 + cx * Cell, Z0 + cz * Cell, Cell, Cell);
@@ -80,6 +88,8 @@ namespace CoOpHorror.Map
         public int Parent = -1;                    // side rooms: the room they open from
         public int Depth;                          // doorways from the entrance room
         public bool Entrance;
+        public bool Powered;                       // behind a power gate (its side rooms too): a bonus, never needed
+        public int Zone;                           // whose breaker panel lights it
         public readonly List<int> DoorIds = new();
         public readonly List<Rect> Solids = new();     // filled-in mass (around corridor strips)
         public readonly List<Rect> Holes = new();      // no floor: a fall into the dark
@@ -101,6 +111,7 @@ namespace CoOpHorror.Map
         public float Width = MapPlan.DoorWidth;
         public bool Inner;                         // a doorway in a partition (no swing door, no lintel change)
         public bool Swing, Double;
+        public bool Powered;                       // shut until a gate is fed (never a swing door as well)
 
         // Direction into room `room` through this doorway.
         public Vector3 Into(PlanRoom room)

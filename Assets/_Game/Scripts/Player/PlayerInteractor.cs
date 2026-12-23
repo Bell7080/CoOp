@@ -64,7 +64,7 @@ namespace CoOpHorror.Player
         private SkillCheck.State lastCheckState;
         private Interactable serverHold;  // host: what this player is holding
         private bool serverHoldRight;
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static readonly RaycastHit[] Hits = new RaycastHit[128];
 
         // How fast this player moves (every peer, from the transform): carried loads lag behind it.
         public Vector3 MotionVelocity { get; private set; }
@@ -148,7 +148,7 @@ namespace CoOpHorror.Player
             var k = Keyboard.current;
             var m = Mouse.current;
             // A clock spider on your back keeps your hands (and nose) busy.
-            var ready = FirstPersonController.GameplayInputReady && Alive && !TempMonster.LocalPinned;
+            var ready = FirstPersonController.GameplayInputReady && Alive && !TempMonster.LocalPinned && !(motor != null && motor.Hanging.Value);
             var heldLeft = (ready && m != null && m.leftButton.isPressed) || AutomationHold;
             var heldRight = (ready && m != null && m.rightButton.isPressed) || AutomationHoldRight;
             var pressed = (ready && m != null && m.leftButton.wasPressedThisFrame) || automationPress;
@@ -319,6 +319,7 @@ namespace CoOpHorror.Player
             var assistRange = NoseAssistRange + (PlayerItems.Level(this, Perk.LongNose) > 0 ? PlayerNose.LongNoseExtra : 0f); // stretchy nose (shop)
             void Consider(Interactable target, INoseTarget nosed)
             {
+                if ((target.transform.position - ray.origin).sqrMagnitude > (assistRange + 4f) * (assistRange + 4f)) return; // (nothing is that big)
                 var point = nosed.NosePoint(ray.origin);
                 var offset = point - ray.origin;
                 var distance = offset.magnitude;
@@ -332,8 +333,10 @@ namespace CoOpHorror.Player
             }
             foreach (var a in Appliance.All) if (a != null && a.IsSpawned) Consider(a, a);
             foreach (var d in InstalledDevice.Devices) if (d != null && d.IsSpawned) Consider(d, d);
+            foreach (var i in PowerIntake.Everywhere) if (i != null && i.IsSpawned && !i.Filled) Consider(i, i);        // power gates, breaker panels
             foreach (var m in TempMonster.All) if (m != null && m.NoseDrainable) Consider(m, m); // creatures (their power is their health)
             foreach (var b in CreatureBattery.All) if (b != null && b.NoseDrainable) Consider(b, b); // batteries dead creatures left
+            foreach (var p in PowerPuddle.All) if (p != null && p.NoseDrainable) Consider(p, p);         // power spilled on the floor
             foreach (var g in Gadget.All) if (g != null && g.NoseDrainable) Consider(g, g);             // shop gadgets with power in them
             return best;
         }
@@ -359,7 +362,7 @@ namespace CoOpHorror.Player
         {
             serverHold = target;
             serverHoldRight = right;
-            if (nose != null && target is INoseTarget) nose.ServerAttach(target.NetworkObject, PlayerNose.FlowNone);
+            if (nose != null && target is INoseTarget && target.NoseLatches(this, right)) nose.ServerAttach(target.NetworkObject, PlayerNose.FlowNone);
         }
 
         private void ServerEndHold()

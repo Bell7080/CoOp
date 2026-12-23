@@ -16,7 +16,7 @@ namespace CoOpHorror.Editor
     // is no longer baked into the scene. This file makes
     //  - the ship's own cell (floor, hull, the wall with the door) - the only fixed part of the map;
     //  - network prefabs of every appliance, the ceiling lamp, the CCTV camera, both swing doors, the walk-in
-    //    wardrobe, the supply station, the crank and the creatures (and their batteries), from the same builder
+    //    wardrobe, the supply station and the creatures (and their batteries), from the same builder
     //    functions the fixed map used;
     //  - furniture prefabs from CC0 models (Kenney, Quaternius, Poly Haven) with mesh colliders and their item
     //    spawn zones found by casting rays through the model: every shelf, counter top and cupboard is its own
@@ -79,7 +79,6 @@ namespace CoOpHorror.Editor
             // (SwingDoor.IsWardrobe goes by the name: the prefab's instances are "Wardrobe_Net(Clone)")
             library.WardrobePrefab = NetPrefab(prefabs, "Wardrobe_Net", () => { BuildWardrobe(0, Vector3.zero, 0f); return Find("Wardrobe_00"); });
             library.SupplyStationPrefab = NetPrefab(prefabs, "SupplyStation", () => BuildSupplyStation(Vector3.zero, 0f).gameObject);
-            library.CrankPrefab = NetPrefab(prefabs, "Crank", () => { BuildCrankItem(Vector3.zero, 0f); return Find("Item_Crank"); });
             library.Items = BuildItems(prefabs);
             library.Creatures = BuildCreatureKit(prefabs, library);
 
@@ -258,12 +257,12 @@ namespace CoOpHorror.Editor
                 DisguiseAsDeskFan(fan, 0f);
             });
             library.BatteryPrefab = battery;
-            return new[]
+            return WithNewCreatures(prefabs, new[]
             {
                 new CreatureEntry { Id = "tvwalker", Prefab = tv, MinLevel = 1, Weight = 1f },
                 new CreatureEntry { Id = "clockspider", Prefab = spider, MinLevel = 2, Weight = 1f },
                 new CreatureEntry { Id = "fancrawler", Prefab = crawler, MinLevel = 3, Weight = 1f, Disguised = true, Areas = MapArea.Office | MapArea.Bedroom | MapArea.Living | MapArea.Workshop, Footprint = new Vector2(0.5f, 0.4f) * DeskFanScale, Height = 1.05f * DeskFanScale },
-            };
+            });
         }
 
         // ---------------- levels ----------------

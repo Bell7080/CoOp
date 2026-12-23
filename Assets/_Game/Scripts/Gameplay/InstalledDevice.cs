@@ -11,6 +11,7 @@ namespace CoOpHorror.Gameplay
     // the tank at the same flat rate as appliances: the fixture weakens as it drains (a lamp dims, a camera's
     // feed fills with static) and dies when it is empty. Holding the right button pumps power back in from the
     // tank and brings it back. The blackout empties everything still left.
+    // Drinking from one is quieter than an appliance, but not silent (DrainNoise), and the lamps nearby stutter.
     public abstract class InstalledDevice : Interactable, IChargeGauge, INoseTarget
     {
         public static readonly List<InstalledDevice> Devices = new();
@@ -18,7 +19,13 @@ namespace CoOpHorror.Gameplay
         public int Watts = 60;
         public bool StartsOn = true;      // off fixtures start empty (give them power with the right button)
 
+        public const float DrainNoise = 4.5f;      // metres, every Appliance.NoisePeriod while a nose drinks
+        public const float FlickerReach = 9f;      // the one or two lit lamps nearest stutter meanwhile
+        public const int FlickerLamps = 2;
+
         public readonly NetworkVariable<float> Power = new(0f);
+        public readonly NetworkVariable<bool> Draining = new(false);   // a nose is drinking from it right now
+        private float lastDrain = -10f, nextNoise;
 
         public bool Online => IsSpawned && Power.Value > 0.5f;
         public float Fraction => IsSpawned && Watts > 0 ? Mathf.Clamp01(Power.Value / Watts) : 1f;
@@ -45,7 +52,11 @@ namespace CoOpHorror.Gameplay
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer) Power.Value = StartsOn ? Watts : 0f;
+            if (!IsServer) return;
+            Power.Value = StartsOn ? Watts : 0f;
+            Draining.Value = false;
+            lastDrain = -10f;
+            nextNoise = 0f;
         }
 
         public override string HoverInfo(PlayerInteractor who)
@@ -76,11 +87,27 @@ namespace CoOpHorror.Gameplay
             if (!Online || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
-            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Power.Value));
+            var taken = Suction.ServerDrink(who, nose, Power.Value, dt);
             Power.Value = Mathf.Max(0f, Power.Value - taken);
-            nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
+            if (taken > 0f) ServerDrainSignal();
             if (!Online) { Power.Value = 0f; return false; }
             return true;
+        }
+
+        private void ServerDrainSignal()
+        {
+            lastDrain = Time.time;
+            if (!Draining.Value) Draining.Value = true;
+            if (Time.time < nextNoise) return;
+            nextNoise = Time.time + Appliance.NoisePeriod;
+            Noise.Emit(transform.position, DrainNoise * Suction.NoiseFactor(this), NoiseKind.Drain);
+        }
+
+        protected virtual void LateUpdate()
+        {
+            if (!IsSpawned || !Draining.Value) return;
+            if (IsServer && Time.time - lastDrain > 0.25f) { Draining.Value = false; return; }
+            PowerLamp.FlickerNear(transform.position, FlickerReach, FlickerLamps, 0.15f, this);
         }
 
         // Right button: the nose pumps power back in from the tank (switches it on again).
@@ -113,7 +140,7 @@ namespace CoOpHorror.Gameplay
         public Vector3 NosePoint(Vector3 from)
         {
             if (mainCollider == null || !mainCollider.enabled) return transform.position;
-            return Vector3.Lerp(mainCollider.ClosestPoint(from), mainCollider.bounds.center, 0.1f);
+            return Vector3.Lerp(SkinnedHitboxes.PointOn(mainCollider, from), mainCollider.bounds.center, 0.1f);
         }
     }
 }

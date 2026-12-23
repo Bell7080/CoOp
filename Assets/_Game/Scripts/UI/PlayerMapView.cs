@@ -23,8 +23,8 @@ namespace CoOpHorror.UI
     // Only rooms with a doorway are drawn (nothing you cannot get into). The map turns around the player, who sits
     // in the middle facing up. On a deck of a tall hall it shows the 2nd floor by itself.
     // The map is drawn into a render texture and shown through CoOp/MapCamcorder on a plastic handheld monitor.
-    // Purely local: what one player has seen is never sent to anyone.
-    public sealed class PlayerMapView : MonoBehaviour
+    // What one player has seen is never sent to anyone; only the marks they click on it are (PlayerMapView.Marks).
+    public sealed partial class PlayerMapView : MonoBehaviour
     {
         private const int ScreenWidth = 640, ScreenHeight = 480;
         private const float BezelWidth = 720f, BezelHeight = 640f;
@@ -85,6 +85,7 @@ namespace CoOpHorror.UI
         private readonly HashSet<Appliance> seen = new();
         private readonly Dictionary<Appliance, Image> icons = new();
         private readonly List<Image> mates = new();
+        private readonly List<Image> marks = new();
 
         private MapPlan trackedPlan;
         private bool dirty = true, hasUpper, open, blocked;
@@ -148,11 +149,11 @@ namespace CoOpHorror.UI
             // Held, not toggled. Not over the CCTV (Tab leaves it: that press must be let go first), not while
             // typing, not with the cursor freed for a menu.
             var k = Keyboard.current;
-            var tab = k != null && k.tabKey.isPressed;
+            var tab = (k != null && k.tabKey.isPressed) || AutomationOpen;
             if (CctvView.Viewing || FirstPersonController.ViewLocked) blocked = true;
             if (!tab) blocked = false;
-            var hold = alive && tab && !blocked && Application.isFocused && FirstPersonController.CursorCaptured
-                && !FirstPersonController.IsTyping();
+            var hold = alive && tab && !blocked && (AutomationOpen || (Application.isFocused && FirstPersonController.CursorCaptured
+                && !FirstPersonController.IsTyping()));
             if (hold != open)
             {
                 open = hold;
@@ -163,12 +164,13 @@ namespace CoOpHorror.UI
                     ProtoAudio.Play(ProtoSound.Click, health.transform.position, 0.25f);
                 }
             }
-            if (!open) return;
+            if (!open) { UpdatePointer(); return; }
             if (dirty) Rebuild(plan);
 
             shownFloor = hasUpper ? playerFloor : 0;   // the page follows the player up and down, nothing to pick
             var cam = Camera.main;
             Refresh(health.transform.position, cam != null ? cam.transform.eulerAngles.y : health.transform.eulerAngles.y);
+            UpdatePointer();
         }
 
         // ---------- development capture (Editor/_MapCapture.cs) ----------
@@ -314,6 +316,25 @@ namespace CoOpHorror.UI
                 }
             for (var i = used; i < mates.Count; i++) if (mates[i] != null) mates[i].gameObject.SetActive(false);
 
+            // spots the watcher at the ship pointed out over the CCTV
+            MapMarks.Expire();
+            var drawn = 0;
+            foreach (var mark in MapMarks.All)
+            {
+                var floor = mark.Position.y > UpperFloorFeet - 0.6f ? 1 : 0;
+                while (marks.Count <= drawn) marks.Add(MakeImage("Mark", floors[0], circle));
+                var icon = marks[drawn++];
+                if (icon.rectTransform.parent != floors[floor]) icon.rectTransform.SetParent(floors[floor], false);
+                icon.gameObject.SetActive(true);
+                icon.rectTransform.SetAsLastSibling();
+                icon.rectTransform.sizeDelta = Vector2.one * (15f + 5f * Mathf.PingPong(Time.unscaledTime * 1.6f, 1f));
+                icon.rectTransform.anchoredPosition = ToUi(mark.Position.x, mark.Position.z);
+                icon.color = new Color(0.3f, 0.85f, 1f, (0.6f + 0.4f * pulse) * Mathf.Clamp01((mark.Until - Time.time) / 2f));
+            }
+            for (var i = drawn; i < marks.Count; i++) if (marks[i] != null) marks[i].gameObject.SetActive(false);
+
+            DrawTeamMarks(upright, pulse);
+
             me.color = playerFloor == shownFloor ? Color.white : new Color(1f, 1f, 1f, 0.35f);
             led.color = new Color(1f, 0.15f, 0.1f, Mathf.PingPong(Time.unscaledTime * 1.5f, 1f) > 0.5f ? 1f : 0.35f);
         }
@@ -347,6 +368,8 @@ namespace CoOpHorror.UI
             unknowns.Clear();
             icons.Clear();
             mates.Clear();
+            marks.Clear();
+            teamMarks.Clear();
             ship = null;
             for (var f = 0; f < 2; f++)
             {
@@ -663,6 +686,7 @@ namespace CoOpHorror.UI
             glow.color = new Color(0.35f, 1f, 0.5f, 0.18f);
             me = MakeImage("Me", screen, arrow);
             me.rectTransform.sizeDelta = new Vector2(20f, 20f);
+            BuildPointer(screen);
             SetLayer(mapGo.transform, MapLayer);
 
             var go = new GameObject("PlayerMapMonitor", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));

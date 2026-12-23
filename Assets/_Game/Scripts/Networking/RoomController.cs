@@ -106,6 +106,7 @@ namespace CoOpHorror.Networking
         {
             Status = GameText.Get("status.creating");
             slots.Clear();
+            CoOpHorror.Gameplay.ShopFlow.ForgetRun();
             await gateway.HostAsync();
             Status = GameText.Get("status.hosting");
         });
@@ -150,6 +151,7 @@ namespace CoOpHorror.Networking
         private async void OnDisconnected(ulong id)
         {
             slots.Remove(id);
+            if (manager.IsServer && CoOpHorror.Map.StageMap.Instance != null) CoOpHorror.Map.StageMap.Instance.ServerForgetMarks(id);
             if (id == manager.LocalClientId && !leaving && !Busy)
             {
                 try { await LeaveAsync(); }

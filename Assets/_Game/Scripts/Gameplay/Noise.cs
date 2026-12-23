@@ -13,6 +13,7 @@ namespace CoOpHorror.Gameplay
         Door,      // a door button, a swing door clicked open or shut
         Radio,     // a walkie-talkie click, the ship's broadcast crackling out of an outside radio
         Alarm,     // the clock spider ringing
+        Lure,      // an appliance running by itself (Appliance.RunSeconds)
     }
 
     // Server-side loud events. Monsters within the radius (scaled by how well they hear that kind) walk over
@@ -38,6 +39,7 @@ namespace CoOpHorror.Gameplay
 
         public static void Emit(Vector3 position, float radius, NoiseKind kind = NoiseKind.Bang)
         {
+            radius = CoOpHorror.Map.StageMap.Carries(radius, kind);   // (the country's own rules)
             if (radius > 0f) Server?.Invoke(position, radius, kind);
         }
     }

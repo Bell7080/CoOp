@@ -232,7 +232,7 @@ namespace CoOpHorror.UI
             {
                 var watching = FirstPersonController.SpectatingClient;
                 var spectate = watching.HasValue ? GameText.Format("proto.spectating", watching.Value) : GameText.Get("proto.spectatingNobody");
-                reviveText.text = spectate + "\n" + GameText.Format("proto.reviveProgress", health.RevivePercent);
+                reviveText.text = KillScene.Playing ? "" : spectate + "\n" + GameText.Format("proto.reviveProgress", health.RevivePercent);
             }
             warningText.enabled = false; // no "monster near" text: you hear it
         }
@@ -304,7 +304,7 @@ namespace CoOpHorror.UI
             batteryCap.color = frame;
         }
 
-        // The transmitter's stored power. Rises in small digital ticks (a blip and a pop each), rolling the digits;
+        // The transmitter's stored power. Rises in small digital ticks (a soft tick each), rolling the digits;
         // falls by rolling straight down.
         private void UpdateStagePower()
         {
@@ -322,7 +322,7 @@ namespace CoOpHorror.UI
                 stagePop = 1f;
                 stageTickHigh = !stageTickHigh;
                 var cam = Camera.main;
-                if (cam != null) ProtoAudio.PlayPitched(ProtoSound.Pop, cam.transform.position, 0.14f, stageTickHigh ? 1.55f : 1.3f);
+                if (cam != null) ProtoAudio.PlayPitched(ProtoSound.Charge, cam.transform.position, 0.07f, stageTickHigh ? 1.35f : 1.2f);
             }
             stageRolled = Mathf.Lerp(stageRolled, stageTicked, 1f - Mathf.Exp(-Time.deltaTime * 16f));
             if (Mathf.Abs(stageRolled - stageTicked) < 0.02f) stageRolled = stageTicked;
@@ -374,11 +374,11 @@ namespace CoOpHorror.UI
                 case StagePhase.Shop:
                     // for a few seconds after docking (the shop's boards show the money after that)
                     if (stage.NetTime - stage.ShopAt.Value < 6d) banner = GameText.Format("proto.inShop", stage.Money.Value);
+                    // (what it cost to get here is on the receipt: StageScreens)
                     bannerColor = new Color(1f, 0.85f, 0.35f);
                     break;
                 case StagePhase.Defeat:
-                    banner = GameText.Get("proto.defeat");
-                    bannerColor = new Color(1f, 0.3f, 0.25f);
+                    // (StageScreens plays the scene and shows the results)
                     break;
             }
             // the new map's country and level, for a few seconds after it is built
@@ -392,6 +392,8 @@ namespace CoOpHorror.UI
                     bannerColor = new Color(0.85f, 0.92f, 0.88f, Mathf.Clamp01((MapBannerTime - age) / 1.5f));
                 }
             }
+            // in the shop it stays off the goods and the job board
+            bannerText.rectTransform.anchoredPosition = phase == StagePhase.Shop ? new Vector2(-70f, 385f) : new Vector2(0f, 110f);
             bannerText.text = banner;
             bannerText.color = bannerColor;
         }
@@ -556,6 +558,10 @@ namespace CoOpHorror.UI
         {
             var keys = new System.Collections.Generic.List<string>();
             if (TempMonster.LocalPinned) return "[ A ]  [ D ]"; // shake the clock spider off your back
+            var body = FirstPersonController.Local;
+            if (body != null && FirstPersonController.SpectatingClient.HasValue) return body.PrankTarget != null ? "[ E ]" : string.Empty; // a ghost's prank
+            if (body != null && body.Hanging.Value) return body.CanClimbOut ? "[ SPACE ] [ SPACE ] [ SPACE ]" : string.Empty; // climb out alone (once a map)
+            if (PlayerReviver.LocalPullTarget != null) return "[ E ]"; // pull a teammate out of the pit
             if (PlayerReviver.LocalLookingAtBody) keys.Add("[ HOLD E ]");
             if (me.Target is ShipMic) keys.Add("[ HOLD V ]");
             var items = PlayerItems.Local;
@@ -563,6 +569,8 @@ namespace CoOpHorror.UI
             // the discharge nose on a creature (a "desk fan" must not give itself away here)
             if (items != null && items.ShockReady && me.Target is TempMonster monster && monster.Alive && monster.Mode.Value != CreatureMode.Disguised)
                 keys.Add("[ RIGHT MOUSE ]");
+            if (me.Target is PowerIntake intake && !intake.Filled && me.TargetKindRight == InteractKind.Hold) keys.Add("[ HOLD RIGHT MOUSE ]");
+            if (CoOpHorror.Map.StageMap.LureTarget != null) keys.Add("[ E ]");   // furniture (or a machine) set off as a lure
             // anything the nose drinks from (or the fan crawler posing as one) only gets the yellow outline
             if (me.Target is IChargeGauge || me.Target is Transmitter)
                 return string.Join("   ", keys);
@@ -573,6 +581,7 @@ namespace CoOpHorror.UI
                 case InteractKind.Hold: keys.Add("[ HOLD LEFT MOUSE ]"); break;
             }
             if (me.TargetKindRight == InteractKind.Hold) keys.Add("[ HOLD RIGHT MOUSE ]");
+            if (me.Target is ShopShelfItem { CanKeep: true }) keys.Add("[ E ]");   // put it by until the next shop
             if (keys.Count == 0 && me.HoldingUse) keys.Add("[ HOLD MOUSE ]");
             return string.Join("   ", keys);
         }

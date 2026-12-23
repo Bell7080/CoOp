@@ -96,10 +96,13 @@ namespace CoOpHorror.Gameplay
             base.OnNetworkSpawn();
             localAim = false;
             if (!IsServer) return;
-            // Only LiveAtStart random cameras start powered; the rest start dead until a nose pumps power in.
-            Power.Value = PickedLive(this) ? Watts : 0f;
+            // Only LiveAtStart random cameras start powered; the rest start dead until a nose pumps power in. On a map
+            // the host draws them before they spawn (StageMap.ServerSpawnAll, StartsOn): they spawn one by one, so a
+            // draw at the first one only knew that one and the last map's cameras, and often nothing was live.
+            if (!TryGetComponent<CoOpHorror.Map.MapPlaced>(out _)) Power.Value = PickedLive(this) ? Watts : 0f;
             Yaw.Value = DefaultYaw;
             Pitch.Value = DefaultPitch;
+            SpeakerReadyAt.Value = 0d;
         }
 
         // Host: the random pick of live cameras, redrawn once per spawn wave (scene objects spawn together in
@@ -156,16 +159,62 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void AimRpc(float yaw, float pitch, RpcParams rpcParams = default)
         {
-            if (!Online || float.IsNaN(yaw) || float.IsNaN(pitch)) return;
-            var sender = rpcParams.Receive.SenderClientId;
-            if (!NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
-            var health = client.PlayerObject.GetComponent<PlayerHealth>();
-            if (health == null || health.IsDead.Value) return;
-            var stage = StageDirector.Instance;
-            if (stage != null && !stage.InShip(client.PlayerObject.transform.position)) return;
+            if (float.IsNaN(yaw) || float.IsNaN(pitch) || !ServerOperates(rpcParams.Receive.SenderClientId)) return;
             Yaw.Value = ClampYaw(yaw);
             Pitch.Value = ClampPitch(pitch);
         }
+
+        private bool ServerOperates(ulong sender)
+        {
+            if (!Online || !NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return false;
+            var health = client.PlayerObject.GetComponent<PlayerHealth>();
+            if (health == null || health.IsDead.Value) return false;
+            var stage = StageDirector.Instance;
+            return stage == null || stage.InShip(client.PlayerObject.transform.position);
+        }
+
+        // ---------- the watcher's part (v0.27) ----------
+        // A spot clicked on the picture goes on everyone's Tab map for a while; the camera's little speaker can be
+        // sounded to draw creatures over, for some of the camera's own power.
+        public const float MarkRange = 40f, MarkEvery = 0.4f;
+        public const float SpeakerRadius = 12f, SpeakerCooldown = 25f, SpeakerWatts = 10f;
+        public readonly NetworkVariable<double> SpeakerReadyAt = new(0d);
+        public float SpeakerWait => IsSpawned && NetworkManager != null ? Mathf.Max(0f, (float)(SpeakerReadyAt.Value - NetworkManager.ServerTime.Time)) : 0f;
+        private float nextMark;
+        private Vector3 MouthPoint => Head != null ? Head.position : transform.position;
+
+        public void RequestMark(Vector3 point) { if (IsSpawned) MarkRpc(point); }
+        public void RequestSpeaker() { if (IsSpawned && SpeakerWait <= 0f) SpeakerRpc(); }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void MarkRpc(Vector3 point, RpcParams rpcParams = default)
+        {
+            var sender = rpcParams.Receive.SenderClientId;
+            if (Time.time < nextMark || !((point - MouthPoint).sqrMagnitude < MarkRange * MarkRange) || !ServerOperates(sender)) return;
+            nextMark = Time.time + MarkEvery;
+            MarkedRpc(point, sender);
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void MarkedRpc(Vector3 point, ulong by)
+        {
+            MapMarks.AddWatcher(point, by);
+            var cam = Camera.main;
+            if (cam != null) ProtoAudio.PlayPitched(ProtoSound.Beep, cam.transform.position, 0.16f, 0.85f);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void SpeakerRpc(RpcParams rpcParams = default)
+        {
+            if (SpeakerWait > 0f || !ServerOperates(rpcParams.Receive.SenderClientId)) return;
+            SpeakerReadyAt.Value = NetworkManager.ServerTime.Time + SpeakerCooldown;
+            Power.Value = Mathf.Max(0f, Power.Value - SpeakerWatts);
+            Noise.Emit(MouthPoint, SpeakerRadius, NoiseKind.Lure);
+            SpokeRpc();
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void SpokeRpc() => ProtoAudio.PlayPitched(ProtoSound.CctvSpeaker, MouthPoint, 0.9f, Random.Range(0.95f, 1.05f));
 
         private void Update()
         {

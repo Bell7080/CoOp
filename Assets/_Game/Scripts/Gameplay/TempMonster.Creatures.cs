@@ -20,10 +20,10 @@ namespace CoOpHorror.Gameplay
     // it out of sight range and through its own gust and overheat, and gives up only when the target really
     // hides (behind cover, under furniture, crouched out of view and quiet). After a lunge it blows a 1.5 s
     // gust that shoves players, swings doors open and spills tanks, then overheats for 3 s (drainable). In the
-    // blackout it stays put and only listens.
+    // blackout it runs for the ship and searches around its door (TempMonster.Patrol).
     //
-    // Clock spider (time): ticks all the time (louder up close), rings an alarm every 90 s (20 s in the
-    // blackout) that calls the others over, sees in the dark and under furniture, and spins webs as it goes
+    // Clock spider (time): ticks all the time (louder up close), rings an alarm every 90 s (every 6 s in the
+    // blackout, the first within a second) that calls the others over, sees in the dark and under furniture, and spins webs as it goes
     // (TempMonster.Webs). It leaps onto a player's head (its legs hang into the victim's first-person view,
     // and wrap round their skull for everyone else): slowed, no nose, and its alarm rings the whole time it
     // clings. Torn off quickly it is just a fright; left on, after a few seconds the ringing calls every
@@ -54,7 +54,9 @@ namespace CoOpHorror.Gameplay
         public const float DisguiseRadius = 0.22f, DisguiseHeight = 0.6f; // its collider while it is a desk fan
         // Clock spider
         public const float AlarmEvery = 90f;
-        public const float AlarmEveryBlackout = 20f;
+        public const float AlarmEveryBlackout = 6f;
+        public const float BlackoutSight = 20f;      // TV: how far it sees by its own screen in the blackout (at least)
+        public const float FanBlackoutHaste = 1.4f;  // fan: how much faster it runs in the blackout
         public const float AlarmSeconds = 3f;
         public const float AlarmRadius = 18f;
         public const float LatchQuietSeconds = 3f;   // ringing, but only the victim's teammates come running yet
@@ -68,7 +70,7 @@ namespace CoOpHorror.Gameplay
         public const float MuffledAlarmRadius = 6f;  // inside a shut wardrobe
         public const float LatchSlow = 0.55f;
         public const float PullSeconds = 1.5f;       // a teammate tearing it off
-        public const int ShakesToEscape = 12;        // alternating A / D presses, alone
+        public const int ShakesToEscape = 18;        // alternating A / D presses, alone
         public const float SpiderThrownStun = 4f;
 
         private CreatureSenses senses;
@@ -82,7 +84,7 @@ namespace CoOpHorror.Gameplay
         private int shakes;
         private float nextTick;
         private bool shakeLeft, shakeAny;
-        private static readonly RaycastHit[] CastHits = new RaycastHit[8];
+        private static readonly RaycastHit[] CastHits = new RaycastHit[128];
 
         public CreatureSenses Senses => senses;
         public bool PoweredDown => IsSpawned && (Mode.Value == CreatureMode.Dead || Mode.Value == CreatureMode.Disguised);
@@ -99,7 +101,7 @@ namespace CoOpHorror.Gameplay
             get
             {
                 var stage = StageDirector.Instance;
-                return stage != null && stage.IsSpawned && stage.Phase.Value == StagePhase.Launching;
+                return stage != null && stage.IsSpawned && stage.Phase.Value is StagePhase.Launching or StagePhase.Escaped;
             }
         }
 
@@ -108,6 +110,9 @@ namespace CoOpHorror.Gameplay
             if (objectName.Contains("TvWalker")) return CreatureKind.TvWalker;
             if (objectName.Contains("FanCrawler")) return CreatureKind.FanCrawler;
             if (objectName.Contains("ClockSpider")) return CreatureKind.ClockSpider;
+            if (objectName.Contains("PowerStrip")) return CreatureKind.PowerStrip;
+            if (objectName.Contains("BlanketGhost")) return CreatureKind.BlanketGhost;
+            if (objectName.Contains("KettleWalker")) return CreatureKind.KettleWalker;
             return CreatureKind.Generic;
         }
 
@@ -156,7 +161,14 @@ namespace CoOpHorror.Gameplay
             windupUntil = gustUntil = ringUntil = 0f;
             ServerResetWebs();
             gustPending = false;
+            ServerEndSearch();
+            ServerEndSiege();
+            sieged = sawHide = targetWasIn = false;
+            culprit = stunOnLanding = null;
+            glareUntil = prepUntil = dazzledUntil = 0f;
+            ServerResetNew();
             nextAlarm = Time.time + AlarmEvery;
+            ServerResetPatrol();
             ServerResetSurface();
             if (body != null) body.isTrigger = false;
         }
@@ -188,7 +200,7 @@ namespace CoOpHorror.Gameplay
                 body.height = disguised && DisguiseVisual != null ? DisguiseHeight : bodyHeight;
                 body.center = disguised && DisguiseVisual != null ? new Vector3(0f, DisguiseHeight / 2f, 0f) : bodyCenter;
             }
-            if (hitboxes != null) hitboxes.SetTrigger(current == CreatureMode.Latched); // clinging: does not shove its victim
+            if (hitboxes != null) hitboxes.SetTrigger(current == CreatureMode.Latched || Slipping.Value); // clinging: does not shove its victim
             if (DisguiseVisual != null) DisguiseVisual.SetActive(disguised);
             if (CreatureVisual != null && current != CreatureMode.Dead) CreatureVisual.SetActive(!disguised || DisguiseVisual == null);
             if (previous == CreatureMode.Disguised && !disguised && IsSpawned)
@@ -216,7 +228,9 @@ namespace CoOpHorror.Gameplay
                 case CreatureMode.Disguised:
                     return true; // just a fan on a table until a nose drinks from it (TempMonster.Power)
             }
+            if (ServerTickGlare()) return true;
             if (Chasing.Value && target == null) Chasing.Value = false;
+            if (ServerTickDazzle()) { HaltAgent(); return true; }
 
             // Spider: standing still spinning a web.
             if (webPauseUntil > 0f)
@@ -236,6 +250,7 @@ namespace CoOpHorror.Gameplay
                 chargeDirection = aim.sqrMagnitude > 0.01f ? aim.normalized : transform.forward;
                 transform.rotation = Quaternion.LookRotation(chargeDirection);
                 chargeHits.Clear();
+                rammed.Clear();
                 lungeUntil = Time.time + LungeSeconds;
                 LungeFxRpc();
                 return false;
@@ -259,16 +274,15 @@ namespace CoOpHorror.Gameplay
                     if (Time.time < ringUntil) return true;
                     ringUntil = 0f;
                 }
-                else if (Time.time >= nextAlarm)
+                else if (Time.time >= nextAlarm && !Blackout) // (in the blackout: ServerTickBlackoutAlarm)
                 {
-                    nextAlarm = Time.time + (Blackout ? AlarmEveryBlackout : AlarmEvery);
+                    nextAlarm = Time.time + AlarmEvery;
                     ringUntil = Time.time + AlarmSeconds;
                     Noise.Emit(transform.position, AlarmRadius, NoiseKind.Alarm);
                     AlarmFxRpc(false);
                     HaltAgent();
                     return true;
                 }
-                else if (Blackout && nextAlarm - Time.time > AlarmEveryBlackout) nextAlarm = Time.time + AlarmEveryBlackout;
             }
             return false;
         }
@@ -280,7 +294,7 @@ namespace CoOpHorror.Gameplay
             nextLunge = Time.time + LungeCooldown + LungeSeconds;
             if (Kind == CreatureKind.TvWalker)
             {
-                windupUntil = Time.time + TvWindup;
+                windupUntil = Time.time + TvWindup + AttackDelay;
                 nextLunge += TvWindup;
                 WindupFxRpc();
                 return;
@@ -296,7 +310,7 @@ namespace CoOpHorror.Gameplay
             if (Kind != CreatureKind.TvWalker || !Lunging) return false;
             if (agent.hasPath) agent.ResetPath();
             agent.isStopped = true;
-            var step = chargeDirection * (LungeSpeed * Time.deltaTime);
+            var step = chargeDirection * (LungeSpeed * HurtHaste * Time.deltaTime);
             if (ChargeBlocked(out var door, out var locked))
             {
                 lungeUntil = 0f;
@@ -329,7 +343,7 @@ namespace CoOpHorror.Gameplay
             for (var i = 0; i < count; i++)
             {
                 var c = CastHits[i].collider;
-                if (c == null || c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerHealth>() != null) continue;
+                if (c == null || c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerHealth>() != null || c.GetComponentInParent<TempMonster>() != null) continue; // (others it bowls over, ServerRamOthers)
                 var hinged = c.GetComponentInParent<SwingDoor>();
                 if (hinged != null && !hinged.Locked) continue; // it barges through hinged doors
                 locked = hinged != null;
@@ -343,6 +357,7 @@ namespace CoOpHorror.Gameplay
         // Host, TV: everyone in the charge line is hit once.
         private void ServerChargeHits()
         {
+            ServerRamOthers();
             foreach (var p in PlayerHealth.All)
             {
                 if (p == null || !p.IsSpawned || p.IsDead.Value || chargeHits.Contains(p)) continue;
@@ -380,6 +395,7 @@ namespace CoOpHorror.Gameplay
                 p.ServerPush(away * GustPush + Vector3.up * 1.2f);
                 if (p.TryGetComponent<PlayerNose>(out var tank)) tank.ServerLeak(GustLeak);
             }
+            ServerBlowSpiders(origin, forward);
             foreach (var door in SwingDoor.All)
             {
                 if (door == null || !door.IsSpawned) continue;
@@ -387,17 +403,6 @@ namespace CoOpHorror.Gameplay
                 if (offset.magnitude > GustRange || Vector3.Angle(forward, offset) > GustHalfAngle) continue;
                 door.ServerBlow(transform.position);
             }
-        }
-
-        // ---------- patrol extras (host) ----------
-
-        // Fan, blackout: stays where it is and only listens.
-        private bool ServerHoldStill()
-        {
-            if (Kind != CreatureKind.FanCrawler || !Blackout) return false;
-            HaltAgent();
-            transform.Rotate(0f, 25f * Time.deltaTime, 0f);
-            return true;
         }
 
         // Host, waking from the disguise: off its table onto the nearest walkable floor, agent on.
@@ -414,9 +419,11 @@ namespace CoOpHorror.Gameplay
         // ---------- TV: light ----------
 
         // Host: is light on this player (their own flashlight, a lamp, an appliance flaring as it is drained)?
+        public const float FullBellyShines = 0.8f;
         private static bool IsLit(PlayerHealth p)
         {
             if (p.TryGetComponent<PlayerFlashlight>(out var torch) && torch.IsSpawned && torch.On.Value) return true;
+            if (p.TryGetComponent<PlayerNose>(out var tank) && tank.Fraction >= FullBellyShines) return true; // it glows through the belly
             var position = p.transform.position;
             if (PowerLamp.LitByAnyLamp(position) > LitThreshold) return true;
             foreach (var a in Appliance.All)
@@ -483,13 +490,14 @@ namespace CoOpHorror.Gameplay
             nextBite = Time.time + LatchBiteEvery;
             LatchLoudAt.Value = NetTime + LatchQuietSeconds;
             pullProgress = 0f;
-            shakes = 0;
+            shakes = passShakes = 0;
+            passTo = null;
             LatchedTo.Value = p.NetworkObjectId;
             Mode.Value = CreatureMode.Latched;
             transform.SetPositionAndRotation(BackOf(p), p.transform.rotation);
             if (p.TryGetComponent<PlayerInteractor>(out var hands)) hands.ServerLetGoOfEverything();
             if (p.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(LatchMaxSeconds + 1f, LatchSlow);
-            p.ServerApplyDamage(LatchDamage, Vector3.zero);
+            p.ServerApplyDamage(LatchDamage, Vector3.zero, this);
             LatchFxRpc(p.OwnerClientId);
             if (PlayerItems.ServerStaticFur(p, this)) ServerRelease(true, -p.transform.forward);
         }
@@ -497,12 +505,13 @@ namespace CoOpHorror.Gameplay
         private void ServerTickLatched()
         {
             if (victim == null || !victim.IsSpawned || victim.IsDead.Value) { ServerRelease(false, Vector3.zero); return; }
+            if (Kind == CreatureKind.BlanketGhost) { ServerTickWrapped(); return; }
             transform.SetPositionAndRotation(BackOf(victim), victim.transform.rotation);
             var held = Time.time - latchStart;
             if (Time.time >= nextBite)
             {
                 nextBite = Time.time + LatchBiteEvery;
-                victim.ServerApplyDamage(LatchBiteDamage, Vector3.zero);
+                victim.ServerApplyDamage(LatchBiteDamage, Vector3.zero, this);
                 BiteFxRpc(victim.OwnerClientId);
                 if (victim.IsDead.Value) { ServerRelease(false, Vector3.zero); return; }
             }
@@ -535,6 +544,7 @@ namespace CoOpHorror.Gameplay
             victim = null;
             LatchedTo.Value = NoVictim;
             LatchLoudAt.Value = 0d;
+            if (Kind == CreatureKind.BlanketGhost) transform.rotation = Quaternion.LookRotation(Flat(transform.forward).sqrMagnitude > 0.01f ? Flat(transform.forward) : Vector3.forward);
             Mode.Value = CreatureMode.Active;
             var drop = from + Vector3.down + Flat(throwDirection).normalized * 1.3f;
             if (!NavMesh.SamplePosition(drop, out var hit, 3f, NavMesh.AllAreas) && !NavMesh.SamplePosition(from, out hit, 4f, NavMesh.AllAreas))
@@ -553,8 +563,36 @@ namespace CoOpHorror.Gameplay
         private void ShakeRpc(RpcParams rpcParams = default)
         {
             if (Mode.Value != CreatureMode.Latched || victim == null || rpcParams.Receive.SenderClientId != victim.OwnerClientId) return;
-            if (++shakes < ShakesToEscape) return;
+            if (Kind == CreatureKind.ClockSpider && ServerTryPassOn()) return;
+            if (++shakes < (Kind == CreatureKind.BlanketGhost ? WrapShakes : ShakesToEscape)) return;
             ServerRelease(true, victim.transform.right * (Random.value < 0.5f ? -1f : 1f));
+        }
+
+        // Host, a shake while a teammate is pressed up against them: after a few of those it is on the teammate's head.
+        public const float PassRange = 1.2f;
+        public const int PassShakes = 4;
+        private int passShakes;
+        private PlayerHealth passTo;
+
+        private bool ServerTryPassOn()
+        {
+            PlayerHealth near = null;
+            var best = PassRange * PassRange;
+            foreach (var p in PlayerHealth.All)
+            {
+                if (p == null || p == victim || !p.IsSpawned || p.IsDead.Value || Pinned(p.NetworkObjectId)) continue;
+                var offset = p.transform.position - victim.transform.position;
+                if (Mathf.Abs(offset.y) > 1.2f || Flat(offset).sqrMagnitude > best) continue;
+                best = Flat(offset).sqrMagnitude;
+                near = p;
+            }
+            if (near != passTo) { passTo = near; passShakes = 0; }
+            if (near == null || ++passShakes < PassShakes) return false;
+            if (victim.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(0f, 1f);
+            passTo = null;
+            passShakes = 0;
+            ServerLatch(near);
+            return true;
         }
 
         // ---------- every peer ----------
@@ -589,11 +627,16 @@ namespace CoOpHorror.Gameplay
         private void UpdatePeerFx()
         {
             UpdateDeathFx();
-            if (!IsSpawned || Kind != CreatureKind.ClockSpider) return;
+            UpdateBlackoutGlow();
+            UpdateWeakLook();
+            UpdateEyeShine();
+            UpdateDisguiseBreath();
+            UpdateNewFx();
+            if (!IsSpawned || Kind is not (CreatureKind.ClockSpider or CreatureKind.BlanketGhost)) return;
             var latched = Mode.Value == CreatureMode.Latched;
             if (PoweredDown) return;
-            UpdateAlarmLoop(latched);
-            if (!latched && Time.time >= nextTick && Time.time >= silentUntil) // (silent just before it drops from the ceiling)
+            if (Kind == CreatureKind.ClockSpider) UpdateAlarmLoop(latched);
+            if (Kind == CreatureKind.ClockSpider && !latched && Time.time >= nextTick && Time.time >= silentUntil) // (silent just before it drops from the ceiling)
             {
                 nextTick = Time.time + 0.6f;
                 ProtoAudio.PlayPitched(ProtoSound.Click, transform.position + Vector3.up * 0.8f, 0.12f, 1.6f);
@@ -637,7 +680,7 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void LatchFxRpc(ulong victimClient)
         {
-            ProtoAudio.Play(ProtoSound.MonsterHit, transform.position, 0.7f);
+            ProtoAudio.Play(HitSound, transform.position, 0.7f);
             var rig = GetComponentInChildren<RigAnimator>();
             if (rig != null) rig.PlayOnce(rig.AttackState, 0.45f); // the strike as it lands on them
             if (NetworkManager != null && victimClient == NetworkManager.LocalClientId) CrashIntro.Scare(0.45f, 0.8f);
@@ -647,7 +690,7 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void BiteFxRpc(ulong victimClient)
         {
-            ProtoAudio.PlayPitched(ProtoSound.MonsterHit, transform.position, 0.45f, 1.3f);
+            ProtoAudio.PlayPitched(HitSound, transform.position, 0.45f, 1.3f);
             if (NetworkManager != null && victimClient == NetworkManager.LocalClientId) CrashIntro.Scare(0.2f, 0.35f);
         }
 

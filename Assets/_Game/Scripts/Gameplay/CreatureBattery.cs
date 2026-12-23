@@ -107,13 +107,12 @@ namespace CoOpHorror.Gameplay
             if (!Dropped.Value || IsEmpty || PlayerNose.TankFull(who)) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
-            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Power.Value));
+            var taken = Suction.ServerDrink(who, nose, Power.Value, dt);
             Power.Value = Mathf.Max(0f, Power.Value - taken);
-            nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
             if (taken > 0f && Time.time >= nextNoise)
             {
                 nextNoise = Time.time + Appliance.NoisePeriod;
-                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity.Value, 1500)), NoiseKind.Drain);
+                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity.Value, 1500)) * Suction.NoiseFactor(this), NoiseKind.Drain);
             }
             if (IsEmpty) { Power.Value = 0f; return false; }
             return true;

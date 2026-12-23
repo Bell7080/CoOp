@@ -52,6 +52,10 @@ namespace CoOpHorror.Gameplay
                 Drain = 0.5f, Footstep = 0f, Door = 0f, Radio = 0f, Alarm = 0f, Bang = 0.5f,
                 ViewHalfAngle = 90f, SeesTucked = true, Watts = 1000, StunSeconds = TempMonster.SpiderThrownStun, // the smallest
             },
+            // The v0.27 three find people in their own ways (TempMonster.NewKinds): these are only their power and stuns.
+            CreatureKind.PowerStrip => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 3000, StunSeconds = 2.5f },
+            CreatureKind.BlanketGhost => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 1500, StunSeconds = 4f },
+            CreatureKind.KettleWalker => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 1500, StunSeconds = 2.5f },
             _ => new CreatureSenses { Footstep = 0f, Radio = 0f },
         };
 

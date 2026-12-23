@@ -183,6 +183,7 @@ namespace CoOpHorror.Editor
             PrepareCharacter("TvWalker");
             PrepareCharacter("FanCrawler");
             PrepareCharacter("ClockSpider");
+            foreach (var name in NewCreatures) PrepareCharacter(name);
         }
     }
 }

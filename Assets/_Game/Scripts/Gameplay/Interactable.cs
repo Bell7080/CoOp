@@ -16,7 +16,10 @@ namespace CoOpHorror.Gameplay
 
         private Collider[] colliders;
 
-        protected virtual void Awake() => colliders = GetComponentsInChildren<Collider>(true);
+        protected virtual void Awake() => RefreshColliders();
+
+        // After parts were added at run time (a creature's disguise).
+        protected void RefreshColliders() => colliders = GetComponentsInChildren<Collider>(true);
 
         // Whether looking at this collider targets the interactable (e.g. a door only through its buttons).
         // Other colliders of the object then just block the view like a wall.
@@ -60,6 +63,9 @@ namespace CoOpHorror.Gameplay
         // A sticky hold (telekinesis, a latched nose) continues while the button is down even when the player looks away.
         public virtual bool StickyHold => false;
 
+        // Host: the nose latches on for this hold (things that are INoseTarget). A body: only to drink from it.
+        public virtual bool NoseLatches(PlayerInteractor who, bool right) => true;
+
         // Host-side reach while holding (sticky holds swing the object around).
         public virtual float HoldRange => UseRange;
 
@@ -76,7 +82,7 @@ namespace CoOpHorror.Gameplay
             {
                 if (c == null || !c.enabled) continue;
                 // (ClosestPoint only works on convex shapes: furniture bodies keep their real, concave mesh)
-                var p = c is MeshCollider { convex: false } ? c.bounds.ClosestPoint(eye) : c.ClosestPoint(eye);
+                var p = SkinnedHitboxes.PointOn(c, eye);
                 if ((p - eye).sqrMagnitude <= limit) return true;
             }
             return false;

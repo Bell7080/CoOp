@@ -37,6 +37,8 @@ namespace CoOpHorror.Player
         private MaterialPropertyBlock block;
         private bool isOwnerView;
         private FirstPersonController motor;
+        private PlayerFoley foley;
+        private float limp;
         private Vector3 lastPosition;
         private Vector3 squash = Vector3.one;
         private Vector3 squashVelocity;
@@ -172,8 +174,18 @@ namespace CoOpHorror.Player
             squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, 0.05f, 40f, dt);
             BodyRoot.localScale = squash;
 
-            // No lean (2026-12-09): the model stays upright as modelled; only crouching squeezes it.
-            BodyRoot.localRotation = Quaternion.identity;
+            // No lean from moving (2026-12-09): the model stays upright as modelled; only crouching squeezes it.
+            // (v0.27: it tips over its feet to lean round a corner, and sinks onto the bad leg when badly hurt)
+            var roll = motor != null ? -motor.LeanAngle : 0f;
+            if (motor != null && motor.Limping && !motor.Crouched.Value)
+            {
+                if (foley == null) foley = GetComponent<PlayerFoley>();
+                limp = Mathf.MoveTowards(limp, flat > 0.3f ? 1f : 0.35f, dt * 4f);
+                var step = foley != null ? foley.StepPhase * Mathf.PI : 0f;
+                roll -= limp * (flat > 0.3f ? 7f * Mathf.Max(0f, -Mathf.Sin(step)) + 2f : 4f);
+            }
+            else limp = 0f;
+            BodyRoot.localRotation = Quaternion.Euler(0f, 0f, roll);
         }
 
         private void ApplyColors(bool flashing)

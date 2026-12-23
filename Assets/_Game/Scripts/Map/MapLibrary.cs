@@ -28,8 +28,13 @@ namespace CoOpHorror.Map
         public GameObject SwingDoorSingle;
         public GameObject WardrobePrefab;
         public GameObject SupplyStationPrefab;
-        public GameObject CrankPrefab;
         public GameObject BatteryPrefab;
+        public GameObject PuddlePrefab;       // power spilled on the floor (PowerPuddle)
+        public GameObject PowerGatePrefab, BreakerPrefab;   // v0.27 (PowerGate, BreakerPanel)
+        public Material Water, Scorch;        // the water on the floor; a burnt patch where a wall leaks
+
+        [Header("Lit things")]
+        public Material ScreenOn;             // a TV set's picture (four frames side by side)
 
         [Header("Structure materials")]
         public Material Hazard;

@@ -45,6 +45,40 @@ namespace CoOpHorror.Gameplay
             ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position + Vector3.up * 1.2f, 0.5f, locking ? 1.4f : 0.9f);
         }
 
+        // Host: one open door that nobody is near or holding swings shut by itself, slowly (the building's voltage,
+        // StageDirector). False: there was none.
+        public static bool ServerCloseOne()
+        {
+            SwingDoor pick = null;
+            var seen = 0;
+            foreach (var door in All)
+            {
+                if (door == null || !door.IsServer || !door.IsSpawned || door.IsWardrobe || door.Locked || !door.IsOpen || door.Grabs.Count > 0) continue;
+                if (door.SomebodyNear(2f)) continue;
+                if (Random.Range(0, ++seen) == 0) pick = door;
+            }
+            if (pick == null) return false;
+            for (var i = 0; i < pick.Parts.Length; i++)
+                if (Mathf.Abs(pick.Position(i)) > 2f) pick.ServerKick(i, -pick.Position(i) * pick.Parts[i].Friction); // (friction stops it just at the latch)
+            LastClosed = pick;
+            pick.CreakRpc();
+            return true;
+        }
+
+        public static SwingDoor LastClosed { get; private set; }
+
+        private bool SomebodyNear(float metres)
+        {
+            foreach (var p in PlayerHealth.All)
+                if (p != null && p.IsSpawned && !p.IsDead.Value && (p.transform.position - transform.position).sqrMagnitude < metres * metres + 1f) return true;
+            foreach (var m in TempMonster.All)
+                if (m != null && m.IsSpawned && (m.transform.position - transform.position).sqrMagnitude < metres * metres + 1f) return true;
+            return false;
+        }
+
+        [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Everyone, InvokePermission = Unity.Netcode.RpcInvokePermission.Server)]
+        private void CreakRpc() => ProtoAudio.PlayPitched(ProtoSound.DoorMove, transform.position + Vector3.up, 0.4f, 0.75f);
+
         private bool wasLocked;
 
         public override InteractKind Describe(PlayerInteractor who, out string prompt)
@@ -155,6 +189,14 @@ namespace CoOpHorror.Gameplay
         {
             base.OnNetworkSpawn();
             if (IsServer) LockedUntil.Value = 0d;
+            ApplyStyle();
+        }
+
+        // The country's own door. Again on a client when its map arrives: the doors can come before it (a late
+        // joiner) or before the new country (the next stage), and then stood there as plain boxes or as the last
+        // country's.
+        public void ApplyStyle()
+        {
             var style = CurrentStyle != null ? CurrentStyle() : -1;
             ShowLook(style);
             if (style >= 0 && style < StyleModels.Length && StyleModels[style] != null && style != appliedStyle)
@@ -229,10 +271,16 @@ namespace CoOpHorror.Gameplay
             foreach (var door in All)
             {
                 if (door == null || !door.IsSpawned || !door.IsWardrobe || door.IsOpen) continue;
-                var local = door.transform.InverseTransformPoint(position);
-                if (Mathf.Abs(local.x) < WardrobeWidth / 2f && Mathf.Abs(local.z) < WardrobeDepth / 2f && local.y < WardrobeHeight + 0.2f) return true;
+                if (door.Contains(position)) return true;
             }
             return false;
+        }
+
+        // A wardrobe: is this point inside it?
+        public bool Contains(Vector3 position)
+        {
+            var local = transform.InverseTransformPoint(position);
+            return Mathf.Abs(local.x) < WardrobeWidth / 2f && Mathf.Abs(local.z) < WardrobeDepth / 2f && local.y > -0.2f && local.y < WardrobeHeight + 0.2f;
         }
 
         // Host: a gust (the fan crawler) flings it open.
@@ -266,7 +314,11 @@ namespace CoOpHorror.Gameplay
                 var n = Vector3.Dot(r, normal);
                 if (s < -0.2f || s > LeafWidth + 0.35f || Mathf.Abs(n) > 0.75f) return;
                 var into = -Mathf.Sign(n) * Vector3.Dot(velocity, normal);     // speed towards the leaf
-                var shove = Mathf.Max(into, 0f) + (Mathf.Abs(n) < 0.4f ? 1.2f : 0f); // pressed against it
+                var pressed = Mathf.Abs(n) < 0.4f;
+                // (standing still in a shut wardrobe, perhaps on top of something that lies in there, does not push the
+                // doors open again: only walking into them does)
+                if (IsWardrobe && !IsOpen && into < 0.5f && Contains(position)) { into = 0f; pressed = false; }
+                var shove = Mathf.Max(into, 0f) + (pressed ? 1.2f : 0f); // pressed against it
                 if (shove <= 0f) return;
                 // turning direction: away from the pusher's side
                 push += -Mathf.Sign(n) * shove * PushStrength / Mathf.Max(0.5f, s + 0.3f);
@@ -275,7 +327,8 @@ namespace CoOpHorror.Gameplay
                 if (p != null && p.IsSpawned && !p.IsDead.Value && p.TryGetComponent<PlayerInteractor>(out var pi) && !GrabbedBy(pi))
                     Pusher(p.transform.position + Vector3.down * 0.5f, pi.MotionVelocity);
             foreach (var m in TempMonster.All)
-                if (m != null && m.IsSpawned && m.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent))
+                if (m != null && m.IsSpawned && !m.Slipping.Value && m.Mode.Value != CreatureMode.Latched // (cloth through the gap; clinging to somebody)
+                    && m.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent))
                     Pusher(m.transform.position, agent.velocity * 1.6f + (agent.velocity.sqrMagnitude > 0.1f ? agent.velocity.normalized : Vector3.zero));
             return Mathf.Abs(push) > 0.01f ? push : float.NaN;
         }

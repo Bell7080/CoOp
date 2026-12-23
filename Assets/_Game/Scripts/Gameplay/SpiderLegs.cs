@@ -76,7 +76,7 @@ namespace CoOpHorror.Gameplay
         private bool ready;
         private float weight, lean, bob;
         private Vector3 last, velocity;
-        private static readonly RaycastHit[] Hits = new RaycastHit[12];
+        private static readonly RaycastHit[] Hits = new RaycastHit[128];
 
         public float Weight => weight;
 

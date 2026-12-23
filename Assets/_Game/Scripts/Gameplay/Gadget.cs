@@ -167,13 +167,13 @@ namespace CoOpHorror.Gameplay
                 return false;
             }
             if (Kind == GadgetKind.Emp || Power.Value <= 0.5f) return false;
-            var taken = nose.ServerAdd(Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Power.Value));
+            var taken = Suction.ServerDrink(who, nose, Power.Value, dt, false);
             Power.Value = Mathf.Max(0f, Power.Value - taken);
             nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
             if (taken > 0f && Time.time >= nextNoise)
             {
                 nextNoise = Time.time + Appliance.NoisePeriod;
-                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.RoundToInt(Capacity)), NoiseKind.Drain);
+                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.RoundToInt(Capacity)) * Suction.NoiseFactor(this), NoiseKind.Drain);
             }
             return Power.Value > 0.5f;
         }

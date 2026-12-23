@@ -33,7 +33,7 @@ namespace CoOpHorror.Gameplay
     // Every visit too (v0.25): prices move a little (90-115 %), one good on show is on sale (30-50 % off), the
     // strongest consumables come in a stock of 1-2, and buying a stackable upgrade again costs a quarter more each
     // time.
-    public sealed class ShopShelfItem : Interactable
+    public sealed partial class ShopShelfItem : Interactable
     {
         public const float RestockSeconds = 4f;
         public const int HealthAmount = 20;
@@ -225,7 +225,7 @@ namespace CoOpHorror.Gameplay
             {
                 case ShopGood.HealthBooster: return GameText.Format("store.healthEffect", HealthAmount);
                 case ShopGood.StaminaBooster: return GameText.Format("store.staminaEffect", Mathf.RoundToInt(StaminaAmount));
-                case ShopGood.BigTank: return GameText.Format("store.bigTankEffect", Mathf.RoundToInt(PlayerNose.BigTankWatts));
+                case ShopGood.BigTank: return GameText.Format("store.bigTankEffect", Mathf.RoundToInt(PlayerNose.BigTankWatts)) + "\n" + GameText.Format("store.bigTankCost", Percent(PlayerFoley.BigTankSloshFrom));
                 case ShopGood.InsulatingFur:
                 {
                     var nose = who != null ? who.GetComponent<PlayerNose>() : null;
@@ -246,8 +246,9 @@ namespace CoOpHorror.Gameplay
                 case ShopGood.Turbo:
                 {
                     var t = Level(Perk.Turbo);
-                    return t >= MaxTurbo ? GameText.Format("store.turboMax", Percent(PlayerNose.TurboStep * t))
-                        : GameText.Format("store.turboEffect", Percent(PlayerNose.TurboStep * t), Percent(PlayerNose.TurboStep * (t + 1)));
+                    return (t >= MaxTurbo ? GameText.Format("store.turboMax", Percent(PlayerNose.TurboStep * t))
+                        : GameText.Format("store.turboEffect", Percent(PlayerNose.TurboStep * t), Percent(PlayerNose.TurboStep * (t + 1))))
+                        + "\n" + GameText.Format("store.turboCost", Percent(Suction.TurboNoise - 1f));
                 }
                 case ShopGood.LongNose: return GameText.Format("store.longNoseEffect", PlayerInteractor.NoseAssistRange, PlayerInteractor.NoseAssistRange + PlayerNose.LongNoseExtra);
                 case ShopGood.MoleEyes: return GameText.Format("store.moleEyesEffect", Percent(PlayerFlashlight.MoleEyesBoost));
@@ -368,7 +369,8 @@ namespace CoOpHorror.Gameplay
         }
 
         // Host, on arrival in the shop: a new random handful of goods on the counter, new prices, one of them on sale.
-        public static void ServerNewVisit()
+        // What was put by last time (kept) is one of them, at its old price. most: a team in debt sees fewer.
+        public static void ServerNewVisit(int most = MaxOnShow, ShopKeep kept = default)
         {
             var shelves = new List<ShopShelfItem>();
             foreach (var item in All)
@@ -380,15 +382,24 @@ namespace CoOpHorror.Gameplay
                 shelves.Add(item);
             }
             if (shelves.Count == 0) return;
-            var count = Mathf.Min(Random.Range(MinOnShow, MaxOnShow + 1), shelves.Count);
+            var count = Mathf.Min(Random.Range(MinOnShow, MaxOnShow + 1), shelves.Count, most);
+            var held = kept.On ? shelves.FindIndex(s => s.Good == kept.Good) : -1;
+            if (held >= 0) (shelves[0], shelves[held]) = (shelves[held], shelves[0]);
             for (var i = 0; i < count; i++)
             {
-                var pick = Random.Range(i, shelves.Count);
+                var pick = i == 0 && held >= 0 ? 0 : Random.Range(i, shelves.Count);
                 (shelves[i], shelves[pick]) = (shelves[pick], shelves[i]);
-                shelves[i].Spot.Value = (byte)(count * 16 + 1 + i);
             }
-            var sale = shelves[Random.Range(0, count)];
+            // (where it stands is drawn too)
+            var spots = new List<int>();
+            for (var i = 0; i < count; i++) spots.Insert(Random.Range(0, spots.Count + 1), i);
+            for (var i = 0; i < count; i++) shelves[i].Spot.Value = (byte)(count * 16 + 1 + spots[i]);
+            var sale = shelves[Random.Range(held >= 0 && count > 1 ? 1 : 0, count)];
             sale.SalePercent.Value = (byte)(Random.Range(6, 11) * 5);   // 30-50 % off
+            if (held < 0) return;
+            shelves[0].PricePercent.Value = kept.Percent;
+            shelves[0].SalePercent.Value = kept.Sale;
+            shelves[0].Stock.Value = kept.Stock;
         }
 
         public override InteractKind Describe(PlayerInteractor who, out string prompt)
@@ -409,7 +420,7 @@ namespace CoOpHorror.Gameplay
             if (SoldOut) return line + "\n" + GameText.Get("store.soldOut");
             if (!InStock) return line + "\n" + GameText.Get("store.restocking");
             var answer = Check(who);
-            return answer == ShopAnswer.Bought ? line : line + "\n" + GameText.Get(AnswerKey(answer));
+            return (answer == ShopAnswer.Bought ? line : line + "\n" + GameText.Get(AnswerKey(answer))) + KeepLine();
         }
 
         public override void ServerUse(PlayerInteractor who)
@@ -471,6 +482,7 @@ namespace CoOpHorror.Gameplay
                 placed = spot;
                 if (spot != 0) Place((spot - 1) % 16, (spot - 1) / 16);
             }
+            UpdateKeep();
             if (Tag != null && Tag.activeSelf != OnShow) Tag.SetActive(OnShow);
             if (Model != null && Model.activeSelf != InStock) Model.SetActive(InStock);
         }

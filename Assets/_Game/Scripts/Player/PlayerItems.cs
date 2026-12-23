@@ -62,6 +62,20 @@ namespace CoOpHorror.Player
         public readonly NetworkVariable<double> StaticFurReadyAt = new(0d);
         public readonly NetworkVariable<double> BeaconAt = new(0d);    // a return beacon counting down (0: none)
 
+        // After a defeat: the permanent upgrade this player keeps for the next run (a ShopGood, KeepNone: not chosen).
+        public const byte KeepNone = byte.MaxValue;
+        public readonly NetworkVariable<byte> Keep = new(KeepNone);
+
+        // Owner: this one.
+        public void ChooseKeep(ShopGood good) { if (IsOwner) ChooseKeepRpc(good); }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ChooseKeepRpc(ShopGood good)
+        {
+            var stage = StageDirector.Instance;
+            if (stage != null && stage.IsSpawned && stage.Phase.Value == StagePhase.Defeat && UpgradeKeep.Owned(this).Contains(good)) Keep.Value = (byte)good;
+        }
+
         public int Selected { get; private set; }                       // owner only
         public float SelectedAt { get; private set; } = -10f;
         public int SlotsBought => Mathf.Max(0, Slots.Value - BaseSlots);
@@ -92,6 +106,7 @@ namespace CoOpHorror.Player
             Local = this;
             Packed.OnValueChanged += OnPackedChanged;
             ItemHud.Ensure();
+            StageScreens.Ensure();
         }
 
         public override void OnNetworkDespawn()
@@ -121,6 +136,18 @@ namespace CoOpHorror.Player
             var level = Mathf.Min(15, PerkLevel(perk) + 1);
             var shift = (int)perk * 4;
             Perks.Value = (Perks.Value & ~(0xful << shift)) | ((ulong)level << shift);
+        }
+
+        // Host, a new run: every permanent upgrade kept here, and whatever is in the slots, is gone (UpgradeKeep).
+        public void ServerClearUpgrades()
+        {
+            if (!IsServer) return;
+            Perks.Value = 0ul;
+            HasShocker.Value = HasMeter.Value = false;
+            Slots.Value = BaseSlots;
+            Packed.Value = 0u;
+            ShockReadyAt.Value = StaticFurReadyAt.Value = BeaconAt.Value = 0d;
+            Keep.Value = KeepNone;
         }
 
         // Host: a creature hit this player. With static fur (and off cooldown) it is zapped back: stunned for a
@@ -468,6 +495,7 @@ namespace CoOpHorror.Player
             var at = body.transform.position;
             body.ServerReviveFx();
             if (!dead.ServerRevive(dead.transform.position, DefibHealth, true)) return; // (already coming back)
+            StageTally.Of(OwnerClientId).Revives++;
             ServerSet(slot, ItemKind.None);
             DefibFxRpc(at);
         }

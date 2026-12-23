@@ -12,7 +12,7 @@ namespace CoOpHorror.Gameplay
     }
 
     // Segmented charge gauge floating above an object (REPO-durability style): a row of cells that fill one
-    // by one with a little pop and blip while it charges, then fades out once full or left alone.
+    // by one with a little jump and a soft tick while it charges, then fades out once full or left alone.
     // Presentation only; reads the replicated charge.
     public sealed class ChargeGauge : MonoBehaviour
     {
@@ -84,7 +84,7 @@ namespace CoOpHorror.Gameplay
                 for (var i = filled; i < now; i++)
                 {
                     pop[i] = 1f;
-                    ProtoAudio.PlayPitched(ProtoSound.Pop, transform.position, 0.35f, 0.8f + i * 0.07f);
+                    ProtoAudio.PlayPitched(ProtoSound.Charge, transform.position, 0.2f, 0.85f + i * 0.05f);
                 }
             filled = now;
 

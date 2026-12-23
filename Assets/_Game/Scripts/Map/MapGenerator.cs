@@ -16,13 +16,16 @@ namespace CoOpHorror.Map
     // Deterministic: the same inputs give the same plan on every peer.
     public static class MapGenerator
     {
-        public static MapPlan Plan(MapLibrary library, int seed, MapCountry country, int level)
+        public static MapPlan Plan(MapLibrary library, int seed, MapCountry country, int level, SpecialStage special = SpecialStage.None, string wanted = null)
         {
             var plan = new MapPlan
             {
                 Seed = seed,
                 Country = country,
                 Level = Mathf.Clamp(level, 1, 5),
+                Stage = Mathf.Max(1, level),
+                Special = special,
+                Wanted = wanted,
                 Def = library.Level(level),
                 Theme = library.Theme(country),
             };
@@ -44,7 +47,65 @@ namespace CoOpHorror.Map
             Structures(plan, random);
             Pits(plan, random);
             CorridorGaps(plan, random);
+            PowerRooms(plan);
+            Zones(plan);
             return plan;
+        }
+
+        // ---------- power gates (v0.27) ----------
+
+        // From stage 2 on, one or two dead-end rooms are shut behind a power gate. Only a room with a single doorway
+        // counts, so nothing else on the map is ever cut off by one; what lies inside is a bonus on top of what the
+        // stage needs (MapBuilder.Items). Its own random: the rest of a seed's map stays as it was.
+        public const int PowerFromStage = 2;
+        private static void PowerRooms(MapPlan plan)
+        {
+            if (plan.Stage < PowerFromStage) return;
+            var random = new System.Random(Hash(plan.Seed, plan.Stage, 101, 0));
+            var want = 1 + random.Next(2);
+            for (var least = 2; least >= 1 && plan.PowerDoors.Count == 0; least--)
+            {
+                var options = new List<PlanRoom>();
+                foreach (var r in plan.Rooms)
+                    if (r.Depth >= least && r.Depth != int.MaxValue && LoneDoor(plan, r) != null) options.Add(r);
+                Shuffle(options, random);
+                foreach (var r in options)
+                {
+                    if (plan.PowerDoors.Count >= want) break;
+                    var d = LoneDoor(plan, r);
+                    d.Powered = true;
+                    d.Swing = false;
+                    plan.PowerDoors.Add(d);
+                    r.Powered = true;
+                    foreach (var side in plan.Rooms) if (side.Parent == r.Index) side.Powered = true;
+                }
+            }
+        }
+
+        // The one doorway of a room that could be shut without cutting anything off, or null.
+        private static PlanDoor LoneDoor(MapPlan plan, PlanRoom r)
+        {
+            if (r.IsSide || r.Entrance || r.Corridor || r.Structure != StructureKind.None || r.Holes.Count > 0) return null;
+            PlanDoor only = null;
+            foreach (var id in r.DoorIds)
+            {
+                var d = plan.Doors[id];
+                if (d.Inner) continue;
+                if (only != null || d.B < 0) return null;
+                only = d;
+            }
+            return only;
+        }
+
+        // The map in two or three parts of about as many rooms, west to east.
+        private static void Zones(MapPlan plan)
+        {
+            var rooms = new List<PlanRoom>();
+            foreach (var r in plan.Rooms) if (!r.IsSide) rooms.Add(r);
+            rooms.Sort((a, b) => a.Rect.center.x != b.Rect.center.x ? a.Rect.center.x.CompareTo(b.Rect.center.x) : a.Index.CompareTo(b.Index));
+            plan.Zones = plan.Level >= 3 ? 3 : 2;
+            for (var i = 0; i < rooms.Count; i++) rooms[i].Zone = i * plan.Zones / rooms.Count;
+            foreach (var r in plan.Rooms) if (r.IsSide) r.Zone = plan.Rooms[r.Parent].Zone;
         }
 
         // Homes have 3 m ceilings (the 4 m ones made the furniture look small next to a 1.25 m eye); shops,
@@ -642,6 +703,8 @@ namespace CoOpHorror.Map
                     sidesB[first] = false;
                     room.Decks.Add(new PlanDeck { Rect = deckA, Top = MapPlan.DeckHeight, RailSides = sidesA, Gaps = RailGaps(deckA, sidesA, random, plan.Level) });
                     room.Decks.Add(new PlanDeck { Rect = deckB, Top = MapPlan.DeckHeight, RailSides = sidesB, Gaps = RailGaps(deckB, sidesB, random, plan.Level) });
+                    // room to walk on at the foot when it starts right at a wall: a little steeper (33 degrees), same top
+                    if (foot < 1f) { ramp.Bottom += ramp.Direction * 0.8f; ramp.Length -= 0.8f; }
                     room.Ramps.Add(ramp);
                     break;
                 }
@@ -655,6 +718,17 @@ namespace CoOpHorror.Map
             2 => new Rect(r.xMin, r.yMin, r.width, depth),
             _ => new Rect(r.xMin, r.yMax - depth, r.width, depth),
         };
+
+        // The floor in front of a gangway and beside its low end, where everybody steps on: no furniture there.
+        public static Rect RampFoot(PlanRamp ramp)
+        {
+            var side = Vector3.Cross(Vector3.up, ramp.Direction) * (ramp.Width / 2f + 1.3f);
+            var a = ramp.Bottom - ramp.Direction * 1.2f;
+            var b = ramp.Bottom + ramp.Direction * 0.6f;
+            var min = Vector3.Min(Vector3.Min(a + side, a - side), Vector3.Min(b + side, b - side));
+            var max = Vector3.Max(Vector3.Max(a + side, a - side), Vector3.Max(b + side, b - side));
+            return Rect.MinMaxRect(min.x, min.z, max.x, max.z);
+        }
 
         public static Rect RampRect(PlanRamp ramp)
         {
@@ -718,8 +792,11 @@ namespace CoOpHorror.Map
 
         // ---------- 7. pits ----------
 
-        // Holes in the floor of ordinary rooms: one or two rectangles kept 1.2 m away from the walls, so a walkway
-        // goes all round them and every doorway approach stays whole. Falling in is death.
+        // Holes in the floor of ordinary rooms: one or two rectangles kept away from the walls, so a walkway goes round
+        // them and every doorway approach stays whole. Along a wall with a doorway the walkway is wide enough for a
+        // creature (1 m wide) and not only for a mole: a narrow one all round cut the map in two for them. Falling in
+        // is death.
+        private const float LedgeAtDoors = 1.7f, LedgeElsewhere = 1.2f;
         private static void Pits(MapPlan plan, System.Random random)
         {
             var candidates = new List<PlanRoom>();
@@ -733,9 +810,19 @@ namespace CoOpHorror.Map
             {
                 if (placed >= plan.Def.PitRooms) break;
                 var r = room.Rect;
-                const float inset = 1.2f;
-                var inner = Rect.MinMaxRect(r.xMin + inset, r.yMin + inset, r.xMax - inset, r.yMax - inset);
-                if (inner.width < 2.2f || inner.height < 2.2f) continue;
+                float left = LedgeElsewhere, right = LedgeElsewhere, near = LedgeElsewhere, far = LedgeElsewhere;
+                foreach (var id in room.DoorIds)
+                {
+                    var m = plan.Doors[id].Mid;
+                    if (plan.Doors[id].AlongZ) { if (m.x < r.center.x) left = LedgeAtDoors; else right = LedgeAtDoors; }
+                    else if (m.z < r.center.y) near = LedgeAtDoors; else far = LedgeAtDoors;
+                }
+                // doorways in two opposite walls only: one of the other two walls joins them
+                bool wideX = left == LedgeAtDoors && right == LedgeAtDoors, wideZ = near == LedgeAtDoors && far == LedgeAtDoors;
+                if (wideX && near < LedgeAtDoors && far < LedgeAtDoors) near = LedgeAtDoors;
+                if (wideZ && left < LedgeAtDoors && right < LedgeAtDoors) left = LedgeAtDoors;
+                var inner = Rect.MinMaxRect(r.xMin + left, r.yMin + near, r.xMax - right, r.yMax - far);
+                if (inner.width < 1.5f || inner.height < 1.5f) continue;
                 var w = Mathf.Lerp(1.4f, inner.width, 0.35f + 0.5f * (float)random.NextDouble());
                 var d = Mathf.Lerp(1.4f, inner.height, 0.35f + 0.5f * (float)random.NextDouble());
                 var x = Mathf.Lerp(inner.xMin, inner.xMax - w, (float)random.NextDouble());
@@ -756,7 +843,7 @@ namespace CoOpHorror.Map
 
         private static int Rank(PlanRoom r) => (r.Area & (MapArea.Storage | MapArea.Workshop | MapArea.Utility)) != 0 ? 2 : (r.Area & (MapArea.Living | MapArea.Dining | MapArea.Shop)) != 0 ? 1 : 0;
 
-        // Broken corridors: a gap across one arm of a corridor with a 1.6 m bridge over it.
+        // Broken corridors: a gap across one arm of a corridor with a 1.4 m bridge over it.
         private static void CorridorGaps(MapPlan plan, System.Random random)
         {
             var corridors = new List<PlanRoom>();
@@ -780,8 +867,8 @@ namespace CoOpHorror.Map
                 if (door.AlongZ) across = Rect.MinMaxRect(Mathf.Min(a.x, b.x), c.z - half, Mathf.Max(a.x, b.x), c.z + half);
                 else across = Rect.MinMaxRect(c.x - half, Mathf.Min(a.z, b.z), c.x + half, Mathf.Max(a.z, b.z));
                 Rect bridge;
-                if (door.AlongZ) bridge = new Rect(across.xMin - 0.2f, c.z - 0.6f, across.width + 0.4f, 1.2f);
-                else bridge = new Rect(c.x - 0.6f, across.yMin - 0.2f, 1.2f, across.height + 0.4f);
+                if (door.AlongZ) bridge = new Rect(across.xMin - 0.2f, c.z - 0.7f, across.width + 0.4f, 1.4f);
+                else bridge = new Rect(c.x - 0.7f, across.yMin - 0.2f, 1.4f, across.height + 0.4f);
                 room.Holes.AddRange(Subtract(across, bridge));
                 room.Bridges.Add(bridge);
                 placed++;

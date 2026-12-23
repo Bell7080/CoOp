@@ -29,12 +29,13 @@ namespace CoOpHorror.Editor
         private const int GridCells = 28;          // voxel cells along an island's longest side
         // Models full of small open detail (a sewing machine's arm over its bed, a VCR's slot and feet) that the
         // default grid and budget leave too airy: cut on a finer grid with more pieces. Key: RigidKey(mesh).
-        private static readonly Dictionary<string, (int cells, int perMesh, int perIsland)> Fine = new()
+        private static readonly Dictionary<string, (int cells, int perMesh, int perIsland, int depth)> Fine = new()
         {
-            ["pp_sewingmachine_pp_sewingmachine"] = (64, 256, 96),
-            ["ap_vcr_vcr"] = (64, 256, 96),
+            ["pp_sewingmachine_pp_sewingmachine"] = (64, 256, 96, MaxDepth),
+            ["ap_vcr_vcr"] = (64, 256, 96, MaxDepth),
         };
         private static int gridCells = GridCells;
+        private static int maxDepth = MaxDepth;
         private const int MaxPiecesPerIsland = 32;
         private const int MaxPiecesPerMesh = 96;
         private const int BonePieces = 6;
@@ -140,8 +141,9 @@ namespace CoOpHorror.Editor
             if (Fine.TryGetValue(RigidKey(mesh), out var fine))
             {
                 gridCells = fine.cells;
+                maxDepth = fine.depth;
                 try { pieces = ConvexPieces(mesh, fine.perMesh, fine.perIsland); }
-                finally { gridCells = GridCells; }
+                finally { gridCells = GridCells; maxDepth = MaxDepth; }
             }
             else pieces = ConvexPieces(mesh);
             if (set == null)
@@ -212,6 +214,8 @@ namespace CoOpHorror.Editor
                 Grid whole = null;
                 if (wholeTris != null)
                 {
+                    if (!ReferenceEquals(gridOf, wholeTris))
+                    {
                     var all = new List<Tri>();
                     var wb = new Bounds(verts[wholeTris[0]], Vector3.zero);
                     for (var t = 0; t < wholeTris.Count; t += 3)
@@ -220,7 +224,10 @@ namespace CoOpHorror.Editor
                         all.Add(tri); wb.Encapsulate(tri.A); wb.Encapsulate(tri.B); wb.Encapsulate(tri.C);
                     }
                     // fine enough that a bone's band of a slim limb still has cells inside it
-                    whole = MakeGrid(all, wb, 64);
+                    wholeGrid = MakeGrid(all, wb, 64);
+                    gridOf = wholeTris;
+                    }
+                    whole = wholeGrid; // (the same body for every one of its bones: worked out once)
                 }
                 else if (kept.Count > 1) whole = MakeGrid(everything, partBounds, 40);
                 foreach (var isl in kept)
@@ -234,6 +241,9 @@ namespace CoOpHorror.Editor
             finally { Object.DestroyImmediate(probe); }
             return result;
         }
+
+        private static List<int> gridOf;
+        private static Grid wholeGrid;
 
         private static float Volume(Bounds b) => b.size.x * b.size.y * b.size.z;
 
@@ -332,7 +342,7 @@ namespace CoOpHorror.Editor
                 var excess = Excess(grid, lo, hi, points, probe);
                 // air under a cube of 1.5 % of the whole model is below what anyone can see or bump into
                 var air = excess * cell * cell * cell;
-                var fine = excess <= Mathf.Max(2, solid * ExcessShare) || air <= Mathf.Pow(meshSize * 0.015f, 3f) || depth >= MaxDepth;
+                var fine = excess <= Mathf.Max(2, solid * ExcessShare) || air <= Mathf.Pow(meshSize * 0.015f, 3f) || depth >= maxDepth;
                 pieces.Add((lo, hi, depth, points, fine ? 0 : excess, fine));
             }
             Add(Vector3Int.zero, grid.N, 0);
