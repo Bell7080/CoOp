@@ -22,6 +22,7 @@ namespace CoOpHorror.Gameplay
         public const float TvButtSeconds = 0.8f, TvButtFrom = 0.36f, TvButtTo = 0.56f, TvButtAim = 0.25f;
         public const float TvButtRange = 1.4f, TvButtStep = 1.6f;      // starts this close; metres a second into the blow
         public const float TvTouch = 0.16f;                            // slack for a player who is a few frames further on
+        public const float TvChargeTouch = 0.05f;                      // (the charge sweeps on past: brushing by is not a hit)
         public const float TvPeekSeconds = 0.9f, TvKickSeconds = 0.7f, TvKickAt = 0.36f;
         public const float TvKickReach = 2.1f, TvKickHalfAngle = 55f, TvKickPush = 6f;
         public const float TvPerchHeight = 0.4f, TvPerchTop = 2.8f;    // feet this far above its floor: up on something
@@ -339,13 +340,13 @@ namespace CoOpHorror.Gameplay
         }
 
         // Its body against theirs: in front of it and with nothing solid in between.
-        private bool TvTouches(PlayerHealth p, bool anywhere = false)
+        private bool TvTouches(PlayerHealth p, bool anywhere = false, float slack = TvTouch)
         {
             if (hitboxes == null || !p.TryGetComponent<CharacterController>(out var shape)) return false;
             var offset = Flat(p.transform.position - transform.position);
             if (offset.magnitude > 2.4f) return false;
             if (!anywhere && offset.sqrMagnitude > 0.04f && Vector3.Dot(offset.normalized, Flat(transform.forward).normalized) < 0.2f) return false;
-            return TvAgainst(shape, TvTouch) && TvClear(p);
+            return TvAgainst(shape, slack) && TvClear(p);
         }
 
         // Is its body within `slack` of this movement capsule?
@@ -379,7 +380,7 @@ namespace CoOpHorror.Gameplay
             Physics.SyncTransforms();
             foreach (var p in PlayerHealth.All)
             {
-                if (p == null || !p.IsSpawned || p.IsDead.Value || chargeHits.Contains(p) || !TvTouches(p)) continue;
+                if (p == null || !p.IsSpawned || p.IsDead.Value || chargeHits.Contains(p) || !TvTouches(p, false, TvChargeTouch)) continue;
                 chargeHits.Add(p);
                 TvHits++;
                 Slam(p, Flat(p.transform.position - transform.position).normalized + chargeDirection);
@@ -516,7 +517,8 @@ namespace CoOpHorror.Gameplay
             if (!tvLandHard && t < leapRise && step.sqrMagnitude > 1e-6f && TvFlightBlocked(step.normalized, out var into))
             {
                 tvLandHard = true;
-                tvLandDazed = !ServerShakeOff(into);
+                // dazed only when it missed: most furniture stands against a wall, and a hit would always end in one
+                tvLandDazed = chargeHits.Count == 0 && !ServerShakeOff(into);
                 leapOver = transform.position;
                 leapTo = LeapFloorUnder();
                 leapRise = t;
