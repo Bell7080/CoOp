@@ -439,6 +439,7 @@ namespace CoOpHorror.Player
             {
                 var before = transform.position;
                 var collisions = controller.Move((move + impulse + Vector3.up * verticalVelocity) * dt);
+                KeepInside(before); // (FirstPersonController.Contain)
                 if ((collisions & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
                 UpdateWedge(dt, move, before, grounded);
                 WatchFall(controller.isGrounded);
@@ -680,7 +681,7 @@ namespace CoOpHorror.Player
         // Called on the owner by the server through PlayerHealth.
         public void AddImpulse(Vector3 velocity)
         {
-            impulse += new Vector3(velocity.x, 0f, velocity.z);
+            impulse = Vector3.ClampMagnitude(impulse + new Vector3(velocity.x, 0f, velocity.z), MaxImpulse); // (hits do not pile up)
             if (velocity.y > 0f) verticalVelocity = Mathf.Max(verticalVelocity, velocity.y);
         }
 

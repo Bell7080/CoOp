@@ -96,9 +96,12 @@ namespace CoOpHorror.Gameplay
             {
                 case SearchStep.Walk:
                     agent.speed = (spot.Seen ? ChaseSpeed : InvestigateSpeed) * SurgeHaste;
-                    MoveTo(spot.Stand);
+                    MoveTo(spot.Stand, IsTv && spot.Seen && spot.Wardrobe == null);
                     if (Time.time > searchUntil) { NextSpot(); return true; }
-                    if (Flat(spot.Stand - transform.position).magnitude > 0.7f) return true;
+                    // (the TV, to kick: until its foot gets to them, not just until it is near)
+                    var kickAt = IsTv && spot.Seen && spot.Wardrobe == null ? Occupant(spot) : null;
+                    if (kickAt != null ? !InKickReach(kickAt.GetComponent<PlayerHealth>(), transform.position) && Flat(spot.Stand - transform.position).magnitude > 0.2f
+                            : Flat(spot.Stand - transform.position).magnitude > 0.7f) return true;
                     searchStep = SearchStep.Listen;
                     searchUntil = Time.time + (spot.Seen ? 0.2f : SearchListen);
                     return true;
@@ -115,6 +118,8 @@ namespace CoOpHorror.Gameplay
                         return true;
                     }
                     SearchOpened++;
+                    // the TV saw them crawl in there: no reaching under, it bends down and kicks
+                    if (IsTv && spot.Seen && spot.Wardrobe == null && inside != null) { ServerStartPeek(inside.GetComponent<PlayerHealth>(), true); return true; }
                     if (spot.Wardrobe != null) spot.Wardrobe.ServerBlow(spot.Wardrobe.transform.position - spot.Wardrobe.transform.forward);
                     SearchFxRpc(spot.Centre);
                     if (inside != null)
@@ -204,6 +209,8 @@ namespace CoOpHorror.Gameplay
             foreach (var door in SwingDoor.All)
                 if (door != null && door.IsSpawned && door.IsWardrobe && door.Contains(p.transform.position)) return WardrobeSpot(door, out spot);
             var floor = p.transform.position + Vector3.down;
+            // (the TV kicks from the floor beside it: under the middle of a wide bed the nearest place to stand is on top)
+            if (IsTv && FindKickStand(p, out spot.Stand)) return Set(ref spot.Centre, floor);
             return Stand(floor, out spot.Stand) && Set(ref spot.Centre, floor);
         }
 

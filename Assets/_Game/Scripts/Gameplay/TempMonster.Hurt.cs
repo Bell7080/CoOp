@@ -93,6 +93,7 @@ namespace CoOpHorror.Gameplay
                 if (m == null || m == this || !m.IsSpawned || !m.Alive || rammed.Contains(m) || m.OffFloor) continue;
                 var offset = m.transform.position - transform.position;
                 if (Flat(offset).magnitude > AttackRange || Mathf.Abs(offset.y) > 1.6f) continue;
+                if (Vector3.Dot(Flat(offset), chargeDirection) < 0f || TvWallBetween(transform.position + Vector3.up, m.transform.position + Vector3.up)) continue; // (in front of it, not behind a wall)
                 rammed.Add(m);
                 if (m.ServerKnockedBy(this, RammedStun)) RamFxRpc(m.transform.position + Vector3.up);
             }

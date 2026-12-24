@@ -90,6 +90,7 @@ namespace CoOpHorror.Gameplay
         public bool PoweredDown => IsSpawned && (Mode.Value == CreatureMode.Dead || Mode.Value == CreatureMode.Disguised);
 
         // Death (every peer): it tips over on its side, then sinks and shrinks away.
+        public const float TvDieSeconds = 1.6f;
         public const float DeathFall = 0.6f, DeathLinger = 0.8f, DeathFade = 1.8f;
         private float deathStart = -1f;
         private Transform deathVisual;
@@ -166,6 +167,7 @@ namespace CoOpHorror.Gameplay
             sieged = sawHide = targetWasIn = false;
             culprit = stunOnLanding = null;
             glareUntil = prepUntil = dazzledUntil = 0f;
+            ServerEndTv();
             ServerResetNew();
             nextAlarm = Time.time + AlarmEvery;
             ServerResetPatrol();
@@ -231,6 +233,7 @@ namespace CoOpHorror.Gameplay
             if (ServerTickGlare()) return true;
             if (Chasing.Value && target == null) Chasing.Value = false;
             if (ServerTickDazzle()) { HaltAgent(); return true; }
+            if (ServerTickTv()) return true; // (TempMonster.Tv)
 
             // Spider: standing still spinning a web.
             if (webPauseUntil > 0f)
@@ -348,6 +351,7 @@ namespace CoOpHorror.Gameplay
                 if (hinged != null && !hinged.Locked) continue; // it barges through hinged doors
                 locked = hinged != null;
                 if (CastHits[i].distance <= 0f && CastHits[i].point == Vector3.zero) continue; // started inside (floor contact)
+                if (CastHits[i].normal.y > 0.5f && c.GetComponentInParent<Map.FurniturePiece>() == null) continue; // a slope it can run up (the way to a deck), not a wall
                 door = c.GetComponentInParent<PoweredDoor>() != null;
                 return true;
             }
@@ -358,14 +362,7 @@ namespace CoOpHorror.Gameplay
         private void ServerChargeHits()
         {
             ServerRamOthers();
-            foreach (var p in PlayerHealth.All)
-            {
-                if (p == null || !p.IsSpawned || p.IsDead.Value || chargeHits.Contains(p)) continue;
-                var offset = p.transform.position - transform.position;
-                if (Flat(offset).magnitude > AttackRange || Mathf.Abs(offset.y) > 1.6f) continue;
-                chargeHits.Add(p);
-                Slam(p, offset + chargeDirection);
-            }
+            ServerTvChargeHits(); // (TempMonster.Tv)
         }
 
         // Host, fan: a lunge just ended (hit or miss): blow.
@@ -616,8 +613,10 @@ namespace CoOpHorror.Gameplay
             CacheRestPose();
             if (deathVisual == null || !deathVisual.gameObject.activeSelf) return;
             var t = Time.time - deathStart;
-            var fall = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / DeathFall));
-            var fade = Mathf.Clamp01((t - DeathFall - DeathLinger) / DeathFade);
+            // (the TV falls over backwards in its own clip: it only lies there and sinks)
+            var falls = IsTv ? TvDieSeconds : DeathFall;
+            var fall = IsTv ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / falls));
+            var fade = Mathf.Clamp01((t - falls - DeathLinger) / DeathFade);
             deathVisual.localRotation = Quaternion.AngleAxis(88f * fall, Vector3.forward) * restRotation;
             deathVisual.localPosition = restPosition + Vector3.down * (0.35f * fade);
             deathVisual.localScale = restScale * Mathf.Lerp(1f, 0.02f, fade * fade);
@@ -632,6 +631,7 @@ namespace CoOpHorror.Gameplay
             UpdateEyeShine();
             UpdateDisguiseBreath();
             UpdateNewFx();
+            UpdateTvFx();
             if (!IsSpawned || Kind is not (CreatureKind.ClockSpider or CreatureKind.BlanketGhost)) return;
             var latched = Mode.Value == CreatureMode.Latched;
             if (PoweredDown) return;
