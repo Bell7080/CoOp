@@ -126,7 +126,12 @@ namespace CoOpHorror.Gameplay
                 ServerTvAct(TvAct.Back);
                 return true;
             }
-            if (perched) return false;
+            if (perched)
+            {
+                // (only just up there: come closer, but no straight charge into the furniture)
+                nextLunge = Mathf.Max(nextLunge, Time.time + 0.05f);
+                return false;
+            }
 
             // toe to toe: it does not walk on into them
             if (seen && gap < 1.2f && Time.time < nextAttack)
@@ -152,7 +157,16 @@ namespace CoOpHorror.Gameplay
 
         // Is there floor under (or right beside) that spot that it can walk to?
         private bool TvCanWalkTo(Vector3 feet) =>
-            Reachable(feet, out var floor) && feet.y - floor.y < TvPerchHeight && Flat(feet - floor).magnitude < 0.8f;
+            Reachable(feet, out var floor) && feet.y - floor.y < TvPerchHeight && Flat(feet - floor).magnitude < 0.8f
+            && !(feet.y - transform.position.y > TvPerchHeight && TvOnFurniture(feet));
+
+        // The NavMesh also runs over the tops of beds, desks and counters: those are for leaping at, stairs are not.
+        private bool TvOnFurniture(Vector3 feet)
+        {
+            var who = tvTarget != null ? tvTarget : target;
+            return SkinnedHitboxes.Cast(feet + Vector3.up * 0.3f, Vector3.down, 0.5f, transform, who != null ? who.transform : null, out var stands, 0.2f)
+                && stands.collider.GetComponentInParent<FurniturePiece>() != null;
+        }
 
         // Host: to the edge of whatever they are under, then look and kick.
         private bool ServerTvGoUnder(PlayerHealth p)
@@ -348,12 +362,15 @@ namespace CoOpHorror.Gameplay
             return false;
         }
 
+        // (as thick as a wrist: a bare line slips through the slit between the leaves of a shut double door)
+        private bool TvOpenTo(Vector3 from, Vector3 to, PlayerHealth p) =>
+            !SkinnedHitboxes.Cast(from, (to - from).normalized, (to - from).magnitude, transform, p.transform, out _, 0.08f);
+
         private bool TvClear(PlayerHealth p)
         {
             var from = transform.position + Vector3.up * TvBodyMiddle;
             var at = p.transform.position;
-            return !SkinnedHitboxes.Linecast(from, at, transform, p.transform, out _)
-                || !SkinnedHitboxes.Linecast(from, at + Vector3.up * 0.4f, transform, p.transform, out _);
+            return TvOpenTo(from, at, p) || TvOpenTo(from, at + Vector3.up * 0.4f, p);
         }
 
         // Host, the straight charge: whoever its body runs into, once each.
@@ -476,7 +493,7 @@ namespace CoOpHorror.Gameplay
         }
 
         // Host: in the air. Runs before anything that needs the agent. True while it flies.
-        private bool ServerTickLeap()
+        private bool ServerTickTvLeap()
         {
             if (!tvLeaping) return false;
             if (Frozen) return true;

@@ -29,7 +29,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3630103121615725203}
+  - {fileID: 2004311231043046610}
   m_Father: {fileID: 2837171349303614446}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8585052143644741839
@@ -211,7 +211,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CoOpHorror.Gameplay.ChargeGauge
   Height: 1.6
   Width: 0.5
---- !u!1001 &3884934066126734712
+--- !u!1001 &2042953144104184633
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -271,35 +271,34 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 9c88e6cf2cfed7d45830eb45a6748144, type: 2}
+    - target: {fileID: 3542352302739338455, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6fcfabd7e59409b48b2e2664cfb337fe, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 7939054443990319869}
+      addedObject: {fileID: 2804876317859922470}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 7053486013407663722}
+      addedObject: {fileID: 3458684163670239233}
   m_SourcePrefab: {fileID: 100100000, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
---- !u!4 &3630103121615725203 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
-  m_PrefabInstance: {fileID: 3884934066126734712}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &4119499683364173865 stripped
+--- !u!1 &1196672028360693352 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
-  m_PrefabInstance: {fileID: 3884934066126734712}
+  m_PrefabInstance: {fileID: 2042953144104184633}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &7939054443990319869
+--- !u!95 &2804876317859922470
 Animator:
   serializedVersion: 7
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4119499683364173865}
+  m_GameObject: {fileID: 1196672028360693352}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: 5139f17452dc8014785cea2ca60b4913, type: 2}
@@ -314,30 +313,36 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!114 &7053486013407663722
+--- !u!114 &3458684163670239233
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4119499683364173865}
+  m_GameObject: {fileID: 1196672028360693352}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dc7cc5d3255a4954cbaa789981d3545c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CoOpHorror.Gameplay.RigAnimator
-  Animator: {fileID: 7939054443990319869}
+  Animator: {fileID: 2804876317859922470}
   MotionRoot: {fileID: 2837171349303614446}
   IdleState: Idle
   MoveState: Walk
   FastState: Chase
   CrouchState: 
   AttackState: Attack
+  AttackLead: 0.3
   MoveSpeed: 0.25
   FastSpeed: 99
-  ClipSpeedPerMetre: 0.9
-  FastClipSpeedPerMetre: 0.5
+  ClipSpeedPerMetre: 0.8
+  FastClipSpeedPerMetre: 0.27
   StepsPerCycle: 2
   StepVolume: 0.45
   Fade: 0.15
   Floppy: []
+--- !u!4 &2004311231043046610 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9c8ac0a70837b65489ea3b081fc6aad0, type: 3}
+  m_PrefabInstance: {fileID: 2042953144104184633}
+  m_PrefabAsset: {fileID: 0}

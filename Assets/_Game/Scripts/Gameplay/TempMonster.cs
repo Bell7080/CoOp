@@ -256,7 +256,7 @@ namespace CoOpHorror.Gameplay
                 return;
             }
             if (ServerTickSlip()) return; // (blanket) on its way in through a gap
-            if (ServerTickLeap()) return; // (TV) in the air (TempMonster.Tv)
+            if (ServerTickTvLeap()) return; // (TV) in the air (TempMonster.Tv)
             if (!agent.enabled || !agent.isOnNavMesh) return;
             agent.isStopped = Frozen;
             if (Frozen) return;
