@@ -21,7 +21,7 @@ namespace CoOpHorror.Editor
             rig.AttackLead = 0.3f;               // knocking on things: straight to the blow
             rig.FastSpeed = 99f;
             rig.ClipSpeedPerMetre = 0.8f;        // 1.0 m per walk cycle of 0.8 s
-            rig.FastClipSpeedPerMetre = 0.27f;   // 2.0 m per run cycle of 0.54 s
+            rig.FastClipSpeedPerMetre = 0.23f;   // about 2.3 m of ground per run cycle of 0.54 s (measured)
             rig.StepsPerCycle = 2;
             rig.StepVolume = 0.45f;
             var glass = FxMaterial("TvFace", "TvFace", false, new Vector2(1f / 8f, 1f / 4f));
