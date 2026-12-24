@@ -1,7 +1,7 @@
 """Draws the TV walker's screen (our own work, nothing downloaded): TvFace.png, 8 x 4 pictures of 128 px.
   row 1  0-3 dark snow, 4-7 a blurred face coming up out of the snow
   row 2  8-11 the face close up, mouth open; 12 white flash, 13 line, 14 dot, 15 off
-  row 3  16-19 cracked colour bars; 20-22 one eye looking about, 23 the lid shut
+  row 3  16-19 torn colour bars; 20-22 one eye looking about, 23 the lid shut
 Usage: python tools/art/make_tv_face.py [out dir]"""
 import sys
 import numpy as np
@@ -76,16 +76,9 @@ put(13, Image.fromarray((glow(np.abs(vv), 0.022, 0.14)[..., None] * np.clip(1.25
 put(14, Image.fromarray((glow(np.hypot(uu, vv), 0.045, 0.16)[..., None] * tint).astype(np.uint8)))
 put(15, Image.new("RGB", (N, N), (5, 6, 7)))
 
-# stunned: colour bars behind cracked glass
+# stunned: torn colour bars (the glass stays whole: 우성, 2026-12-24)
 bars = [(196, 196, 190), (190, 186, 24), (24, 184, 184), (22, 170, 30), (180, 26, 170), (186, 26, 22), (24, 30, 172)]
 rows = [(24, 30, 172), (14, 14, 14), (180, 26, 170), (14, 14, 14), (24, 184, 184), (14, 14, 14), (196, 196, 190)]
-hit = (78, 50)
-cracks = []
-for k in range(11):
-    a = k * 0.571 + rng.uniform(-.2, .2); x, y = hit; line = [hit]
-    while -5 < x < N + 5 and -5 < y < N + 5:
-        a += rng.uniform(-.28, .28); s = rng.uniform(6, 13); x += np.cos(a) * s; y += np.sin(a) * s; line.append((x, y))
-    cracks.append(line)
 for i in range(4):
     im = Image.new("RGB", (N, N)); d = ImageDraw.Draw(im)
     for k in range(7):
@@ -97,10 +90,7 @@ for i in range(4):
         y, h, s = rng.integers(0, N - 12), rng.integers(3, 14), rng.integers(-40, 41); a[y:y + h] = np.roll(a[y:y + h], s, axis=1)
     if i == 2: a = np.roll(a, 47, axis=0)
     a = a * (0.75 + noise(0, 0.4))[..., None]; a[1::4] *= 0.65
-    im = Image.fromarray(a.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-    for line in cracks:
-        d.line([(x + 1, y + 1) for x, y in line], fill=(6, 6, 8), width=3); d.line(line, fill=(214, 224, 232), width=1)
-    d.polygon([(70, 44), (80, 40), (88, 47), (84, 58), (73, 57)], fill=(4, 4, 6))
+    im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
     put(16 + i, im)
 
 # one eye, close to the glass

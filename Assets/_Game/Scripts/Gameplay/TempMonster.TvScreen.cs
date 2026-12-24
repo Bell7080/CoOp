@@ -6,7 +6,7 @@ namespace CoOpHorror.Gameplay
     // tools/art/make_tv_face.py) and only the glass, its own material slot, shows them.
     //   wandering: dark snow. Noticed somebody: a blurred face comes up out of the snow. Winding up: the face fills
     //   the screen, faster and faster, then a white flash right before it goes. Peering under furniture: one eye.
-    //   Stunned: cracked colour bars. Dead: the picture falls in to a line, a dot, nothing.
+    //   Stunned: torn colour bars. Dead: the picture falls in to a line, a dot, nothing.
     public sealed partial class TempMonster
     {
         private const int FaceColumns = 8, FaceRows = 4;
