@@ -179,6 +179,7 @@ namespace CoOpHorror.Gameplay
         {
             if (!IsServer || !IsSpawned) return;
             if (Mode.Value == CreatureMode.Latched) ServerRelease(false, Vector3.zero);
+            ServerEndTv();
             ServerResetSurface();
             if (!agent.enabled)
             {
@@ -255,6 +256,7 @@ namespace CoOpHorror.Gameplay
                 return;
             }
             if (ServerTickSlip()) return; // (blanket) on its way in through a gap
+            if (ServerTickLeap()) return; // (TV) in the air (TempMonster.Tv)
             if (!agent.enabled || !agent.isOnNavMesh) return;
             agent.isStopped = Frozen;
             if (Frozen) return;
@@ -311,6 +313,7 @@ namespace CoOpHorror.Gameplay
             }
 
             if (ServerTickCharge()) { TryAttack(); return; } // the TV's straight charge steers itself
+            if (ServerTvDecide()) return; // (TV) close up, or they are up on something or under it (TempMonster.Tv)
 
             if (target != null)
             {
@@ -472,7 +475,7 @@ namespace CoOpHorror.Gameplay
         private void TryAttack()
         {
             if (Kind == CreatureKind.TvWalker && Lunging) { ServerChargeHits(); return; }
-            if (!Chasing.Value || Recognizing.Value) return;
+            if (IsTv || !Chasing.Value || Recognizing.Value) return;   // (the TV rears back first: ServerTvDecide)
             if (OffFloor) return; // (spider) up there it drops on them instead (TempMonster.Climb)
             if (Time.time < nextAttack) return;
             foreach (var p in PlayerHealth.All)
@@ -488,9 +491,10 @@ namespace CoOpHorror.Gameplay
             }
         }
 
-        private void Slam(PlayerHealth p, Vector3 offset)
+        private void Slam(PlayerHealth p, Vector3 offset) => Slam(p, offset, Knockback, KnockUp);
+        private void Slam(PlayerHealth p, Vector3 offset, float away, float up)
         {
-            var push = Flat(offset).normalized * Knockback + Vector3.up * KnockUp;
+            var push = Flat(offset).normalized * away + Vector3.up * up;
             p.ServerApplyDamage(AttackDamage, push, this);
             HitFxRpc(p.OwnerClientId);
             // The hit spills part of the victim's energy tank (less with insulating fur).

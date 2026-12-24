@@ -28,6 +28,7 @@ namespace CoOpHorror.Gameplay
 
         // Every peer: a clip held as long as this lasts (RigAnimator), or null.
         public string HeldClip => !IsSpawned ? null
+            : IsTv ? TvClip   // (TempMonster.Tv)
             : Kind == CreatureKind.PowerStrip && PluggedIn.Value ? "Plug"
             : Kind == CreatureKind.BlanketGhost && Mode.Value == CreatureMode.Latched ? "Wrap"
             : Kind == CreatureKind.KettleWalker && Whistling.Value ? "Boil" : null;

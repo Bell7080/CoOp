@@ -115,6 +115,8 @@ namespace CoOpHorror.Gameplay
                         return true;
                     }
                     SearchOpened++;
+                    // the TV saw them crawl in there: no reaching under, it bends down and kicks
+                    if (IsTv && spot.Seen && spot.Wardrobe == null && inside != null) { ServerStartPeek(inside.GetComponent<PlayerHealth>(), true); return true; }
                     if (spot.Wardrobe != null) spot.Wardrobe.ServerBlow(spot.Wardrobe.transform.position - spot.Wardrobe.transform.forward);
                     SearchFxRpc(spot.Centre);
                     if (inside != null)

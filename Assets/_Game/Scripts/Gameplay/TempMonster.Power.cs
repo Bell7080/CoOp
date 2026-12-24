@@ -150,6 +150,7 @@ namespace CoOpHorror.Gameplay
         // A breather (TV after a wall hit, fan overheated, spider torn off): it stands still; its power is untouched.
         private void ServerStun(float seconds)
         {
+            ServerEndTv();
             HaltAgent();
             Chasing.Value = false;
             Recognizing.Value = false;
@@ -248,6 +249,7 @@ namespace CoOpHorror.Gameplay
             var dropAt = FloorUnder(transform.position); // (a spider drained on the ceiling falls; its battery lands below)
             if (Mode.Value == CreatureMode.Latched) ServerRelease(false, Vector3.zero);
             if (Mode.Value == CreatureMode.Disguised) ServerDropToFloor();
+            ServerEndTv();
             HaltAgent();
             if (agent.enabled) agent.enabled = false;
             target = null;

@@ -26,6 +26,7 @@ namespace CoOpHorror.Gameplay
         public string FastState = "Run";
         public string CrouchState = "";
         public string AttackState = "";
+        public float AttackLead;            // seconds into the attack clip that a burst (PlayOnce) starts: past its wind-up
         public float MoveSpeed = 0.25f;     // m/s above which the move clip plays
         public float FastSpeed = 4.5f;      // m/s above which the fast clip plays
         public float ClipSpeedPerMetre = 0.45f; // move clip playback speed per m/s (1 / stride length per cycle)
@@ -49,10 +50,12 @@ namespace CoOpHorror.Gameplay
         public void PlayOnce(string state, float seconds)
         {
             if (string.IsNullOrEmpty(state) || Animator == null) return;
+            if (monster != null && monster.Kind == CreatureKind.TvWalker && monster.HeldClip != null) return; // (its attacks have clips of their own)
             forced = state;
             forcedUntil = Time.time + seconds;
             current = state;
-            Animator.CrossFadeInFixedTime(state, 0.05f, 0, 0f);
+            Animator.speed = 1f;
+            Animator.CrossFadeInFixedTime(state, 0.05f, 0, state == AttackState ? AttackLead : 0f);
         }
 
         // How soft the player mole is, on a 0..1 scale: 1 = the clips and springs as authored (up to v0.17,
@@ -154,21 +157,24 @@ namespace CoOpHorror.Gameplay
             var chasing = monster != null && monster.IsSpawned && monster.Chasing.Value;
             string next;
             // Powered down (drained flat, or the fan lying still as a fake appliance): frozen like a prop.
-            if (monster != null && monster.PoweredDown) { Animator.speed = 0f; return; }
+            // (the TV has a clip of its own for dying)
+            var tv = monster != null && monster.Kind == CreatureKind.TvWalker;
+            if (monster != null && monster.PoweredDown && !tv) { Animator.speed = 0f; return; }
             Limp();
             var held = monster != null ? monster.HeldClip : null;   // (plugged in, wrapped round somebody, whistling)
             if (held != null)
             {
                 forcedUntil = 0f;
-                Animator.speed = 1f;
+                Animator.speed = monster.HeldSpeed;
+                if (monster.HeldSteps && current == held) Footfall(1.15f);
                 if (current == held) return;
                 current = held;
-                Animator.CrossFadeInFixedTime(held, 0.2f);
+                Animator.CrossFadeInFixedTime(held, monster.HeldFade, 0, 0f);
                 return;
             }
             if (Time.time < forcedUntil) { Animator.speed = 1f; return; }
             if (crouched && !string.IsNullOrEmpty(CrouchState)) next = CrouchState;
-            else if (chasing && speed < MoveSpeed && !string.IsNullOrEmpty(AttackState)) next = AttackState;
+            else if (chasing && !tv && speed < MoveSpeed && !string.IsNullOrEmpty(AttackState)) next = AttackState;
             // A little hysteresis round each threshold: a remote body's speed (from interpolated network positions)
             // wobbles, and without it the clips flicker between walk and run (or idle and walk) every few frames.
             else if (speed < (current == IdleState ? MoveSpeed * 1.5f : MoveSpeed)) next = IdleState;
@@ -185,13 +191,15 @@ namespace CoOpHorror.Gameplay
             var perMetre = next == FastState && FastClipSpeedPerMetre > 0f ? FastClipSpeedPerMetre : ClipSpeedPerMetre;
             Animator.speed = moving ? Mathf.Clamp(speed * perMetre, 0.4f, 2.6f) : crouched ? Mathf.Clamp(0.5f + speed * 0.6f, 0.5f, 2f) : 1f;
             if (moving && limp > 0f) Animator.speed *= 1f + 0.55f * limp * Mathf.Sin(limpPhase); // drags one leg
-            if (StepsPerCycle > 0 && moving)
-            {
-                var state = Animator.GetCurrentAnimatorStateInfo(0);
-                var cycles = state.normalizedTime * StepsPerCycle;
-                if (Mathf.Floor(cycles) != Mathf.Floor(stepPhase)) ProtoAudio.PlayPitched(monster != null ? monster.StepSound : ProtoSound.Clunk, MotionRoot.position, StepVolume, next == FastState ? 1.15f : 0.85f);
-                stepPhase = cycles;
-            }
+            if (StepsPerCycle > 0 && moving) Footfall(next == FastState ? 1.15f : 0.85f);
+        }
+
+        private void Footfall(float pitch)
+        {
+            if (StepsPerCycle <= 0) return;
+            var cycles = Animator.GetCurrentAnimatorStateInfo(0).normalizedTime * StepsPerCycle;
+            if (Mathf.Floor(cycles) != Mathf.Floor(stepPhase)) ProtoAudio.PlayPitched(monster != null ? monster.StepSound : ProtoSound.Clunk, MotionRoot.position, StepVolume, pitch);
+            stepPhase = cycles;
         }
 
         // A creature running out of power (TempMonster.Weakness): every other step is a stumble, the body dipping to

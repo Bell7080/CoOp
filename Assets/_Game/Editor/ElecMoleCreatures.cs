@@ -170,14 +170,7 @@ namespace CoOpHorror.Editor
             var (root, visual) = CreatureRoot("Creature_TvWalker", position, 0.45f, 1.9f);
             if (SpawnCharacter(visual, "TvWalker", Color.white, root.transform, out var rig) != null)
             {
-                rig.MoveState = "Walk";
-                rig.FastState = "Chase";
-                rig.AttackState = "Attack";
-                rig.FastSpeed = 99f;
-                rig.ClipSpeedPerMetre = 0.9f;        // ~1.1 m per walk cycle
-                rig.FastClipSpeedPerMetre = 0.5f;    // long bounding strides while charging
-                rig.StepsPerCycle = 2;               // thump, thump
-                rig.StepVolume = 0.45f;
+                SetUpTvRig(rig);
                 var tv = Brain(root, "TvWalker", route, 1.6f, 2.6f, 3.0f, 14f, 1.4f, 22, null);
                 // spots you, bounces frantically and rams you head first from far away
                 tv.LungeRange = 9f; tv.LungeSpeed = 8f; tv.LungeSeconds = 1.3f; tv.LungeCooldown = 4f; tv.Knockback = 13f; tv.KnockUp = 5f;

@@ -180,7 +180,7 @@ namespace CoOpHorror.Editor
         private static void PrepareCharacters()
         {
             PrepareCharacter("MoleAlien", 512); // v2 model (2026-11-30): more painted detail than the monsters
-            PrepareCharacter("TvWalker");
+            PrepareCharacter("TvWalker", TvOneShots);
             PrepareCharacter("FanCrawler");
             PrepareCharacter("ClockSpider");
             foreach (var name in NewCreatures) PrepareCharacter(name);
