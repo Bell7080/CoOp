@@ -124,6 +124,7 @@ namespace CoOpHorror.Gameplay
                 nextRepath = 0f;
                 tvBackPoint = transform.position;
                 if (gap < TvLeapNear || !TvClearLeap(transform.position, feet)) FindBackPoint(feet);
+                HaltAgent(); // (it does not glide on forwards while its feet already go back)
                 ServerTvAct(TvAct.Back);
                 return true;
             }
@@ -153,8 +154,15 @@ namespace CoOpHorror.Gameplay
                 TvStrikeFxRpc(false);
                 return true;
             }
+
+            // up some stairs (or down them): round to their foot first, no charge into their side
+            if (Mathf.Abs(up) > 0.3f && !TvStraightTo(feet)) nextLunge = Mathf.Max(nextLunge, Time.time + 0.05f);
             return false;
         }
+
+        // Does the floor lead to that spot in a straight line?
+        private bool TvStraightTo(Vector3 feet) =>
+            NavMesh.SamplePosition(feet, out var there, 0.6f, NavMesh.AllAreas) && !NavMesh.Raycast(transform.position, there.position, out _, NavMesh.AllAreas);
 
         // Is there floor under (or right beside) that spot that it can walk to?
         private bool TvCanWalkTo(Vector3 feet) =>
@@ -180,7 +188,7 @@ namespace CoOpHorror.Gameplay
                 if (!FindKickStand(p, out tvBackPoint)) { nextRepath = 0f; tvBackPoint = p.transform.position; }
             }
             agent.speed = ChaseSpeed * SurgeHaste;
-            MoveTo(tvBackPoint);
+            MoveTo(tvBackPoint, true);
             return true;
         }
 
@@ -468,14 +476,14 @@ namespace CoOpHorror.Gameplay
             {
                 var spot = new Vector3(body.x, leapFrom.y, body.z) + tvWay * past;
                 if (!NavMesh.SamplePosition(spot, out var hit, 0.5f, NavMesh.AllAreas)) continue;
-                if (TvWallBetween(leapOver + Vector3.up * TvBodyMiddle, hit.position + Vector3.up * TvBodyMiddle) || !Reachable(hit.position, out _)) continue;
+                if (!TvFirm(hit.position) || TvWallBetween(leapOver + Vector3.up * TvBodyMiddle, hit.position + Vector3.up * TvBodyMiddle) || !Reachable(hit.position, out _)) continue;
                 leapTo = hit.position;
                 found = true;
             }
             for (var back = 0.8f; back < distance && !found; back += 0.4f)
             {
                 var spot = new Vector3(body.x, leapFrom.y, body.z) - tvWay * back;
-                if (!NavMesh.SamplePosition(spot, out var hit, 0.4f, NavMesh.AllAreas) || !Reachable(hit.position, out _)) continue;
+                if (!NavMesh.SamplePosition(spot, out var hit, 0.4f, NavMesh.AllAreas) || !TvFirm(hit.position) || !Reachable(hit.position, out _)) continue;
                 leapTo = hit.position;
                 found = true;
             }
@@ -522,7 +530,7 @@ namespace CoOpHorror.Gameplay
                 leapOver = transform.position;
                 leapTo = LeapFloorUnder();
                 leapRise = t;
-                leapFall = 0.35f;
+                leapFall = Mathf.Clamp(Flat(leapTo - leapOver).magnitude / TvLeapSpeed + 0.2f, 0.35f, 0.6f);
                 ImpactFxRpc();
                 return true;
             }
@@ -553,15 +561,26 @@ namespace CoOpHorror.Gameplay
             return true;
         }
 
-        // The floor below it in the air (the agent is off: judged from where it took off).
+        // The floor below it in the air, or the nearest firm floor back the way it came (the agent is off: judged from
+        // where it took off).
         private Vector3 LeapFloorUnder()
         {
             probe ??= new NavMeshPath();
-            var below = new Vector3(transform.position.x, leapFrom.y, transform.position.z);
-            return NavMesh.SamplePosition(below, out var under, 2.5f, NavMesh.AllAreas)
-                && NavMesh.CalculatePath(leapFrom, under.position, NavMesh.AllAreas, probe) && probe.status == NavMeshPathStatus.PathComplete
-                ? under.position : leapFrom;
+            var distance = Flat(transform.position - leapFrom).magnitude;
+            for (var back = 0f; back < distance; back += 0.25f)
+            {
+                var over = transform.position - tvWay * back;
+                if (!SkinnedHitboxes.Cast(over + Vector3.up * 0.5f, Vector3.down, 6f, transform, tvTarget != null ? tvTarget.transform : null, out var ground, 0.08f)) continue;
+                if (NavMesh.SamplePosition(ground.point, out var under, 0.3f, NavMesh.AllAreas) && TvFirm(under.position)
+                    && NavMesh.CalculatePath(leapFrom, under.position, NavMesh.AllAreas, probe) && probe.status == NavMeshPathStatus.PathComplete) return under.position;
+            }
+            return leapFrom;
         }
+
+        // Can it stand right there? The NavMesh slants from the floor up onto low furniture: half way its legs would be in it.
+        private bool TvFirm(Vector3 spot) =>
+            SkinnedHitboxes.Cast(spot + Vector3.up * 1.2f, Vector3.down, 1.5f, transform, tvTarget != null ? tvTarget.transform : null, out var ground, 0.08f)
+            && Mathf.Abs(ground.point.y - spot.y) < 0.15f;
 
         // Host: too high for it to reach over the top (a wardrobe under a low ceiling): it rams what they stand on, and
         // that knocks them off it.
@@ -634,7 +653,7 @@ namespace CoOpHorror.Gameplay
         public float HeldSpeed => !IsTv || !IsSpawned || Mode.Value != CreatureMode.Active ? 1f : TvDoing.Value switch
         {
             TvAct.Charge => LungeSpeed * HurtHaste * 0.19f,
-            TvAct.Back when shownBacking => Mathf.Clamp(shownSpeed, 0.5f, 2.4f),
+            TvAct.Back when shownBacking => Mathf.Clamp(shownSpeed * 0.86f, 0.5f, 2.4f),
             _ => 1f,
         };
         public float HeldFade => IsTv ? Mode.Value == CreatureMode.Dead ? 0.12f : 0.08f : 0.2f;
@@ -651,6 +670,7 @@ namespace CoOpHorror.Gameplay
             if (IsServer && IsSpawned) ServerShowTvAct();
             var mode = IsSpawned ? Mode.Value : CreatureMode.Active;
             var act = IsSpawned ? TvDoing.Value : TvAct.None;
+            if (act != tvShown && act == TvAct.Back) { shownSpeed = 0f; shownBacking = false; }
             if (mode != tvShownMode || act != tvShown) { tvShownMode = mode; tvShown = act; tvShownAt = Time.time; }
             var dt = Mathf.Max(Time.deltaTime, 0.0001f);
             var pace = Flat(transform.position - shownAt).magnitude / dt;

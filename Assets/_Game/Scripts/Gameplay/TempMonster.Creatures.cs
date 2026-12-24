@@ -351,6 +351,7 @@ namespace CoOpHorror.Gameplay
                 if (hinged != null && !hinged.Locked) continue; // it barges through hinged doors
                 locked = hinged != null;
                 if (CastHits[i].distance <= 0f && CastHits[i].point == Vector3.zero) continue; // started inside (floor contact)
+                if (CastHits[i].normal.y > 0.5f && c.GetComponentInParent<Map.FurniturePiece>() == null) continue; // a slope it can run up (the way to a deck), not a wall
                 door = c.GetComponentInParent<PoweredDoor>() != null;
                 return true;
             }

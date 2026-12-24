@@ -373,8 +373,12 @@ namespace CoOpHorror.Gameplay
             investigating = false;
         }
 
-        private void MoveTo(Vector3 goal)
+        private float stopShort = -1f;
+        // `right`: all the way there, not just near it.
+        private void MoveTo(Vector3 goal, bool right = false)
         {
+            if (stopShort < 0f) stopShort = agent.stoppingDistance;
+            agent.stoppingDistance = right ? 0.05f : stopShort;
             if (Time.time < nextRepath && (goal - lastGoal).sqrMagnitude < 0.25f) return;
             nextRepath = Time.time + 0.25f;
             lastGoal = goal;
