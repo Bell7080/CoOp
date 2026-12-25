@@ -21,7 +21,7 @@ namespace CoOpHorror.Gameplay
     public static class Noise
     {
         public const float DrainBaseRadius = 4f;    // even a tiny radio is heard this far
-        public const float DrainRadiusPer100W = 3f; // grows with the square root of the appliance's watts
+        public const float DrainRadiusPer100W = 3.7f; // grows with the square root of the appliance's watts
 
         public const float RunRadius = 10f;         // running footsteps
         public const float WalkRadius = 4f;         // walking footsteps
@@ -32,8 +32,8 @@ namespace CoOpHorror.Gameplay
 
         public static event Action<Vector3, float, NoiseKind> Server;
 
-        // How far the light and charging sound of a drained appliance carry: 30 W ~5.6 m, 120 W ~7.3 m,
-        // 650 W ~11.6 m, 1000 W ~13.5 m, 1500 W ~15.6 m.
+        // How far the light and charging sound of a drained appliance carry: 20 W ~5.7 m, 100 W ~7.7 m,
+        // 200 W ~9.2 m, 500 W ~12.3 m, 1000 W ~15.7 m.
         public static float DrainRadius(int watts) =>
             DrainBaseRadius + DrainRadiusPer100W * Mathf.Sqrt(Mathf.Max(0, watts) / 100f);
 

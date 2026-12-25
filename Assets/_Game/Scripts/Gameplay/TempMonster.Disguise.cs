@@ -12,7 +12,7 @@ namespace CoOpHorror.Gameplay
     // cord lies there with the plug out (WallCord), it breathes every 20 to 40 seconds, and the multimeter reads ???.
     public sealed partial class TempMonster
     {
-        public const int BigWatts = 1000;
+        public const int BigWatts = 180;     // the stronger medium appliances and everything larger (AppliancePower)
 
         public readonly NetworkVariable<int> PoseItem = new(-1);   // index in MapLibrary.Items, or -1: the desk fan (set by the host before it spawns)
         private int builtPose = -1;

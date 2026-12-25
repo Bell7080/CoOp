@@ -13,8 +13,8 @@ namespace CoOpHorror.Editor
     // medium ones on counters, desks and tables (a few on the floor); large ones stand on the floor like
     // furniture (ZoneKind.Floor: they only show up where the map offers floor spots).
     //
-    // Watts are the real power draw, like the original seven: a hair dryer is a small jackpot, a fridge a big
-    // box with little in it. Each appliance is a network prefab built from primitives in one of a few looks, with a
+    // The table gives each one's real power draw; what it holds comes out of its real size and that draw
+    // (AppliancePower, 2026-12-24), like the original seven. Each appliance is a network prefab built from primitives in one of a few looks, with a
     // model fitted over them (2026-12-05: every one has a model; the primitives are only the fallback). A Body has its
     // model's proportions, so the collider and the footprint fit what you see.
     public static partial class ElecMolePrototypeSetup
@@ -47,7 +47,8 @@ namespace CoOpHorror.Editor
         private sealed class AppDef
         {
             public string Id;
-            public int Watts;
+            public int Draw;                  // the real thing's power draw, in watts
+            public int Watts => AppliancePower.WattsOf(Body, Draw);
             public AppSize Size;
             public AppLook Look;
             public Vector3 Body;              // metres before the size scale, W x H x D, front +Z
@@ -123,10 +124,10 @@ namespace CoOpHorror.Editor
             var mint = new Color(0.55f, 0.75f, 0.68f);
             var orange = new Color(0.82f, 0.45f, 0.16f);
 
-            AppDef A(string id, int watts, AppSize size, AppLook look, Vector3 body, Color color, MapArea areas, ZoneKind[] zones,
+            AppDef A(string id, int draw, AppSize size, AppLook look, Vector3 body, Color color, MapArea areas, ZoneKind[] zones,
                 int countries = All, float weight = 1f, int minLevel = 1, int maxPerMap = 99, string model = null, float modelYaw = 0f) => new()
             {
-                Id = id, Watts = watts, Size = size, Look = look, Body = body, Color = color, Areas = areas, Zones = zones,
+                Id = id, Draw = draw, Size = size, Look = look, Body = body, Color = color, Areas = areas, Zones = zones,
                 Countries = countries, Weight = weight, MinLevel = minLevel, MaxPerMap = maxPerMap, Model = model, ModelYaw = modelYaw,
             };
             const AppSize S = AppSize.Small, M = AppSize.Medium, L = AppSize.Large;

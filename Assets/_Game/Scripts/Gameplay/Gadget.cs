@@ -15,7 +15,7 @@ namespace CoOpHorror.Gameplay
     //   stunned for EmpStun seconds and the lamps around go dark for EmpDarkSeconds.
     // Battery (portable battery, thrown): holds what the thrower's tank gave it (BatteryWatts at most). Anyone
     //   drinks it (left button) or fills it again (right button).
-    // Kettle (fake appliance, set down): looks like a 1500 W electric kettle. The nose that bites it gets a
+    // Kettle (fake appliance, set down): looks like the electric kettle, watts and all. The nose that bites it gets a
     //   shock instead (KettleDamage, a scream) and the fake pops. Pure troll.
     // The host simulates the rigidbody and ends it; its colliders are hulls of its own model.
     [RequireComponent(typeof(Rigidbody))]
@@ -24,7 +24,7 @@ namespace CoOpHorror.Gameplay
         public const float MatStun = 4f, MatWatts = 200f, MatReach = 0.45f;
         public const float EmpFuse = 1.3f, EmpRadius = 6f, EmpStun = 3f, EmpDarkSeconds = 20f;
         public const float BatteryWatts = 200f;
-        public const int KettleWatts = 1500, KettleDamage = 5;
+        public const int KettleWatts = 100, KettleDamage = 5;
         public const float LifeSeconds = 600f;   // a forgotten gadget clears itself after ten minutes
 
         public static readonly List<Gadget> All = new();

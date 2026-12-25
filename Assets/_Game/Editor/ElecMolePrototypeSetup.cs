@@ -567,7 +567,7 @@ namespace CoOpHorror.Editor
             var bulb = PointLight(root.transform, "Light", new Vector3(0f, -0.25f, 0f), color, 11f, 13f);
             var lamp = root.AddComponent<PowerLamp>();
             lamp.NameKey = "lamp.ceiling";
-            lamp.Watts = 60;
+            lamp.Watts = 30;
             lamp.Bulb = bulb;
             lamp.Glass = glass.GetComponent<Renderer>();
             lamp.Fixture = fixture;
@@ -793,7 +793,7 @@ namespace CoOpHorror.Editor
                 collider.center = new Vector3(0f, 0.52f, 0f);
                 collider.size = new Vector3(0.5f, 1.04f, 0.4f);
             }
-            FinishAppliance(root, "appliance.fan", 50);
+            FinishAppliance(root, "appliance.fan", CoOpHorror.Map.AppliancePower.WattsOf(new Vector3(0.4f, 0.5f, 0.3f), 50));
             root.transform.localScale = Vector3.one * scale;
         }
 

@@ -51,7 +51,7 @@ namespace CoOpHorror.Localization
             ["ship.tip0"] = "출발하려면 건물 어딘가의 손잡이가 필요하다",
             ["ship.tip1"] = "흡수 중 Shift: 두 배로 빠르고 두 배로 시끄럽다",
             ["ship.tip2"] = "전압이 오를수록 건물이 깨어난다",
-            ["ship.tip3"] = "배전반에 150W: 그 구역 전등이 켜진다",
+            ["ship.tip3"] = "배전반에 80W: 그 구역 전등이 켜진다",
             ["ship.tip4"] = "숨은 곳에서 Shift: 숨 참기",
             ["ship.tip5"] = "통이 가득할 때 젖은 바닥은 위험하다",
             ["ship.tip6"] = "세탁기와 변기는 E로 시끄럽게 돌릴 수 있다",

@@ -17,8 +17,10 @@ is the only fixed part of the scene.
    swing doors, wardrobes, the supply station and the creatures (with their batteries).
    Lamps and cameras carry `MapPlaced`, so each peer configures them (lamp colour, camera number, name, room
    bounds, default yaw) from its own plan.
-4. The transmitter requirement (`Required`) is a share of the watts on the map (`LevelDef.RequiredShare`,
-   at least `MinRequired`).
+4. The transmitter requirement (`Required`) is worked back from the map: 60 % of the watts of every appliance on it
+   (`LevelDef.RequiredShare`, `StageCurve.Settle`). A map that holds too little for `MinRequired` (1500 / 1800 / 2100 /
+   2500 / 2900 W, then +15 % a stage) is topped up with more appliances first. What stands behind a power gate and the
+   extra of the overcharged appliance are not counted.
 
 Dev tools: restart = same level, new map; "next level" = level + 1; "other country" / "reroll" redraw.
 
@@ -108,7 +110,7 @@ and the games room in the USA. `SinglePieces` / `SinglePatchPieces` list what a 
 
 ### What else is placed
 
-- `Vaults`: from level 2, 1 or 2 rooms behind a `PowerGate` (300 W opens it), with a big appliance inside. Never on the way
+- `Vaults`: from level 2, 1 or 2 rooms behind a `PowerGate` (100 W opens it), with a big appliance inside. Never on the way
   to anything the round needs.
 - One `BreakerPanel` per district, `PowerPuddle` surfaces on wet floors, one overcharged appliance per map.
 - If the way on foot from a creature's start room to the ship is cut (pits), the host starts it in the farthest room that does

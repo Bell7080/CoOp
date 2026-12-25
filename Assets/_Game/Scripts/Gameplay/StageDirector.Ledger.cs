@@ -22,11 +22,11 @@ namespace CoOpHorror.Gameplay
 
         // ---------- the electricity bill (H1) ----------
 
-        // Set against what the maps really leave over (60 maps per stage, exchanged at $1 for 10 W): a team that brings
-        // home some 30 % of the spare power pays and keeps a little, one that only fills the transmitter owes, and one
-        // debt can be paid off next time with some 60 %. The spare power hardly grows from stage 5 to 9 (a map's slack
-        // shrinks to StageCurve.MapSlack), so the bill hardly does either; from then on both follow the 15 % curve.
-        private static readonly int[] Bills = { 70, 100, 130, 140, 160, 165, 170, 170, 175 };
+        // Set against what the maps really leave over (100 maps per stage, exchanged at $1 for 6 W): a quarter of the
+        // spare power, which is always 40 % of the map (StageCurve). A team that brings home some 30 % of it pays and
+        // keeps a little, one that only fills the transmitter owes, and one debt can be paid off next time with some
+        // 60 %. Past the table both follow the 15 % curve.
+        private static readonly int[] Bills = { 50, 55, 65, 75, 90, 100, 110, 130, 150 };
         public const float BillGrowth = 1.15f;          // every stage past the table, to the nearest BillStep
         public const int BillStep = 5;
         public const int UnpaidShelf = 3;               // goods on the counter for a team in debt
