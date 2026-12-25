@@ -9,8 +9,8 @@ namespace CoOpHorror.Gameplay
     // out of the building, and a little for every noise a player makes. It limits nothing; it wakes the place up.
     //   1 (0)  steady.
     //   2 (25) lamps stutter now and then and the hum of the wiring comes up under everything.
-    //   3 (50) one more creature comes in, out of everybody's sight; now and then a door closes by itself.
-    //   4 (75) surge: one more creature, all of them faster, and the emergency lights are on.
+    //   3 (50) one more creature (a small one: CreatureGrades) comes in, out of everybody's sight; now and then a door closes by itself.
+    //   4 (75) surge: one more creature (small or medium, never a TV), all of them faster, and the emergency lights are on.
     // The ship's screen shows it and a groan through the building marks each step; no text on the players' HUD.
     public sealed partial class StageDirector
     {
@@ -107,7 +107,7 @@ namespace CoOpHorror.Gameplay
             if (ExtraCreatures < tier - 2 && Time.time >= nextExtra)
             {
                 nextExtra = Time.time + 2f;
-                if (StageMap.Instance != null && StageMap.Instance.ServerSpawnExtra(ExtraCreatureAway)) ExtraCreatures++;
+                if (StageMap.Instance != null && StageMap.Instance.ServerSpawnExtra(ExtraCreatureAway, CreatureGrades.ExtraGrade(ExtraCreatures))) ExtraCreatures++;
             }
             if (tier >= 3 && Time.time >= nextDoor)
             {

@@ -91,6 +91,12 @@ namespace CoOpHorror.Gameplay
             }
         }
 
+        // The hulls cut from this renderer's mesh.
+        public IEnumerable<MeshCollider> HullsOf(Renderer owner)
+        {
+            for (var i = 0; i < Hulls.Count; i++) if (owners[i] == owner) yield return Hulls[i];
+        }
+
         private static Transform FindBone(Transform[] bones, string name)
         {
             foreach (var b in bones) if (b != null && b.name == name) return b;

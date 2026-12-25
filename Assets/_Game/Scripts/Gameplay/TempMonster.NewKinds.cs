@@ -351,7 +351,7 @@ namespace CoOpHorror.Gameplay
         }
 
         // Over their head, whatever their posture.
-        public const float WrapDrop = 1.02f;
+        public const float WrapDrop = 0.77f + FirstPersonController.StandEyeY; // (0.23 m over the floor, whatever the mole's size)
         private void PlaceWrapped()
         {
             var eye = victim.TryGetComponent<FirstPersonController>(out var m) && m.AimPivot != null ? m.AimPivot.position : victim.transform.position + Vector3.up * 0.72f;

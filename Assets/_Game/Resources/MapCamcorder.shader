@@ -22,6 +22,8 @@ Shader "CoOp/MapCamcorder"
         _CamNoise ("Colour noise", Range(0, 0.4)) = 0.09
         _CamAberration ("Edge colour split", Range(0, 6)) = 1.5
         _CamInterlace ("Interlace", Range(0, 1)) = 0.25
+        _Sheen ("Glass reflection", Range(0, 2)) = 0
+        _TexScale ("Picture rows / 480", Float) = 1
     }
 
     SubShader
@@ -47,7 +49,7 @@ Shader "CoOp/MapCamcorder"
             float4 _MainTex_TexelSize;
             float4 _Color;
             float _Curve, _Corner, _Lines, _Scan, _Glow, _Jitter;
-            float _CamSharpen, _CamContrast, _CamTint, _CamNoise, _CamAberration, _CamInterlace;
+            float _CamSharpen, _CamContrast, _CamTint, _CamNoise, _CamAberration, _CamInterlace, _Sheen, _TexScale;
 
             v2f vert(appdata v)
             {
@@ -122,7 +124,7 @@ Shader "CoOp/MapCamcorder"
                 [unroll] for (int k = 0; k < 8; k++)
                 {
                     float a = k * 0.785398;
-                    float2 o = float2(cos(a), sin(a)) * p * 5.0;
+                    float2 o = float2(cos(a), sin(a)) * p * 5.0 * _TexScale;
                     g += Src(uv + o) + Src(uv + o * 2.2);
                 }
                 col += g / 16.0 * _Glow * float3(0.55, 1.0, 0.65);
@@ -136,6 +138,10 @@ Shader "CoOp/MapCamcorder"
                 float rim = smoothstep(1.35, 0.55, length(c * float2(0.85, 0.95)));
                 col *= lerp(0.35, 1.0, rim);
                 col += float3(0.004, 0.018, 0.009);   // the tube never goes fully black
+
+                // the glass in front of it: a soft diagonal reflection and a brighter top edge (held pad only)
+                float streak = smoothstep(0.22, 0.0, abs(i.uv.x * 0.7 + i.uv.y - 1.2)) + 0.5 * smoothstep(0.08, 0.0, abs(i.uv.x * 0.7 + i.uv.y - 1.5));
+                col += _Sheen * (streak * 0.045 + smoothstep(0.8, 1.0, i.uv.y) * 0.04 * (1.0 - c.x * c.x)) * float3(0.9, 1.0, 0.95);
 
                 return fixed4(ToL(saturate(col)), inside) * float4(1, 1, 1, i.color.a);
             }

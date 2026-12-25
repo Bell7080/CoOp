@@ -52,6 +52,8 @@ namespace CoOpHorror.Map
         public readonly List<PlanDoor> PowerDoors = new();   // doorways shut by a power gate (v0.27)
         public int Zones = 1;                      // parts of the map with a breaker panel each
         public int EntranceRoom;
+        public int[,] Wear;                        // how battered each cell is, 0..3 (MapDamage)
+        public readonly List<PlanBreak> Breaks = new();      // damaged wall tiles
 
         public Rect CellRect(int cx, int cz) => new(X0 + cx * Cell, Z0 + cz * Cell, Cell, Cell);
         public Rect Bounds => new(X0, Z0, Columns * Cell, Rows * Cell);
@@ -111,6 +113,7 @@ namespace CoOpHorror.Map
         public float Width = MapPlan.DoorWidth;
         public bool Inner;                         // a doorway in a partition (no swing door, no lintel change)
         public bool Swing, Double;
+        public bool Broken;                        // no doorway: the wall came down here (MapDamage.Breaches)
         public bool Powered;                       // shut until a gate is fed (never a swing door as well)
 
         // Direction into room `room` through this doorway.

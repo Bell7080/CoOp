@@ -22,7 +22,7 @@ namespace CoOpHorror.Player
 
         // ---------- out of breath ----------
         public const float PantRadius = 3f;      // how far the panting is heard
-        public const float PantEvery = 0.85f;    // seconds between gasps
+        public const float PantEvery = 1.7f;     // seconds between breaths (2026-12-24, 우성: getting stamina back was too much of a show)
         private float pantSway;
 
         // ---------- hurt ----------
@@ -62,9 +62,9 @@ namespace CoOpHorror.Player
         }
 
         // ---------- leaning ----------
-        public const float LeanOut = 0.42f, LeanOutLow = 0.2f;    // metres the head comes out to the side (standing, crouched)
+        public const float LeanOut = 0.42f * BodyScale, LeanOutLow = 0.2f * BodyScale;    // metres the head comes out to the side (standing, crouched)
         public const float LeanTilt = 19f, LeanTiltLow = 22f;     // degrees the body tips over its feet for that
-        private const float LeanHead = 0.2f;                      // room the head needs beside it
+        private const float LeanHead = 0.2f * BodyScale;                      // room the head needs beside it
         public float AutomationLean { get; set; }                 // development checks: -1 or 1
 
         // The tip of the body over its feet, the same on every peer (PlayerAvatarVisual).
@@ -92,7 +92,7 @@ namespace CoOpHorror.Player
         // ---------- hanging on over a pit ----------
         public const float HangSeconds = 3f;
         public const float HangGrab = 1.4f;        // how far from the edge the nose still catches it
-        public const float HangDrop = 1.35f;       // the body's root this far under the floor
+        public const float HangDrop = 1.1f + StandEyeY; // the body's root this far under the floor: the eyes 1.1 m down, whatever its size
         public const float ClimbStamina = 20f;     // what climbing out alone costs, in ClimbPresses pushes
         public const int ClimbPresses = 5;
         public const float PullRange = 3f;         // a teammate this close can pull them out (E)

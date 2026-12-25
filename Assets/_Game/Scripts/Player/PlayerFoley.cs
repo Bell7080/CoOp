@@ -27,7 +27,7 @@ namespace CoOpHorror.Player
             if(motor.Panting.Value&&Time.time>=nextPant)
             {
                 nextPant=Time.time+FirstPersonController.PantEvery;
-                ProtoAudio.PlayPitched(ProtoSound.Pant,motor.HeadPoint,motor.IsOwner?0.3f:0.4f,Random.Range(0.95f,1.05f));
+                ProtoAudio.PlayPitched(ProtoSound.Pant,motor.HeadPoint,motor.IsOwner?0.09f:0.16f,Random.Range(0.92f,0.98f));
                 if(motor.IsServer)Noise.Emit(position,FirstPersonController.PantRadius,NoiseKind.Footstep);
             }
             if(motor.Hanging.Value){initialized=false;return;}
@@ -59,7 +59,7 @@ namespace CoOpHorror.Player
             Ground=ground;
             var carry=FloorSurface.Reach(ground);
             ProtoAudio.PlayPitched(FloorSurface.Step(ground),floor.point,volume*Mathf.Lerp(1f,carry,0.6f),Random.Range(0.92f,1.08f));
-            if(badLeg)BloodDrips.Emit(position+Vector3.down*0.35f+transform.right*0.12f,Vector3.zero,0.004f,transform,FirstPersonController.TrailSeconds);
+            if(badLeg)BloodDrips.Emit(position+Vector3.down*0.5f+transform.right*0.09f,Vector3.zero,0.004f,transform,FirstPersonController.TrailSeconds);
             // a tank half full or more slops about with every step
             if(nose==null)nose=GetComponent<PlayerNose>();
             var full=nose!=null?nose.Fraction:0f;

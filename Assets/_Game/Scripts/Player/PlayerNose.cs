@@ -319,7 +319,7 @@ namespace CoOpHorror.Player
             }
             tuck = Mathf.MoveTowards(tuck, shutIn && !reaching && extension <= 0.001f ? 1f : 0f, dt * 5f);
             rig.NoseOut = Mathf.SmoothStep(0f, 1f, Mathf.Max(tuck, extension));
-            rig.NoseGoal = Vector3.Lerp(tipPoint, root + transform.rotation * TuckedTip, tuck);
+            rig.NoseGoal = Vector3.Lerp(tipPoint, root + transform.rotation * (TuckedTip * FirstPersonController.BodyScale), tuck);
             rig.NoseOver = hanging && extension > 0.5f ? motor.LedgeOver : null;
             rig.Pulse = pulse;
             rig.PulseDirection = flow == FlowIn ? 1 : flow == FlowOut ? -1 : 0;

@@ -328,7 +328,7 @@ namespace CoOpHorror.Editor
             var controller = root.GetComponent<CharacterController>();
             controller.height = FirstPersonController.StandHeight;
             controller.center = new Vector3(0f, FirstPersonController.StandCenterY, 0f);
-            controller.radius = 0.42f;
+            controller.radius = FirstPersonController.StandRadius;
             var pivot = root.transform.Find("AimPivot");
             pivot.localPosition = new Vector3(0f, FirstPersonController.StandEyeY, 0f);
             foreach (var name in new[] { "LeftFist", "RightFist" })
@@ -347,6 +347,7 @@ namespace CoOpHorror.Editor
             var body = new GameObject("MoleBody").transform;
             body.SetParent(root.transform, false);
             body.localPosition = new Vector3(0f, -1f, 0f); // squash pivot at the feet
+            body.localScale = Vector3.one * FirstPersonController.BodyScale;
             var skinParts = new List<Renderer>();
             var details = new List<Renderer>();
             var model = SpawnCharacter(body, "MoleAlien", Color.white, root.transform, out var rig);
@@ -374,7 +375,7 @@ namespace CoOpHorror.Editor
                 rig.FastState = "Run";
                 rig.CrouchState = "Crouch";
                 rig.FastSpeed = 5f;
-                rig.ClipSpeedPerMetre = 0.4f;
+                rig.ClipSpeedPerMetre = 0.4f / FirstPersonController.BodyScale; // (shorter legs, quicker steps)
                 // The model as it is (2026-12-09): no spring lag or droop on the nose and arms; only the clips
                 // (crouch, run, the walk's steps) move it.
                 rig.Floppy = new RigAnimator.FloppyChain[0];

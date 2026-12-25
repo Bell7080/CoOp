@@ -609,6 +609,7 @@ namespace CoOpHorror.Editor
         public static HullSet BakeSkinned(SkinnedMeshRenderer smr)
         {
             var mesh = smr.sharedMesh;
+            var melted = mesh.name == MeltedBody;
             Directory.CreateDirectory(SkinnedDir);
             var path = $"{SkinnedDir}/{HullSet.Sanitize(mesh.name)}.asset";
             var set = AssetDatabase.LoadAssetAtPath<HullSet>(path);
@@ -647,23 +648,34 @@ namespace CoOpHorror.Editor
             var all = new List<int>();
             for (var s = 0; s < mesh.subMeshCount; s++)
                 if (mesh.GetTopology(s) == MeshTopology.Triangles) all.AddRange(mesh.GetTriangles(s));
+            void Store(int b, List<Vector3> piece, int number)
+            {
+                var hull = SkinnedHitboxes.HullMesh(piece.Select(p => binds[b].MultiplyPoint3x4(p)).ToList(), mesh.name + "_" + bones[b].name + "_" + number);
+                if (hull == null) return;
+                AssetDatabase.AddObjectToAsset(hull, set);
+                entries.Add(new HullSet.Entry { Bone = bones[b].name, Hull = hull });
+            }
+            if (melted)
+            {
+                owned.Clear();
+                var rest = binds.Select(b => (Vector3)b.inverse.GetColumn(3)).ToArray();
+                var number = 0;
+                foreach (var piece in MeltedPieces(verts, all))
+                {
+                    var b = new Bounds(piece[0], Vector3.zero);
+                    foreach (var p in piece) b.Encapsulate(p);
+                    Store(Corpse.JellyWeight(b.center, rest, 0f).boneIndex0, piece, number++);
+                }
+            }
             foreach (var kv in owned)
             {
                 var mine = new List<int>();
                 for (var t = 0; t < all.Count; t += 3)
                     if (kv.Value.Contains(all[t]) || kv.Value.Contains(all[t + 1]) || kv.Value.Contains(all[t + 2]))
                     { mine.Add(all[t]); mine.Add(all[t + 1]); mine.Add(all[t + 2]); }
-                var bone = bones[kv.Key];
                 // few pieces a bone: they move every frame with the pose
                 var pieces = ConvexPieces(verts, mine, all, BonePieces, BonePieces, 1);
-                for (var i = 0; i < pieces.Count; i++)
-                {
-                    var points = pieces[i].Select(p => binds[kv.Key].MultiplyPoint3x4(p)).ToList();
-                    var hull = SkinnedHitboxes.HullMesh(points, mesh.name + "_" + bone.name + "_" + i);
-                    if (hull == null) continue;
-                    AssetDatabase.AddObjectToAsset(hull, set);
-                    entries.Add(new HullSet.Entry { Bone = bone.name, Hull = hull });
-                }
+                for (var i = 0; i < pieces.Count; i++) Store(kv.Key, pieces[i], i);
             }
             set.Source = mesh.name;
             set.SourceVertexCount = mesh.vertexCount;
@@ -671,6 +683,119 @@ namespace CoOpHorror.Editor
             set.Hulls = entries.ToArray();
             EditorUtility.SetDirty(set);
             return set;
+        }
+
+        // ---------------- the melted corpse ----------------
+
+        private const string MeltedBody = "MoleBodyMelted";
+        private const float MeltedTile = 0.11f, MeltedLeast = 0.05f, MeltedSample = 0.013f, MeltedAir = 0.012f;
+
+        // The slime lies flat on the floor and is solid all through: cut into upright blocks from its underside to its
+        // top, smaller where the top is curved or the rim runs in. (Cut like a limb, only its skin got hulls: the hole
+        // where the nose sits makes the body an open shell.) Small blocks also bend with the lump (Corpse.MoveHulls).
+        private static List<List<Vector3>> MeltedPieces(Vector3[] verts, List<int> tris)
+        {
+            var skin = new List<Tri>();
+            for (var i = 0; i < tris.Count; i += 3) skin.Add(new Tri { A = verts[tris[i]], B = verts[tris[i + 1]], C = verts[tris[i + 2]] });
+            skin.AddRange(Lids(verts, tris));
+            var bounds = new Bounds(verts[0], Vector3.zero);
+            foreach (var v in verts) bounds.Encapsulate(v);
+            // the top over every spot of the floor (none: nothing lies there)
+            int nx = Mathf.CeilToInt(bounds.size.x / MeltedSample) + 1, nz = Mathf.CeilToInt(bounds.size.z / MeltedSample) + 1;
+            var top = new float[nx * nz];
+            for (var i = 0; i < top.Length; i++) top[i] = float.MinValue;
+            foreach (var t in skin)
+            {
+                var steps = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max((t.B - t.A).magnitude, (t.C - t.A).magnitude, (t.C - t.B).magnitude) / (MeltedSample * 0.4f)), 1, 400);
+                for (var u = 0; u <= steps; u++) for (var w = 0; w <= steps - u; w++)
+                {
+                    var p = t.A + (t.B - t.A) * (u / (float)steps) + (t.C - t.A) * (w / (float)steps);
+                    var c = Mathf.Clamp((int)((p.x - bounds.min.x) / MeltedSample), 0, nx - 1) * nz + Mathf.Clamp((int)((p.z - bounds.min.z) / MeltedSample), 0, nz - 1);
+                    top[c] = Mathf.Max(top[c], p.y);
+                }
+            }
+            var go = new GameObject("MeltProbe") { hideFlags = HideFlags.HideAndDontSave };
+            go.transform.position = new Vector3(7000f, 7000f, 7000f);
+            var probe = go.AddComponent<MeshCollider>();
+            probe.convex = true;
+            var pieces = new List<List<Vector3>>();
+            try
+            {
+                void Cut(float x, float z, float size)
+                {
+                    var region = new Bounds(new Vector3(x + size / 2f, bounds.center.y, z + size / 2f), new Vector3(size, bounds.size.y + 0.02f, size));
+                    var points = Clip(skin, region);
+                    if (points.Count < 4) return;
+                    if (size / 2f >= MeltedLeast)
+                    {
+                        // air under this block's hull: over the top, or where there is no slime at all
+                        var hull = SkinnedHitboxes.HullMesh(points, "probe", false);
+                        if (hull == null) return;
+                        probe.sharedMesh = hull;
+                        Physics.SyncTransforms();
+                        int air = 0, all = 0;
+                        for (var i = 0; i < nx; i++) for (var j = 0; j < nz; j++)
+                        {
+                            var p = new Vector3(bounds.min.x + (i + 0.5f) * MeltedSample, 0f, bounds.min.z + (j + 0.5f) * MeltedSample);
+                            if (p.x < x || p.x >= x + size || p.z < z || p.z >= z + size) continue;
+                            all++;
+                            p.y = top[i * nz + j] > -1f ? top[i * nz + j] + MeltedAir : bounds.min.y + 0.006f;
+                            p += go.transform.position;
+                            if ((probe.ClosestPoint(p) - p).sqrMagnitude < 1e-8f) air++;
+                        }
+                        probe.sharedMesh = null;
+                        Object.DestroyImmediate(hull);
+                        if (air > all * 0.04f)
+                        {
+                            var half = size / 2f;
+                            Cut(x, z, half); Cut(x + half, z, half); Cut(x, z + half, half); Cut(x + half, z + half, half);
+                            return;
+                        }
+                    }
+                    pieces.Add(points);
+                }
+                int kx = Mathf.CeilToInt(bounds.size.x / MeltedTile), kz = Mathf.CeilToInt(bounds.size.z / MeltedTile);
+                var from = bounds.center - new Vector3(kx, 0f, kz) * (MeltedTile / 2f);
+                for (var i = 0; i < kx; i++) for (var j = 0; j < kz; j++) Cut(from.x + i * MeltedTile, from.z + j * MeltedTile, MeltedTile);
+            }
+            finally { Object.DestroyImmediate(go); }
+            return pieces;
+        }
+
+        // Every open edge of the mesh closed with a fan to the middle of its loop (the nose sits on the hole in the face).
+        private static List<Tri> Lids(Vector3[] verts, List<int> tris)
+        {
+            var spots = new Dictionary<Vector3Int, int>();
+            var id = new int[verts.Length];
+            var at = new List<Vector3>();
+            for (var i = 0; i < verts.Length; i++)
+            {
+                var key = Vector3Int.RoundToInt(verts[i] * 20000f);
+                if (!spots.TryGetValue(key, out id[i])) { spots[key] = id[i] = at.Count; at.Add(verts[i]); }
+            }
+            var edges = new Dictionary<(int, int), int>();
+            for (var i = 0; i < tris.Count; i += 3)
+                for (var e = 0; e < 3; e++)
+                {
+                    int a = id[tris[i + e]], b = id[tris[i + (e + 1) % 3]];
+                    if (a == b) continue;
+                    var key = a < b ? (a, b) : (b, a);
+                    edges[key] = edges.TryGetValue(key, out var n) ? n + 1 : 1;
+                }
+            var open = edges.Where(e => e.Value == 1).Select(e => e.Key).ToList();
+            var loop = Enumerable.Range(0, at.Count).ToArray();
+            int Root(int i) { while (loop[i] != i) i = loop[i] = loop[loop[i]]; return i; }
+            foreach (var (a, b) in open) loop[Root(a)] = Root(b);
+            var lids = new List<Tri>();
+            foreach (var hole in open.GroupBy(e => Root(e.Item1)))
+            {
+                if (hole.Count() < 3) continue;
+                var middle = Vector3.zero;
+                foreach (var (a, b) in hole) middle += (at[a] + at[b]) / 2f;
+                middle /= hole.Count();
+                foreach (var (a, b) in hole) lids.Add(new Tri { A = at[a], B = at[b], C = middle });
+            }
+            return lids;
         }
 
         [MenuItem("CoOp/Hitboxes/Bake character hulls")]

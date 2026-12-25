@@ -164,7 +164,8 @@ namespace CoOpHorror.Editor
         // the rooms it belongs in; the same prefab may have several rows with other rooms / countries / weights).
         // Footprint and height are the real thing's size before ApplianceScale and ItemGrow; the row scales them
         // like the prefab, so the zone-fit check uses the size the player sees. How many come up per room is the
-        // room recipes' ItemsMin / ItemsMax (BuildThemes) and MapBuilder.Items.
+        // room recipes' ItemsMin / ItemsMax (BuildThemes) and MapBuilder.Items. App takes the real thing's power draw
+        // and works out what it holds from that and its size (AppliancePower); a row's Watts are its prefab's.
         private static ItemEntry[] BuildItems(NetworkPrefabsList prefabs)
         {
             var dark = Mat("ApplianceDark", new Color(0.12f, 0.12f, 0.13f));
@@ -172,10 +173,10 @@ namespace CoOpHorror.Editor
             var wood = Mat("ApplianceWood", new Color(0.42f, 0.27f, 0.15f));
             var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
             var red = Mat("ApplianceRed", new Color(0.55f, 0.12f, 0.1f));
-            GameObject App(string id, string name, string key, int watts, Material body, Vector3 bc, Vector3 bs) =>
+            GameObject App(string id, string name, string key, int draw, Material body, Vector3 bc, Vector3 bs) =>
                 NetPrefab(prefabs, "Appliance_" + name, () =>
                 {
-                    var go = BuildAppliance(name, key, watts, Vector3.zero, 0f, body, bc, bs).gameObject;
+                    var go = BuildAppliance(name, key, AppliancePower.WattsOf(bs, draw), Vector3.zero, 0f, body, bc, bs).gameObject;
                     go.transform.localScale *= Grow(id);
                     return go;
                 });
@@ -186,32 +187,32 @@ namespace CoOpHorror.Editor
             var kettle = App("kettle", "Kettle", "appliance.kettle", 1500, red, new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.28f, 0.22f));
             var rice = App("ricecooker", "RiceCooker", "appliance.ricecooker", 650, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.38f, 0.34f, 0.38f));
             var fan = NetPrefab(prefabs, "Appliance_Fan", () => { BuildFan(Vector3.zero, 0f, DeskFanScale); return Find("Appliance_Fan"); });
-            ItemEntry Item(string id, GameObject prefab, int watts, MapArea areas, Vector2 footprint, float height, float weight, int countries = All, params ZoneKind[] zones)
+            ItemEntry Item(string id, GameObject prefab, MapArea areas, Vector2 footprint, float height, float weight, int countries = All, params ZoneKind[] zones)
             {
                 var scale = (id == "fan" ? DeskFanScale : ApplianceScale) * Grow(id);
                 return new ItemEntry
                 {
-                    Id = id, Prefab = prefab, Watts = watts, Areas = areas, Footprint = footprint * scale, Height = height * scale, Weight = weight, Countries = countries,
+                    Id = id, Prefab = prefab, Watts = prefab.GetComponent<Appliance>().Watts, Areas = areas, Footprint = footprint * scale, Height = height * scale, Weight = weight, Countries = countries,
                     Zones = zones.Length > 0 ? zones : new[] { ZoneKind.Top, ZoneKind.Shelf },
                 };
             }
             var kitchen = MapArea.Kitchen | MapArea.Dining;
             var originals = new[]
             {
-                //    id            prefab     watts  rooms                                                                                  real footprint            height  weight  countries  zones
+                //    id            prefab     rooms                                                                                  real footprint            height  weight  countries  zones
                 // the TV only stands on tops (TV cabinets, sideboards, counters), the rest on shelves too
-                Item("tv",         tv,        120,  MapArea.Living | MapArea.Bedroom | MapArea.Dining | MapArea.Shop,                         new Vector2(0.75f, 0.45f), 0.55f,  1.6f,   All, ZoneKind.Top),
-                Item("microwave",  microwave, 1000, kitchen | MapArea.Office | MapArea.Shop,                                                 new Vector2(0.55f, 0.4f),  0.34f,  1f),
-                Item("radio",      radio,     30,   MapArea.Living | MapArea.Bedroom | MapArea.Office | MapArea.Workshop | MapArea.Shop | MapArea.Utility | MapArea.Storage, new Vector2(0.45f, 0.15f), 0.26f, 1.3f),
-                Item("fan",        fan,       50,   MapArea.Office | MapArea.Bedroom | MapArea.Living | MapArea.Workshop | MapArea.Shop,      new Vector2(0.5f, 0.4f),   1.05f,  1.1f,   All, ZoneKind.Top),
-                Item("toaster",    toaster,   800,  kitchen,                                                                                 new Vector2(0.3f, 0.18f),  0.22f,  1f,     K | U, ZoneKind.Top, ZoneKind.Shelf),
-                Item("toaster",    toaster,   800,  kitchen,                                                                                 new Vector2(0.3f, 0.18f),  0.22f,  0.3f,   J | C, ZoneKind.Top, ZoneKind.Shelf),
-                Item("kettle",     kettle,    1500, kitchen | MapArea.Office | MapArea.Workshop,                                             new Vector2(0.22f, 0.22f), 0.28f,  0.9f),
-                Item("ricecooker", rice,      650,  kitchen,                                                                                 new Vector2(0.38f, 0.38f), 0.34f,  1.4f,   K | J | C),
-                Item("ricecooker", rice,      650,  kitchen,                                                                                 new Vector2(0.38f, 0.38f), 0.34f,  0.3f,   U),
+                Item("tv",         tv,        MapArea.Living | MapArea.Bedroom | MapArea.Dining | MapArea.Shop,                         new Vector2(0.75f, 0.45f), 0.55f,  1.6f,   All, ZoneKind.Top),
+                Item("microwave",  microwave, kitchen | MapArea.Office | MapArea.Shop,                                                 new Vector2(0.55f, 0.4f),  0.34f,  1f),
+                Item("radio",      radio,     MapArea.Living | MapArea.Bedroom | MapArea.Office | MapArea.Workshop | MapArea.Shop | MapArea.Utility | MapArea.Storage, new Vector2(0.45f, 0.15f), 0.26f, 1.3f),
+                Item("fan",        fan,       MapArea.Office | MapArea.Bedroom | MapArea.Living | MapArea.Workshop | MapArea.Shop,      new Vector2(0.5f, 0.4f),   1.05f,  1.1f,   All, ZoneKind.Top),
+                Item("toaster",    toaster,   kitchen,                                                                                 new Vector2(0.3f, 0.18f),  0.22f,  1f,     K | U, ZoneKind.Top, ZoneKind.Shelf),
+                Item("toaster",    toaster,   kitchen,                                                                                 new Vector2(0.3f, 0.18f),  0.22f,  0.3f,   J | C, ZoneKind.Top, ZoneKind.Shelf),
+                Item("kettle",     kettle,    kitchen | MapArea.Office | MapArea.Workshop,                                             new Vector2(0.22f, 0.22f), 0.28f,  0.9f),
+                Item("ricecooker", rice,      kitchen,                                                                                 new Vector2(0.38f, 0.38f), 0.34f,  1.4f,   K | J | C),
+                Item("ricecooker", rice,      kitchen,                                                                                 new Vector2(0.38f, 0.38f), 0.34f,  0.3f,   U),
                 // kitchen things also turn up in storerooms (piled on the shelves), rarely
-                Item("microwave",  microwave, 1000, MapArea.Storage,                                                                         new Vector2(0.55f, 0.4f),  0.34f,  0.25f,  All, ZoneKind.Shelf),
-                Item("tv",         tv,        120,  MapArea.Storage,                                                                         new Vector2(0.75f, 0.45f), 0.55f,  0.25f,  All, ZoneKind.Shelf, ZoneKind.Top),
+                Item("microwave",  microwave, MapArea.Storage,                                                                         new Vector2(0.55f, 0.4f),  0.34f,  0.25f,  All, ZoneKind.Shelf),
+                Item("tv",         tv,        MapArea.Storage,                                                                         new Vector2(0.75f, 0.45f), 0.55f,  0.25f,  All, ZoneKind.Shelf, ZoneKind.Top),
             };
             // the wider roster (ElecMoleAppliances.cs, already sized there: ItemGrow is for the originals only)
             var items = new List<ItemEntry>(originals);
@@ -272,15 +273,15 @@ namespace CoOpHorror.Editor
             // (8 m cells since 2026-11-29: more, smaller rooms over about the same or a little less floor than the
             // 12 m grids had - L1 1536 m2 was 1728, L5 3840 was 4320; tall halls are 3x3 cells)
             // 1: small, flat, bright, one TV walker
-            new LevelDef { Columns = 6, Rows = 4, ExtraLoops = 2, CorridorShare = 0.2f, BigRooms = 2, PitRooms = 0, CorridorGaps = 0, Structures = 0, Creatures = 1, DisguisedCreatures = 0, Cameras = 6, LampsPerCell = 1.6f, DoorChance = 0.3f, Wardrobes = 2, RequiredShare = 0.45f, MinRequired = 2000 },
+            new LevelDef { Columns = 6, Rows = 4, ExtraLoops = 2, CorridorShare = 0.2f, BigRooms = 2, PitRooms = 0, CorridorGaps = 0, Structures = 0, Creatures = 1, DisguisedCreatures = 0, Cameras = 6, LampsPerCell = 1.6f, DoorChance = 0.3f, Wardrobes = 2, RequiredShare = 0.6f, MinRequired = 1500 },
             // 2: holes in the floor of a couple of rooms
-            new LevelDef { Columns = 7, Rows = 4, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 2, PitRooms = 2, CorridorGaps = 0, Structures = 0, Creatures = 2, DisguisedCreatures = 0, Cameras = 7, LampsPerCell = 1.4f, DoorChance = 0.35f, Wardrobes = 3, RequiredShare = 0.4f, MinRequired = 2500 },
+            new LevelDef { Columns = 7, Rows = 4, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 2, PitRooms = 2, CorridorGaps = 0, Structures = 0, Creatures = 2, DisguisedCreatures = 0, Cameras = 7, LampsPerCell = 1.4f, DoorChance = 0.35f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 1800 },
             // 3: the first tall hall (decks, stairs), a fan waiting on a desk, broken corridors
-            new LevelDef { Columns = 8, Rows = 5, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 3, CorridorGaps = 1, Structures = 1, Creatures = 2, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.2f, DoorChance = 0.4f, Wardrobes = 3, RequiredShare = 0.36f, MinRequired = 3000 },
+            new LevelDef { Columns = 8, Rows = 5, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 3, CorridorGaps = 1, Structures = 1, Creatures = 2, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.2f, DoorChance = 0.4f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2100 },
             // 4: a pit hall with bridges and an island, more holes, three walkers
-            new LevelDef { Columns = 8, Rows = 6, ExtraLoops = 4, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 4, CorridorGaps = 2, Structures = 2, Creatures = 3, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.05f, DoorChance = 0.45f, Wardrobes = 4, RequiredShare = 0.34f, MinRequired = 3500 },
+            new LevelDef { Columns = 8, Rows = 6, ExtraLoops = 4, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 4, CorridorGaps = 2, Structures = 2, Creatures = 3, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.05f, DoorChance = 0.45f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 2500 },
             // 5: big, dark, collapsing, crowded
-            new LevelDef { Columns = 10, Rows = 6, ExtraLoops = 5, CorridorShare = 0.2f, BigRooms = 4, PitRooms = 5, CorridorGaps = 3, Structures = 2, Creatures = 4, DisguisedCreatures = 2, Cameras = 8, LampsPerCell = 0.9f, DoorChance = 0.5f, Wardrobes = 4, RequiredShare = 0.32f, MinRequired = 4000 },
+            new LevelDef { Columns = 10, Rows = 6, ExtraLoops = 5, CorridorShare = 0.2f, BigRooms = 4, PitRooms = 5, CorridorGaps = 3, Structures = 2, Creatures = 4, DisguisedCreatures = 2, Cameras = 8, LampsPerCell = 0.9f, DoorChance = 0.5f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 2900 },
         };
 
         // ---------------- furniture ----------------

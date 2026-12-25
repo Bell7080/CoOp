@@ -61,7 +61,7 @@ namespace CoOpHorror.Map
     }
 
     // Dresses a built map (Docs/MAP_GENERATION.md): pictures, clocks, fuse boxes, vents, tools and pipes on the
-    // walls, litter along them, rugs, and stains, cracks and peeling wallpaper. Runs after MapBuilder.Build and before
+    // walls, litter along them, rugs, and stains and peeling wallpaper (cracks and holes are real: BrokenWall). Runs after MapBuilder.Build and before
     // the NavMesh bake on every peer, with a random of its own, so the layout of a seed does not depend on it.
     public static class MapDecor
     {
@@ -127,6 +127,9 @@ namespace CoOpHorror.Map
                     Library = library, Plan = plan, Build = build, Room = room, Parent = root, Solid = solid, Blocks = blocks,
                     Random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 77, plan.Level)),
                 };
+                // nothing hangs or is painted over broken wall
+                foreach (var k in plan.Breaks)
+                    for (var y = k.Y - k.HalfHeight; y <= k.Y + k.HalfHeight + 0.01f; y += Mathf.Max(0.2f, k.HalfHeight / 2f)) c.Taken.Add((new Vector3(k.Point.x, y, k.Point.z), k.HalfWidth + 0.15f));
                 var cells = room.IsSide ? 0.5f : Mathf.Max(1, room.CellCount);
                 int Count(float perCell) => Mathf.Max(1, Mathf.RoundToInt(perCell * cells));
                 // (the counts were made for 12 m and 8 m cells; at 5 m the same number is clutter. Tall halls keep theirs.)
@@ -144,7 +147,7 @@ namespace CoOpHorror.Map
                 for (var i = Count(!tight ? (room.Corridor ? 2f : work ? 4f : 3f) : room.Corridor ? 1.4f : work ? 2.6f : 2f); i > 0; i--) Wall(c);
                 var litter = !tight ? Count(work ? 2f : 1f) : work ? Count(1.3f) : room.CellCount > 1 ? 1 : c.Random.NextDouble() < 0.65 ? 1 : 0;
                 for (; litter > 0; litter--) Floor(c);
-                for (var i = Count(work || room.Corridor ? 3f : 2f); i > 0; i--) WallDecal(c, home);
+                for (var i = Count(work || room.Corridor ? 2.2f : 1.5f); i > 0; i--) WallDecal(c, home);
                 for (var i = Count(work || room.Corridor ? 2f : 1f); i > 0; i--) FlatDecal(c, home, false);
                 if (c.Random.NextDouble() < 0.6) FlatDecal(c, home, true);
             }

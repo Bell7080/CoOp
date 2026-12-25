@@ -318,6 +318,7 @@ namespace CoOpHorror.Gameplay
             {
                 lungeUntil = 0f;
                 ImpactFxRpc();
+                tvWalkRound = chargeHits.Count == 0;
                 ServerStun(locked ? TvDoorStun * LockedDoorStunScale : door ? TvDoorStun : TvWallStun);
                 return true;
             }
@@ -329,6 +330,7 @@ namespace CoOpHorror.Gameplay
             {
                 lungeUntil = 0f;
                 ImpactFxRpc();
+                tvWalkRound = chargeHits.Count == 0;
                 ServerStun(TvWallStun);
             }
             nextRepath = 0f;

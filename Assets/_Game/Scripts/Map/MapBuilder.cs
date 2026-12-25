@@ -74,7 +74,7 @@ namespace CoOpHorror.Map
 
             Floors(library, plan, build);
             Walls(library, plan, build);
-            Corridors(plan, build);
+            Corridors(library, plan, build);
             Pits(library, plan, build);
             Structures(library, plan, build);
 
@@ -88,6 +88,7 @@ namespace CoOpHorror.Map
             Creatures(library, plan, build, placed);
             Puddles(library, plan, build);
             Lures(build, placed);
+            Rubble(library, plan, build, placed);
             foreach (var pair in placed)
                 foreach (var piece in pair.Value)
                 {
@@ -101,7 +102,7 @@ namespace CoOpHorror.Map
                 }
             foreach (var s in build.Spawns)
                 counts[s.Kind] = counts.TryGetValue(s.Kind, out var n) ? n + 1 : 1;
-            build.RequiredWatts = StageCurve.Settle(plan.Stage, plan.Def, build.TotalWatts);
+            build.RequiredWatts = StageCurve.Settle(plan.Def, build.TotalWatts);
             return build;
         }
 
@@ -257,11 +258,11 @@ namespace CoOpHorror.Map
                         // the ship's cell has its own east wall (with the ship door); build only what sticks out of it
                         var s0 = MapPlan.ShipCell.yMin;
                         var s1 = MapPlan.ShipCell.yMax;
-                        if (z0 < s0) WallLine(plan, build, new Vector3(lineX, 0f, z0), new Vector3(lineX, 0f, Mathf.Min(z1, s0)), a, b);
-                        if (z1 > s1) WallLine(plan, build, new Vector3(lineX, 0f, Mathf.Max(z0, s1)), new Vector3(lineX, 0f, z1), a, b);
+                        if (z0 < s0) WallLine(library, plan, build, new Vector3(lineX, 0f, z0), new Vector3(lineX, 0f, Mathf.Min(z1, s0)), a, b);
+                        if (z1 > s1) WallLine(library, plan, build, new Vector3(lineX, 0f, Mathf.Max(z0, s1)), new Vector3(lineX, 0f, z1), a, b);
                         continue;
                     }
-                    WallLine(plan, build, new Vector3(lineX, 0f, z0), new Vector3(lineX, 0f, z1), a, b);
+                    WallLine(library, plan, build, new Vector3(lineX, 0f, z0), new Vector3(lineX, 0f, z1), a, b);
                 }
             for (var z = 0; z <= plan.Rows; z++)
                 for (var x = 0; x < plan.Columns; x++)
@@ -271,7 +272,7 @@ namespace CoOpHorror.Map
                     if (a == b) continue;
                     var lineZ = plan.Z0 + z * cell;
                     var x0 = plan.X0 + x * cell;
-                    WallLine(plan, build, new Vector3(x0, 0f, lineZ), new Vector3(x0 + cell, 0f, lineZ), a, b);
+                    WallLine(library, plan, build, new Vector3(x0, 0f, lineZ), new Vector3(x0 + cell, 0f, lineZ), a, b);
                 }
             foreach (var room in plan.Rooms)
                 foreach (var p in room.Partitions) Partition(plan, build, room, p);
@@ -279,7 +280,7 @@ namespace CoOpHorror.Map
 
         // A wall between rooms a and b (-1 = outside) along one cell edge, with the doorway on it if there is one.
         // Two halves, each in the material of the room it faces.
-        private static void WallLine(MapPlan plan, MapBuild build, Vector3 from, Vector3 to, int a, int b)
+        private static void WallLine(MapLibrary library, MapPlan plan, MapBuild build, Vector3 from, Vector3 to, int a, int b)
         {
             var dir = (to - from).normalized;
             var length = Vector3.Distance(from, to);
@@ -296,6 +297,8 @@ namespace CoOpHorror.Map
                 var off = Vector3.Cross(dir, d.Mid - from).y;
                 if (Mathf.Abs(off) < 0.3f && along > 0.5f && along < length - 0.5f) { door = d; break; }
             }
+            if (door != null && door.Broken) door = null;          // no frame: the wall itself is broken open there
+            var hurt = plan.Breaks.Find(k => k.Solid < 0 && (k.From - from).sqrMagnitude < 0.01f && Vector3.Dot(k.Along, dir) > 0.99f);
             for (var side = -1; side <= 1; side += 2)
             {
                 var probe = mid + normal * side * 1f;
@@ -311,17 +314,91 @@ namespace CoOpHorror.Map
                 var parent = RoomRoot(build, room); // this half faces that room
                 WallPiece(parent, from + capOffset - dir * 0.19f, from + capOffset, 0f, height, half - 0.008f, material);
                 WallPiece(parent, to + capOffset, to + capOffset + dir * 0.19f, 0f, height, half - 0.008f, material);
-                if (door == null)
+                // from..to, metres along the wall; the piece the damage is in is built broken
+                void Stretch(float t0, float t1)
                 {
-                    WallPiece(parent, from + offset, to + offset, 0f, height, half, material);
-                    continue;
+                    if (hurt == null || (hurt.Sides & (side > 0 ? 1 : 2)) == 0 || hurt.At < t0 || hurt.At > t1) { WallPiece(parent, from + offset + dir * t0, from + offset + dir * t1, 0f, height, half, material); return; }
+                    Masonry(plan, hurt, out var rough, out var tone);
+                    BrokenWall.Build(library, parent, "Wall", from + offset + dir * t0, from + offset + dir * t1, height, half, side, material, hurt, hurt.At - t0, rough, tone);
                 }
+                if (door == null) { Stretch(0f, length); continue; }
                 var at = Vector3.Dot(door.Mid - from, dir);
                 var w = door.Width / 2f;
-                WallPiece(parent, from + offset, from + offset + dir * (at - w), 0f, height, half, material);
-                WallPiece(parent, from + offset + dir * (at + w), to + offset, 0f, height, half, material);
+                Stretch(0f, at - w);
+                Stretch(at + w, length);
                 WallPiece(parent, from + offset + dir * (at - w), from + offset + dir * (at + w), MapPlan.DoorHeight, height, half, material);
             }
+        }
+
+        // What the wall is made of under its plaster: bricks between rooms (red ones; clay in Japan), grey blocks in the
+        // mass round corridors. One room never shows two kinds.
+        private static void Masonry(MapPlan plan, PlanBreak hurt, out bool rough, out int tone)
+        {
+            rough = hurt.Solid >= 0;
+            tone = rough ? 2 : plan.Country == MapCountry.Japan ? 4 : 0;
+        }
+
+        // Bricks and plaster on the floor under what broke: along the foot of the wall, beside the way through a hole,
+        // and only where nothing stands.
+        private static void Rubble(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed)
+        {
+            var stands = new List<Rect>();
+            foreach (var list in placed.Values)
+                foreach (var piece in list)
+                    if (piece != null) stands.Add(Footprint(piece.transform.position, piece.transform.rotation, piece.Footprint));
+            foreach (var s in build.Spawns)
+                if (s.Position.y < 1f && s.Kind is not (SpawnKind.Lamp or SpawnKind.Cctv or SpawnKind.Creature))
+                    stands.Add(Footprint(s.Position, s.Rotation, s.Kind is SpawnKind.Wardrobe or SpawnKind.Supply ? new Vector2(1.7f, 1.3f) : new Vector2(0.9f, 0.9f)));
+            foreach (var hurt in plan.Breaks)
+            {
+                if (hurt.Tile == WallTile.Cracked) continue;
+                Masonry(plan, hurt, out var rough, out var tone);
+                for (var side = 1; side <= 2; side++)
+                {
+                    if ((hurt.Sides & side) == 0) continue;
+                    var normal = side == 1 ? hurt.Normal : -hurt.Normal;
+                    var foot = hurt.Point + normal * (hurt.Solid >= 0 ? 0f : MapPlan.WallThickness / 2f);
+                    var home = plan.RoomAt(foot + normal * 0.5f);
+                    if (home == null) continue;
+                    var random = new System.Random(MapGenerator.Hash(hurt.Seed, side, 211, 0));
+                    var spots = new List<Vector4>();
+                    var count = hurt.Tile switch { WallTile.Breach => 14, WallTile.Crawl => 11, WallTile.Peephole => 5, _ => 4 + hurt.Wear * 2 };
+                    var lane = hurt.Tile == WallTile.Breach ? 0.8f : hurt.Tile == WallTile.Crawl ? hurt.HalfWidth : 0f;
+                    // (local z of the heap runs along Cross(normal, up))
+                    var along = Vector3.Cross(normal, Vector3.up);
+                    for (var i = 0; i < count; i++)
+                    {
+                        var flake = i % 2 == 0;
+                        var size = flake ? 0.1f + 0.19f * (float)random.NextDouble() : 0.4f + 0.6f * (float)random.NextDouble();
+                        var reach = Mathf.Max(hurt.HalfWidth, lane) + 0.35f;
+                        var x = ((float)random.NextDouble() * 2f - 1f) * reach;
+                        if (!flake && lane > 0f) x = Mathf.Sign(x) * Mathf.Lerp(lane + 0.12f, reach, (float)random.NextDouble());
+                        var y = flake ? 0.1f + 0.5f * (float)random.NextDouble() : 0.17f + 0.2f * (float)random.NextDouble();
+                        var p = foot + along * x + normal * y;
+                        var q = new Vector2(p.x, p.z);
+                        if (plan.RoomAt(p) != home || plan.InHole(q, 0.2f) || home.Corridor && !Clear(home, q, 0.16f)) continue;
+                        // (the wall itself, a partition: a heap never reaches into one)
+                        if (plan.RoomAt(p + along * 0.35f) != home || plan.RoomAt(p - along * 0.35f) != home) continue;
+                        var blocked = false;
+                        foreach (var r in stands) if (r.Overlaps(new Rect(q.x - 0.2f, q.y - 0.2f, 0.4f, 0.4f))) { blocked = true; break; }
+                        foreach (var id in home.DoorIds)
+                        {
+                            var d = plan.Doors[id];
+                            if (!d.Broken && (d.Mid - p).magnitude < d.Width / 2f + 0.35f) blocked = true;
+                        }
+                        // whole bricks do not lie in one another
+                        if (!flake) foreach (var o in spots) if (o.w >= 0.3f && new Vector2(o.x - x, o.y - y).magnitude < 0.27f) blocked = true;
+                        if (!blocked) spots.Add(new Vector4(x, y, (float)random.NextDouble() * 6.28f, size));
+                    }
+                    BrokenWall.Rubble(library, RoomRoot(build, home), foot, normal, spots, rough, tone, hurt.Seed + side);
+                }
+            }
+        }
+
+        private static bool Clear(PlanRoom room, Vector2 p, float margin)
+        {
+            foreach (var s in room.Solids) if (new Rect(s.xMin - margin, s.yMin - margin, s.width + margin * 2f, s.height + margin * 2f).Contains(p)) return false;
+            return true;
         }
 
         private static void WallPiece(Transform parent, Vector3 a, Vector3 b, float y0, float y1, float thickness, Material material)
@@ -378,15 +455,29 @@ namespace CoOpHorror.Map
             return list;
         }
 
-        private static void Corridors(MapPlan plan, MapBuild build)
+        private static void Corridors(MapLibrary library, MapPlan plan, MapBuild build)
         {
             foreach (var room in plan.Rooms)
             {
                 if (!room.Corridor) continue;
                 room.Solids.Clear();
                 room.Solids.AddRange(CorridorSolids(plan, room));
-                foreach (var s in room.Solids)
-                    Box(build.Root, "CorridorMass", new Vector3(s.center.x, room.Height / 2f, s.center.y), new Vector3(s.width, room.Height, s.height), plan.Theme.Solid != null ? plan.Theme.Solid : plan.Theme.WallOuter);
+                var material = plan.Theme.Solid != null ? plan.Theme.Solid : plan.Theme.WallOuter;
+                for (var i = 0; i < room.Solids.Count; i++)
+                {
+                    var s = room.Solids[i];
+                    var hurt = plan.Breaks.Find(k => k.Solid == i && k.A == room.Index);
+                    if (hurt == null)
+                    {
+                        Box(build.Root, "CorridorMass", new Vector3(s.center.x, room.Height / 2f, s.center.y), new Vector3(s.width, room.Height, s.height), material);
+                        continue;
+                    }
+                    // the whole block as one mesh, with one face broken
+                    var depth = Mathf.Abs(hurt.Along.z) > 0.5f ? s.width : s.height;
+                    var start = hurt.From - hurt.Normal * (depth / 2f);
+                    Masonry(plan, hurt, out var rough, out var tone);
+                    BrokenWall.Build(library, build.Root, "CorridorMass", start, start + hurt.Along * hurt.Length, room.Height, depth, 1f, material, hurt, hurt.At, rough, tone);
+                }
             }
         }
 
@@ -1037,6 +1128,9 @@ namespace CoOpHorror.Map
                 if (rubble.Overlaps(area)) s.Mark(rubble, 3);
             }
             foreach (var a in MapGenerator.DoorApproaches(plan, room)) s.Mark(a, 3);
+            // holes stay usable from both sides
+            foreach (var k in plan.Breaks)
+                if (k.Tile is WallTile.Crawl or WallTile.Peephole && k.Approach(1f).Overlaps(area)) s.Mark(k.Approach(k.Tile == WallTile.Crawl ? 1.2f : 0.7f), 3);
             return s;
         }
 
@@ -1536,6 +1630,7 @@ namespace CoOpHorror.Map
                 foreach (var ramp in room.Ramps) blockers.Add(MapGenerator.RampRect(ramp));
                 foreach (var deck in room.Decks) blockers.Add(deck.Rect);
             }
+            foreach (var k in plan.Breaks) if (k.Tile != WallTile.Breach) blockers.Add(k.Approach(0.4f));   // nothing hangs over broken wall
             for (var zone = 0; zone < plan.Zones; zone++)
             {
                 var random = new System.Random(MapGenerator.Hash(plan.Seed, zone, 103, plan.Level));
@@ -1721,12 +1816,9 @@ namespace CoOpHorror.Map
                 }
                 exceptions[room.Index] = except;
             }
-            // a map that came out poor gets topped up until the transmitter can be filled with some slack, never
-            // past a room's cap (one over it only when the map is still short after a first pass)
-            // From then on (more passes, one more over the cap each) only until the stage can be won with
-            // StageCurve.MapSlack to spare.
-            var need = StageCurve.MinOnMap(plan.Stage, plan.Def.MinRequired);
-            var floor = Mathf.Max(need, Mathf.CeilToInt(plan.Def.MinRequired / Mathf.Max(0.3f, plan.Def.RequiredShare)));
+            // a map that came out poor gets topped up until it holds what the stage asks for at least
+            // (StageCurve.MinOnMap): first within the rooms' caps, then one more over the cap each pass
+            var need = StageCurve.MinOnMap(plan.Stage, plan.Def);
             var top = new System.Random(MapGenerator.Hash(plan.Seed, 0, 71, 0));
             MapGenerator.Shuffle(leftovers, top);
             // the shop's job (D10): three of the appliance it asks for, before the top-up takes the places that are
@@ -1743,10 +1835,10 @@ namespace CoOpHorror.Map
                         if (!room.Powered && PutItem(library, plan, build, room, zone, top, perMap, asked, false, null, true)) there++;
                     }
             }
-            for (var pass = 0; pass < 8 && build.TotalWatts < (pass < 2 ? floor : need); pass++)
+            for (var pass = 0; pass < 8 && build.TotalWatts < need; pass++)
                 foreach (var (room, zone) in leftovers)
                 {
-                    if (build.TotalWatts >= (pass < 2 ? floor : need)) break;
+                    if (build.TotalWatts >= need) break;
                     if (room.Powered || cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + pass) continue;
                     exceptions.TryGetValue(room.Index, out var except);
                     if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except)) count[room.Index]++;
@@ -1806,7 +1898,7 @@ namespace CoOpHorror.Map
 
         // ---------------- behind the power gates ----------------
 
-        public const int VaultWatts = 1000;            // at least one appliance this big behind every gate
+        public const int VaultWatts = CoOpHorror.Gameplay.TempMonster.BigWatts;   // at least one appliance this big behind every gate
         public const double VaultCreature = 0.3;       // ...and this often something that only looks like one
         private static readonly Dictionary<int, List<ItemSpawnZone>> vaultSpots = new();
 
@@ -1999,6 +2091,8 @@ namespace CoOpHorror.Map
             {
                 var piece = pieces[i];
                 if (piece == null || !StandsFor.TryGetValue(piece.Id, out var ids) || random.NextDouble() < 0.5) continue;
+                // (a real fridge is a fifth of what a map asks for: past its MaxPerMap the furniture stays furniture)
+                if (System.Array.TrueForAll(library.Items, x => x == null || System.Array.IndexOf(ids, x.Id) < 0 || (perMap.TryGetValue(x.Id, out var n) && n >= x.MaxPerMap))) continue;
                 var t = piece.transform;
                 var zone = MakeZone(build, "Swap_" + piece.Id, t.position, t.rotation, new Vector3(piece.Footprint.x, 2.2f, piece.Footprint.y));
                 if (!PutItem(library, plan, build, room, zone, random, perMap, ids))
@@ -2032,8 +2126,10 @@ namespace CoOpHorror.Map
                 perMap.TryGetValue(item.Id, out var n);
                 if (!boils && n >= item.MaxPerMap && (only == null || only.Length > 1)) continue;   // (the one a job asks for: as many as it asks)
                 options.Add(item);
-                // the same thing over and over gets rarer; a top-up (hungry) goes for the power-hungry ones
-                weights.Add(boils ? 40f * (hungry ? item.Watts + 50f : 1f) : item.Weight / (1f + n * 0.35f) * (hungry ? item.Watts + 50f : 1f));
+                // the same thing over and over gets rarer; a top-up (hungry) goes for the ones that hold a lot, so a poor
+                // map fills up with a few good finds and not with drawers full of tiny ones
+                var greed = hungry ? item.Watts * item.Watts : 1f;
+                weights.Add(boils ? 40f * greed : item.Weight / (1f + n * 0.35f) * greed);
             }
             if (options.Count == 0) return false;
             // ... and where one of them fits, hardly anything else does; where none does, the place mostly stays empty
@@ -2071,8 +2167,11 @@ namespace CoOpHorror.Map
             starts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
             for (var i = 0; i < plan.Def.Creatures && walkers.Count > 0 && starts.Count > 0; i++)
             {
+                // no more of the strong kinds than a crew can play around (CreatureGrades)
+                bool Full(CreatureEntry w) => build.Spawns.FindAll(s => s.Kind == SpawnKind.Creature && s.Id == w.Id).Count >= CreatureGrades.Most(w.Id);
+                if (walkers.TrueForAll(Full)) break;
                 var weights = new List<float>();
-                foreach (var w in walkers) weights.Add(strange != null && i == 0 ? (w.Id == strange ? 1f : 0f) : w.Weight);
+                foreach (var w in walkers) weights.Add(strange != null && i == 0 ? (w.Id == strange ? 1f : 0f) : Full(w) ? 0f : w.Weight);
                 var entry = walkers[MapGenerator.Pick(weights, random)];
                 var start = starts[i % starts.Count];
                 var route = new List<int> { start.Index };

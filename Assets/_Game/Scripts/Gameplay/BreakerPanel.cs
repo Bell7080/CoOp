@@ -10,7 +10,7 @@ namespace CoOpHorror.Gameplay
     // lamp in its part comes on at full, the dead ones too. Once: whatever is drunk out of them later is gone.
     public sealed class BreakerPanel : PowerIntake
     {
-        public const int LightWatts = 150;
+        public const int LightWatts = 80;
         public const float ClunkRadius = 18f;
         public static readonly List<BreakerPanel> All = new();
 

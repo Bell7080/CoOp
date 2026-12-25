@@ -123,7 +123,7 @@ namespace CoOpHorror.Gameplay
             if (IsSpawned) WallCord.Plug(transform);
         }
 
-        // "헤어드라이어 / 1500W" / "헤어드라이어 / 방전됨": its name and what it is worth (2026-12-06 우성: name too)
+        // "헤어드라이어 / 100W" / "헤어드라이어 / 방전됨": its name and what it is worth (2026-12-06 우성: name too)
         public override string HoverInfo(PlayerInteractor who)
         {
             if (!IsSpawned || IsGone) return string.Empty;
@@ -287,7 +287,7 @@ namespace CoOpHorror.Gameplay
             if (flare == null) return;
             flare.enabled = on;
             if (!on) return;
-            var size = Mathf.InverseLerp(Noise.DrainRadius(30), Noise.DrainRadius(1500), DrainRadius);
+            var size = Mathf.InverseLerp(Noise.DrainRadius(20), Noise.DrainRadius(1000), DrainRadius);
             flare.range = DrainRadius * 0.75f;
             flare.intensity = Mathf.Lerp(1.2f, 3f, size) * (0.55f + 0.45f * Mathf.PerlinNoise(Time.time * 18f, GetInstanceID() * 0.01f));
             if (Time.time >= nextTick)

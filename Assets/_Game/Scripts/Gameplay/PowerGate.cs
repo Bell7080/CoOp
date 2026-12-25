@@ -9,7 +9,7 @@ namespace CoOpHorror.Gameplay
     // OpenWatts; then the shutter runs up into the wall and stays there. Nothing a stage needs is behind one.
     public sealed class PowerGate : PowerIntake
     {
-        public const int OpenWatts = 300;
+        public const int OpenWatts = 100;          // (less than the least thing behind it: MapBuilder.VaultWatts)
         public const float SlideSpeed = 1.1f;        // metres per second
         public const float OpenNoise = 14f;
 
