@@ -76,6 +76,8 @@ mass round a corridor) is a tile with a look of its own. Broken walls are real g
      map treat it like any doorway.
    - Crawl holes and peepholes need a room on both sides (no corridor mass, bath, vault, partition; crawl holes also no pit
      or ramp). `RoomSurface` keeps the floor in front of them free on both sides.
+   - A hole only opens where the room really has a floor on both sides (`MapDamage.Opens` checks `room.Rect`): a side closet
+     narrows its room, and the walled-off strip beside it has no floor.
    - Next to a doorway only the 1.5 m beside it is damaged. The walls of a power gate stay whole.
    - Breaker panels and wall dressing keep off broken tiles.
 4. **Rooms that belong together.** `MapDamage.Fit` multiplies a recipe's weight for every neighbour through a doorway: kitchen
