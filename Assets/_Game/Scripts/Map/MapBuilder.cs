@@ -2167,8 +2167,11 @@ namespace CoOpHorror.Map
             starts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
             for (var i = 0; i < plan.Def.Creatures && walkers.Count > 0 && starts.Count > 0; i++)
             {
+                // no more of the strong kinds than a crew can play around (CreatureGrades)
+                bool Full(CreatureEntry w) => build.Spawns.FindAll(s => s.Kind == SpawnKind.Creature && s.Id == w.Id).Count >= CreatureGrades.Most(w.Id);
+                if (walkers.TrueForAll(Full)) break;
                 var weights = new List<float>();
-                foreach (var w in walkers) weights.Add(strange != null && i == 0 ? (w.Id == strange ? 1f : 0f) : w.Weight);
+                foreach (var w in walkers) weights.Add(strange != null && i == 0 ? (w.Id == strange ? 1f : 0f) : Full(w) ? 0f : w.Weight);
                 var entry = walkers[MapGenerator.Pick(weights, random)];
                 var start = starts[i % starts.Count];
                 var route = new List<int> { start.Index };

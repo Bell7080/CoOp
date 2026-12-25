@@ -45,6 +45,7 @@ namespace CoOpHorror.Map
 
         private readonly List<NetworkObject> spawned = new();
         private readonly List<GameObject> serverOnly = new();
+        private readonly List<(string Id, TempMonster Monster)> creatures = new();   // host: what came onto this map
 
         private void Awake()
         {
@@ -268,6 +269,7 @@ namespace CoOpHorror.Map
                     }
                 monster.Waypoints = waypoints.ToArray();
                 monster.PoseItem.Value = s.Pose;
+                creatures.Add((s.Id, monster));
                 if (Library.BatteryPrefab != null)
                 {
                     var battery = Spawn(Library.BatteryPrefab, position, Quaternion.identity);
@@ -281,15 +283,15 @@ namespace CoOpHorror.Map
         }
 
         // One more creature in the middle of a stage (the building's voltage): somewhere it can walk to the ship from, at
-        // least `away` metres from every living player and out of everybody's sight. False: no such place right now.
-        public bool ServerSpawnExtra(float away)
+        // least `away` metres from every living player and out of everybody's sight. No stronger than
+        // maxGrade (CreatureGrades). False: no such place right now.
+        public bool ServerSpawnExtra(float away, int maxGrade)
         {
             if (!IsServer || Plan == null || Built == null) return false;
-            var kinds = new List<CreatureEntry>();
-            var weights = new List<float>();
-            foreach (var c in Library.Creatures)
-                if (c != null && c.Prefab != null && !c.Disguised && c.MinLevel <= Difficulty.Value && (Special.Value != SpecialStage.Spiders || c.Id == MapBuilder.SpiderId)) { kinds.Add(c); weights.Add(c.Weight); }
+            var kinds = CreatureGrades.Joining(System.Array.FindAll(Library.Creatures, c => c?.Prefab != null), Difficulty.Value, maxGrade, Special.Value == SpecialStage.Spiders,
+                id => creatures.FindAll(c => c.Id == id && c.Monster != null && c.Monster.IsSpawned && c.Monster.Mode.Value != CreatureMode.Dead).Count);
             if (kinds.Count == 0) return false;
+            var weights = kinds.ConvertAll(c => c.Weight);
             var random = new System.Random(Random.Range(0, int.MaxValue));
             var path = new NavMeshPath();
             if (!NavMesh.SamplePosition(MapPlan.ShipDoor + Vector3.right * 2f, out var ship, 3f, NavMesh.AllAreas)) return false;
@@ -302,7 +304,7 @@ namespace CoOpHorror.Map
                 if (!HiddenFromPlayers(at.position, away)) continue;
                 if (!NavMesh.CalculatePath(at.position, ship.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
                 var pick = kinds[MapGenerator.Pick(weights, random)];
-                SpawnCreature(new NetSpawn { Kind = SpawnKind.Creature, Prefab = pick.Prefab, Position = at.position, Room = room.Index, Route = new List<int> { room.Index }, Id = pick.Id + "_extra" });
+                SpawnCreature(new NetSpawn { Kind = SpawnKind.Creature, Prefab = pick.Prefab, Position = at.position, Room = room.Index, Route = new List<int> { room.Index }, Id = pick.Id });
                 Debug.Log($"[ElecMole] Voltage: an extra {pick.Id} in room {room.Index}");
                 return true;
             }
@@ -323,7 +325,7 @@ namespace CoOpHorror.Map
         {
             if (!extraOwed || Time.time < nextExtraTry) return;
             nextExtraTry = Time.time + 1f;
-            if (ServerSpawnExtra(12f)) extraOwed = false;
+            if (ServerSpawnExtra(12f, 2)) extraOwed = false;
         }
 
         public static SpecialStage? NextSpecial;       // the next map's (development tools); null: drawn
@@ -357,6 +359,7 @@ namespace CoOpHorror.Map
             spawned.Clear();
             foreach (var go in serverOnly) if (go != null) Destroy(go);
             serverOnly.Clear();
+            creatures.Clear();
         }
 
         // ---------- every peer ----------

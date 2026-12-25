@@ -97,6 +97,8 @@ bake and beside the way through.
 | 4 | 8 x 6 | 4 | 2 | 2 | 3 (1) | 8 |
 | 5 | 10 x 6 | 5 | 2 | 3 | 4 (2) | 8 |
 
+At most one TV walker and two power strips are on a map at once (`CreatureGrades`).
+
 Lamps get sparser with the level (1.6 → 0.9 per cell).
 
 ## Themes
