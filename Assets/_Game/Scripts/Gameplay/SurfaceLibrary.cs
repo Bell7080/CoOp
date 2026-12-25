@@ -56,12 +56,15 @@ namespace CoOpHorror.Gameplay
                 var name = material.name.Replace(" (Instance)", "");
                 if (!lookup.TryGetValue(name, out var entry)) continue;
                 var filter = renderer.GetComponent<MeshFilter>();
-                var cube = filter != null && IsCube(filter.sharedMesh);
+                // (a broken stretch of wall is a box to the materials, but keeps its own mesh, with its UVs in metres)
+                var broken = filter != null && filter.sharedMesh != null && filter.sharedMesh.name.StartsWith(Map.BrokenWall.MeshPrefix, StringComparison.Ordinal);
+                var cube = broken || filter != null && IsCube(filter.sharedMesh);
                 var target = cube ? entry.Box : entry.PerObject;
                 if (cube && name == PlasterName && Wallpaper != null && homeRooms != null && InHome(renderer.transform, homeRooms)) target = Wallpaper;
                 if (target == null) continue;
                 renderer.sharedMaterial = target;
-                if (cube) filter.sharedMesh = WorldCube(renderer.transform.lossyScale);
+                if (broken) Map.BrokenWall.UseMetres(filter.sharedMesh);
+                else if (cube) filter.sharedMesh = WorldCube(renderer.transform.lossyScale);
                 changed++;
             }
             return changed;

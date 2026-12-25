@@ -12,7 +12,8 @@ is the only fixed part of the scene.
    last and tells clients the rest has arrived.
 2. Every peer runs `MapGenerator.Plan` (deterministic: same seed, same plan) and `MapBuilder.Build`
    (floors, walls, pits, decks, ramps, bridges, furniture, all local and static), then rebuilds the NavMesh
-   on the ship map's `NavMeshSurface`.
+   on the ship map's `NavMeshSurface`. The voxels are `StageMap.BakeVoxel` (8.3 cm, half of Unity's default): with the
+   default, narrow lanes between furniture were lost and some rooms could not be reached by creatures.
 3. Only the host spawns the networked things from `MapBuild.Spawns`: appliances, ceiling lamps, CCTV cameras,
    swing doors, wardrobes, the supply station and the creatures (with their batteries).
    Lamps and cameras carry `MapPlaced`, so each peer configures them (lamp colour, camera number, name, room
@@ -49,6 +50,42 @@ Dev tools: restart = same level, new map; "next level" = level + 1; "other count
   own doorway or walled off.
 - Ceiling lamps: corridors and the lobby hang a caged fluorescent fitting, a bare bulb or an enamel factory
   shade in every country (one of them per map); rooms keep their country's shades.
+
+## Wall tiles (MapDamage, BrokenWall)
+
+The map is composed like a tile map: rooms fill the 5 m cells, and every wall between two cells (and every face of the
+mass round a corridor) is a tile with a look of its own. Broken walls are real geometry, never a decal.
+
+1. **Wear.** Every cell has a wear of 0..3. The ship's crash hits the lobby with 3, and `1 + level / 2` other spots get hit
+   with 2 or 3. Wear falls off by 1 per cell, so neighbours never differ by more than 1.
+2. **Tiles** (`MapDamage.Rules`; caps for levels 1 to 5):
+
+| Tile | What it is | Weight at wear 0 / 1 / 2 / 3 | Most on one map |
+| --- | --- | --- | --- |
+| Whole | flat wall | 1 / 5 / 1.5 / 0 | |
+| Cracked | the plaster split open along a line | 0 / 3 / 2.5 / 1 | |
+| Chipped | plaster gone, masonry bare, some bricks missing | 0 / 2 / 4 / 5 | |
+| Peephole | two or three single bricks gone right through, 12.5 cm slots: look and reach through, not even a flat mole fits | dealt out first | 2 2 3 3 4 |
+| Crawl | a hole at the floor, 0.75 to 0.88 m high: crouch through; creatures (2 m) cannot | dealt out first | 1 2 2 3 4 |
+| Breach | the wall has come down, 1.5 m x 2.25 m at least: a way for everybody | with the doorways | 1 1 2 2 3 |
+
+3. **What fits where.**
+   - Two holes never share a corner of the building, and a hole's neighbours are never `Whole`.
+   - A breach only joins rooms that have two ways in already and none between them. Dead ends stay dead ends, so vaults and
+     loot rooms keep their one doorway. A breach is a `PlanDoor` with `Broken` set: furniture, patrols, corridors and the Tab
+     map treat it like any doorway.
+   - Crawl holes and peepholes need a room on both sides (no corridor mass, bath, vault, partition; crawl holes also no pit
+     or ramp). `RoomSurface` keeps the floor in front of them free on both sides.
+   - Next to a doorway only the 1.5 m beside it is damaged. The walls of a power gate stay whole.
+   - Breaker panels and wall dressing keep off broken tiles.
+4. **Rooms that belong together.** `MapDamage.Fit` multiplies a recipe's weight for every neighbour through a doorway: kitchen
+   and dining room, living room and bedroom, storeroom and workshop go together; a bedroom seldom opens onto a workshop.
+
+`BrokenWallShape` works out the geometry (plain lists, no Unity objects): a 3 cm plaster skin on a 12.5 cm grid with
+uneven edges, and behind it the masonry, brick by brick (25 x 12.5 cm bricks between rooms, 50 x 25 cm blocks in the mass
+round corridors). Both faces of a wall ask `Open(row, col)` with the same seed, so a hole lines up. `BrokenWall` turns it into
+two meshes, each with a MeshCollider of the same mesh. `Rubble` lies along the foot of the wall, solid, out of the NavMesh
+bake and beside the way through.
 
 ## Difficulty table (MapLibrary.Levels)
 
@@ -119,8 +156,8 @@ and the games room in the USA. `SinglePieces` / `SinglePatchPieces` list what a 
 ## Dressing (MapDecor)
 
 Before the NavMesh bake every peer runs `MapDecor.Dress`: wall pieces (pictures, clocks, fuse boxes, vents, tools),
-small things along the walls, pipes and ducts under the 4 m ceilings, riser pipes, rugs, and decals (cracks, leaks,
-mould, torn wallpaper, footprints). None of it is a network object, and all of it except the decals is solid: each
+small things along the walls, pipes and ducts under the 4 m ceilings, riser pipes, rugs, and decals (leaks,
+mould, footprints). None of it is a network object, and all of it except the decals is solid: each
 prefab carries its own render meshes as colliders. It has its own seeded random, so the layout and the items of a seed do
 not depend on it. Pieces stay off doorways, CCTV cameras, the supply station, wardrobes, holes, whatever furniture
 stands there and the places of the things the host spawns later (`Spawned`), with 0.9 m free in front of what opens.

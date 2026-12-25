@@ -310,13 +310,12 @@ namespace CoOpHorror.Editor
             var dark = new Color(0.32f, 0.3f, 0.27f);
             var damp = new Color(0.5f, 0.45f, 0.34f);
             var green = new Color(0.38f, 0.42f, 0.3f);
-            Kind("crack", DecalPlace.Wall, 2.2f, 0.8f, 2f, 180f, dark, 0.3f, 0.8f);
+            // (no cracks and no torn wallpaper with bricks in it: walls are broken for real, MapDamage / BrokenWall)
             Kind("scratch", DecalPlace.Wall, 0.8f, 0.6f, 1.2f, 40f, dark, 0.3f, 0.8f);
             Kind("splatter", DecalPlace.Wall, 0.7f, 0.7f, 1.3f, 6f, new Color(0.45f, 0.16f, 0.12f), 0.2f, 0.85f);
             Kind("leak", DecalPlace.WallTop, 2f, 1f, 1.9f, 0f, damp, 0.4f, 0.75f);
             Kind("mould", DecalPlace.WallFoot, 1f, 0.8f, 1.6f, 0f, green, 0.4f, 0.75f);
             Kind("scorch", DecalPlace.WallFoot, 0.6f, 0.7f, 1.3f, 6f, new Color(0.2f, 0.18f, 0.16f), 0.2f, 0.8f);
-            Kind("torn", DecalPlace.Papered, 1.2f, 1f, 1.9f, 12f, new Color(0.78f, 0.74f, 0.67f), 0f, 1f, true);
             Kind("stain", DecalPlace.Floor, 1.6f, 0.8f, 1.9f, 180f, damp, 0.4f, 0.7f);
             Kind("footprints", DecalPlace.Floor, 0.6f, 1.6f, 2.3f, 180f, dark, 0.3f, 0.6f);
             Kind("splatter", DecalPlace.FloorWork, 0.6f, 0.8f, 1.6f, 180f, new Color(0.2f, 0.17f, 0.15f), 0.2f, 0.8f); // oil

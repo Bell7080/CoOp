@@ -12,7 +12,9 @@ namespace CoOpHorror.Map
     //  4. doorways: a random spanning tree from the entrance, plus extra loops;
     //  5. what every room is (the country's room recipes; leaves get bedrooms, baths and storerooms);
     //  6. side rooms split off some rooms behind a partition with its own doorway;
-    //  7. holes in the floor (pit rooms) and broken corridors with a narrow bridge.
+    //  7. holes in the floor (pit rooms) and broken corridors with a narrow bridge;
+    //  8. wall tiles: how battered each part of the building is and which walls are cracked, chipped or broken
+    //     through (MapDamage; the breaches one walks through come with the doorways of step 4).
     // Deterministic: the same inputs give the same plan on every peer.
     public static class MapGenerator
     {
@@ -39,6 +41,7 @@ namespace CoOpHorror.Map
             for (var x = 0; x < plan.Columns; x++) for (var z = 0; z < plan.Rows; z++) plan.RoomOfCell[x, z] = -1;
 
             Blocks(plan, random);
+            MapDamage.Wear(plan);
             Corridors(plan, random);
             Connect(plan, random);
             AssignAreas(plan, random);
@@ -49,6 +52,7 @@ namespace CoOpHorror.Map
             CorridorGaps(plan, random);
             PowerRooms(plan);
             Zones(plan);
+            MapDamage.Walls(plan);
             return plan;
         }
 
@@ -91,7 +95,7 @@ namespace CoOpHorror.Map
             {
                 var d = plan.Doors[id];
                 if (d.Inner) continue;
-                if (only != null || d.B < 0) return null;
+                if (only != null || d.B < 0 || d.Broken) return null;
                 only = d;
             }
             return only;
@@ -321,6 +325,7 @@ namespace CoOpHorror.Map
                 AddDoor(plan, e);
                 extra--;
             }
+            MapDamage.Breaches(plan);
             // depth from the lobby (breadth first)
             foreach (var r in plan.Rooms) r.Depth = int.MaxValue;
             var queue = new Queue<int>();
@@ -342,7 +347,7 @@ namespace CoOpHorror.Map
             foreach (var d in plan.Doors)
             {
                 if (d.B < 0) continue;
-                d.Swing = random.NextDouble() < plan.Def.DoorChance;
+                d.Swing = random.NextDouble() < plan.Def.DoorChance && !d.Broken;
                 d.Double = random.Next(2) == 0;
             }
         }
@@ -403,6 +408,13 @@ namespace CoOpHorror.Map
                         // a whole cell is too big for a toilet: baths only come as small rooms off another
                         // room (SideRooms), with their fittings close together (2026-12-06)
                         if (r.Area == MapArea.Bath) w = 0f;
+                        // rooms that belong together lie side by side
+                        foreach (var id in room.DoorIds)
+                        {
+                            var d = plan.Doors[id];
+                            var other = d.A == room.Index ? d.B : d.A;
+                            if (other >= 0 && plan.Rooms[other].Recipe != null) w *= MapDamage.Fit(r.Area, plan.Rooms[other].Area);
+                        }
                         weights.Add(w);
                     }
                     pick = recipes[Pick(weights, random)];

@@ -396,7 +396,12 @@ namespace CoOpHorror.Map
             MapDecor.Dress(Library, Plan, Built); // before the bake: creatures walk around it; the openable furniture still stands
             var wider = WiderBridges(Built.Root);
             Physics.SyncTransforms();
-            if (Surface != null) Surface.BuildNavMesh();
+            if (Surface != null)
+            {
+                Surface.overrideVoxelSize = true;
+                Surface.voxelSize = BakeVoxel;
+                Surface.BuildNavMesh();
+            }
             DestroyImmediate(wider);
             // openable furniture: baked like any piece, then handed over to the networked copies the host spawns
             foreach (var go in Built.LocalOpenables) if (go != null) DestroyImmediate(go);
@@ -406,6 +411,10 @@ namespace CoOpHorror.Map
             ResetFeatures();
             Rebuilt?.Invoke();
         }
+
+        // Six voxels to the creatures' 0.5 m radius (Unity's own choice is three, 17 cm): the coarse bake lost lanes
+        // between furniture that a body fits through, and with them whole rooms.
+        public const float BakeVoxel = 0.5f / 6f;
 
         // Only while the NavMesh bakes: the 1.2 m bridges count as 1.6 m wide. Their own width leaves a 0.2 m lane
         // for a body of 0.5 m radius, which the bake lost more often than not, so creatures stopped at the gap.
