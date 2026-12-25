@@ -334,6 +334,14 @@ namespace CoOpHorror.Map
         private static bool Opens(MapPlan plan, PlanBreak b)
         {
             if (!Shows(plan, b, 1f) || !Shows(plan, b, -1f)) return false;
+            // A closet can narrow a room: the rest of that strip is walled off and has no floor. A hole there would drop
+            // whoever crawls through out of the building.
+            foreach (var side in new[] { 1f, -1f })
+                for (var k = -1; k <= 1; k++)
+                {
+                    var q = b.Point + b.Along * (k * b.HalfWidth) + b.Normal * (side * 0.6f);
+                    if (!plan.RoomAt(q).Rect.Contains(new Vector2(q.x, q.z))) return false;
+                }
             foreach (var side in new[] { 1f, -1f })
             {
                 var r = plan.RoomAt(b.Point + b.Normal * (side * 0.6f));

@@ -30,6 +30,7 @@ namespace CoOpHorror.Gameplay
         public const float TvLeapNear = 2.6f, TvLeapFar = 6.5f;        // it leaps from between these distances
         public const float TvBackSpeed = 2.2f, TvBackSeconds = 2.6f, TvLeapCooldown = 3f;
         public const float TvLeapSpeed = 8f, TvLandSeconds = 0.5f;
+        private const float TvLeapReach = 0.95f;                      // this close in the air, its body is on them
         public const float TvBodyHeight = 2.05f, TvBodyMiddle = 1.15f;
 
         public readonly NetworkVariable<TvAct> TvDoing = new(TvAct.None);
@@ -42,6 +43,7 @@ namespace CoOpHorror.Gameplay
         private Vector3 leapFrom, leapOver, leapTo;
         private float leapRise, leapFall;
         private bool tvLeaping;
+        private bool tvWalkRound;                                      // its last charge ended in something in between
 
         // (development checks)
         public int TvLeaps { get; private set; }
@@ -123,7 +125,7 @@ namespace CoOpHorror.Gameplay
                 tvTarget = target;
                 nextRepath = 0f;
                 tvBackPoint = transform.position;
-                if (gap < TvLeapNear || !TvClearLeap(transform.position, feet)) FindBackPoint(feet);
+                if (gap < TvLeapNear || !TvFlight(transform.position, feet, out _, out _)) FindBackPoint(feet);
                 HaltAgent(); // (it does not glide on forwards while its feet already go back)
                 ServerTvAct(TvAct.Back);
                 return true;
@@ -153,6 +155,14 @@ namespace CoOpHorror.Gameplay
                 ServerTvAct(TvAct.Attack);
                 TvStrikeFxRpc(false);
                 return true;
+            }
+
+            // Ran into what stands between them (it sees over a table): not into it again and again, round it on foot
+            // until the floor leads straight to them.
+            if (tvWalkRound)
+            {
+                if (TvStraightTo(feet)) tvWalkRound = false;
+                else nextLunge = Mathf.Max(nextLunge, Time.time + 0.05f);
             }
 
             // up some stairs (or down them): round to their foot first, no charge into their side
@@ -410,10 +420,22 @@ namespace CoOpHorror.Gameplay
                     var at = new Vector3(feet.x, transform.position.y, feet.z) + Quaternion.Euler(0f, turn, 0f) * away * distance;
                     var cost = Mathf.Abs(turn) / 30f + (4.6f - distance) * 1.2f;
                     if (cost >= best || !NavMesh.SamplePosition(at, out var hit, 0.6f, NavMesh.AllAreas)) continue;
-                    if (!TvClearLeap(hit.position, feet) || !Reachable(hit.position, out _) || PathLength(probe) > 9f) continue;
+                    if (!TvSeesFrom(hit.position) || !TvFlight(hit.position, feet, out _, out var lower)) continue;
+                    cost += lower * 3f;   // (from another side rather than flat into what they stand on)
+                    if (cost >= best || !Reachable(hit.position, out _) || PathLength(probe) > 9f) continue;
                     best = cost;
                     tvBackPoint = hit.position;
                 }
+        }
+
+        // Would it still see them from there? (A chair back or a table top on the way made it back off, lose them, walk
+        // up again and never leap.)
+        private bool TvSeesFrom(Vector3 spot)
+        {
+            if (tvTarget == null) return true;
+            var crouched = tvTarget.TryGetComponent<FirstPersonController>(out var who) && who.IsSpawned && who.Crouched.Value;
+            return !SkinnedHitboxes.Linecast(spot + Vector3.up * EyeHeight, SightPoint(tvTarget, crouched), transform, null, out var hit)
+                || hit.collider.GetComponentInParent<PlayerHealth>() == tvTarget;
         }
 
         private static float PathLength(NavMeshPath path)
@@ -424,12 +446,40 @@ namespace CoOpHorror.Gameplay
             return length;
         }
 
-        // Nothing solid from here to them at the height its body flies at.
-        private bool TvClearLeap(Vector3 from, Vector3 feet)
+        // How high a leap from there to them can go without its body running into something on the way: over a lamp's
+        // cage it does not get, but lower or from another side it may. `lower`: metres below a full leap.
+        private bool TvFlight(Vector3 from, Vector3 feet, out float height, out float lower)
         {
-            var body = from + Vector3.up * (TvBodyMiddle + 0.3f);
-            var at = feet + Vector3.up;
-            return !SkinnedHitboxes.Cast(body, (at - body).normalized, Mathf.Max(0.1f, (at - body).magnitude - 0.5f), transform, tvTarget != null ? tvTarget.transform : target != null ? target.transform : null, out _, 0.25f);
+            var body = feet + Vector3.up;
+            var who = tvTarget != null ? tvTarget : target;
+            // as high as they stand, but not through the ceiling
+            var roof = SkinnedHitboxes.Cast(body + Vector3.up * 0.3f, Vector3.up, 8f, transform, who != null ? who.transform : null, out var ceiling) ? ceiling.point.y : body.y + 8f;
+            var top = Mathf.Clamp(feet.y, from.y + 0.1f, Mathf.Max(from.y + 0.1f, roof - TvBodyHeight - 0.1f));
+            for (lower = 0f; lower < 1.1f; lower += 0.35f)
+            {
+                height = top - lower;
+                if (lower > 0f && height < from.y + 0.1f) break;
+                if (TvFlightOpen(from, body, height)) return true;
+            }
+            height = top;
+            lower = 0f;
+            return false;
+        }
+
+        // The very test of the flight (ServerTickTvLeap), all the way until it reaches them.
+        private bool TvFlightOpen(Vector3 from, Vector3 body, float height)
+        {
+            var way = Flat(body - from);
+            var distance = way.magnitude;
+            if (distance < 0.05f) return true;
+            way /= distance;
+            for (var gone = 0f; gone < distance - TvLeapReach; gone += 0.2f)
+            {
+                var at = from + way * gone;
+                at.y = Mathf.Lerp(from.y, height, Mathf.Sin(gone / distance * Mathf.PI * 0.5f));
+                if (TvFlightBlocked(at, way, out _)) return false;
+            }
+            return true;
         }
 
         private void ServerTickBackOff()
@@ -465,9 +515,7 @@ namespace CoOpHorror.Gameplay
             tvWay = Flat(body - leapFrom);
             var distance = tvWay.magnitude;
             tvWay = distance > 0.05f ? tvWay / distance : Flat(transform.forward).normalized;
-            // as high as they stand, but not through the ceiling
-            var roof = SkinnedHitboxes.Cast(body + Vector3.up * 0.3f, Vector3.up, 8f, transform, tvTarget.transform, out var ceiling) ? ceiling.point.y : body.y + 8f;
-            var height = Mathf.Clamp(feet.y, leapFrom.y + 0.1f, Mathf.Max(leapFrom.y + 0.1f, roof - TvBodyHeight - 0.1f));
+            TvFlight(leapFrom, feet, out var height, out _);
             leapOver = new Vector3(body.x, height, body.z);
             leapTo = leapFrom;
             // down past them if there is floor there, otherwise beside whatever they stand on
@@ -522,7 +570,7 @@ namespace CoOpHorror.Gameplay
             }
             // a wall, or a cupboard at the height of its body: it smashes into it and drops
             var step = Flat(at - transform.position);
-            if (!tvLandHard && t < leapRise && step.sqrMagnitude > 1e-6f && TvFlightBlocked(step.normalized, out var into))
+            if (!tvLandHard && t < leapRise && step.sqrMagnitude > 1e-6f && TvFlightBlocked(transform.position, step.normalized, out var into))
             {
                 tvLandHard = true;
                 // dazed only when it missed: most furniture stands against a wall, and a hit would always end in one
@@ -602,10 +650,10 @@ namespace CoOpHorror.Gameplay
             return any;
         }
 
-        private bool TvFlightBlocked(Vector3 way, out Collider into)
+        private bool TvFlightBlocked(Vector3 at, Vector3 way, out Collider into)
         {
             into = null;
-            var from = transform.position + Vector3.up * (TvBodyMiddle + 0.15f);
+            var from = at + Vector3.up * (TvBodyMiddle + 0.15f);
             var count = Physics.SphereCastNonAlloc(from, 0.3f, way, CastHits, 0.65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (var i = 0; i < count; i++)
             {

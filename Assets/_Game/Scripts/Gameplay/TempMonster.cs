@@ -407,6 +407,10 @@ namespace CoOpHorror.Gameplay
             nextRepath = 0f;
         }
 
+        // What it looks for: the middle of the (crouched) body. The root sits about 1 m above the feet.
+        private static Vector3 SightPoint(PlayerHealth p, bool crouched) =>
+            p.transform.position + Vector3.up * (-1f + (crouched ? 0.35f : 0.75f) * FirstPersonController.BodyScale);
+
         // Sight: line of sight to the player's body, inside its view cone (or right next to it). While it is
         // already chasing someone it keeps track of them outside the cone too, unless they crouch: ducking out
         // of its view or slipping behind a shelf makes it lose them after LoseHiddenAfter. "hidden" reports
@@ -427,8 +431,7 @@ namespace CoOpHorror.Gameplay
                 if (p == null || !p.IsSpawned || p.IsDead.Value) continue;
                 p.TryGetComponent<FirstPersonController>(out var playerBody);
                 var crouched = playerBody != null && playerBody.IsSpawned && playerBody.Crouched.Value;
-                // Root sits about 1 m above the feet; aim at the middle of the (crouched) body.
-                var look = p.transform.position + Vector3.up * (crouched ? -1f + 0.35f * FirstPersonController.BodyScale : -1f + 0.75f * FirstPersonController.BodyScale);
+                var look = SightPoint(p, crouched);
                 var distance = (look - eye).sqrMagnitude;
                 var isTarget = p == target;
                 // A persistent hunter (the fan) keeps its target beyond its sight range until they really hide.
