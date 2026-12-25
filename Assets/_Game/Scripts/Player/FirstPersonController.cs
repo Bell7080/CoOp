@@ -31,21 +31,26 @@ namespace CoOpHorror.Player
         public const float StaminaRegenDelay = 1.6f;
         public const float StaminaResume = 0.35f;   // after running dry, wait until this share of the max is back
         public const float CrouchSpeed = 1.0f;
-        public const float StandHeight = 1.5f;      // CharacterController; the root sits 1 m above the feet
-        public const float StandCenterY = -0.25f;
-        public const float CrouchHeight = 0.54f;
-        public const float CrouchCenterY = -0.73f; // keep the feet at root Y - 1
-        public const float StandEyeY = 0.25f;
-        public const float CrouchEyeY = -0.57f;
+        // How big the mole is next to its model as made (2026-12-24, 우성: too big for the map, it got stuck and
+        // players kept bumping into each other). The body, its hulls, the capsule, the eyes and the leaning all
+        // follow this one number (PlayerAvatarVisual scales the model); the root stays 1 m above the feet.
+        public const float BodyScale = 0.75f;
+        public const float StandHeight = 1.5f * BodyScale;      // CharacterController; the root sits 1 m above the feet
+        public const float StandCenterY = -1f + StandHeight / 2f; // keep the feet at root Y - 1
+        public const float StandRadius = 0.42f * BodyScale;
+        public const float CrouchHeight = 0.54f * BodyScale;
+        public const float CrouchCenterY = -1f + CrouchHeight / 2f;
+        public const float StandEyeY = -1f + 1.25f * BodyScale;
+        public const float CrouchEyeY = -1f + 0.43f * BodyScale;
         public const float CoyoteTime = 0.12f;
         public const float JumpBufferTime = 0.14f;
-        public const float CrouchRadius = 0.24f;
+        public const float CrouchRadius = 0.24f * BodyScale;
         // Squashed flat (2026-12-06, 우성: crawl under beds and hide): crouched against a gap too low for the crouch
         // (a bed, a low cabinet), the squishy body flattens out and squeezes in; it stays flat while the gap is low.
-        public const float FlatHeight = 0.26f;
-        public const float FlatRadius = 0.13f;
+        public const float FlatHeight = 0.26f * BodyScale;
+        public const float FlatRadius = 0.13f * BodyScale;
         public const float FlatCenterY = -1f + FlatHeight / 2f + 0.01f;
-        public const float FlatEyeY = -0.82f;
+        public const float FlatEyeY = -1f + 0.18f * BodyScale;
         public const float FlatSpeed = 0.7f;
         // First person looks from just in front of the mole's face (yaw only, not pitched), so looking down
         // you see your own whole body - snout, nose, belly, arms, feet - instead of seeing out of the inside of
@@ -179,7 +184,9 @@ namespace CoOpHorror.Player
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
-            standingRadius = controller.radius;
+            controller.radius = standingRadius = StandRadius;
+            controller.height = StandHeight;
+            controller.center = new Vector3(0f, StandCenterY, 0f);
             controller.skinWidth = Mathf.Max(controller.skinWidth, 0.026f);
             if (GetComponent<PlayerFoley>() == null) gameObject.AddComponent<PlayerFoley>();
             health = GetComponent<PlayerHealth>();
@@ -273,13 +280,13 @@ namespace CoOpHorror.Player
             bobApplied = new Vector3(side * Mathf.Lerp(0.012f, 0.02f, run), (lift - 0.5f) * height - kick * 0.012f, 0f) * bobAmount;
             // roll with the sway and a little nod down on each running footfall
             var nod = noseForShift != null ? noseForShift.RecoilNod * 2.6f : 0f; // the nose popping off something
-            // out of breath the view heaves a little; limping, it sinks onto the bad leg; leaning, it tips along
+            // out of breath the view heaves, barely; limping, it sinks onto the bad leg; leaning, it tips along
             pantSway = Mathf.MoveTowards(pantSway, Panting.Value ? 1f : 0f, Time.deltaTime * 1.5f);
             var heave = pantSway * Mathf.Sin(Time.time * 2f * Mathf.PI / PantEvery);
             var limp = Limping ? Mathf.Max(0f, -side) * Mathf.Clamp01(bobAmount * 2f) : 0f;
-            bobApplied += new Vector3(0f, heave * 0.008f - limp * 0.035f, 0f);
-            bobTiltApplied = Quaternion.Euler(kick * 0.9f - nod + heave * 0.7f, 0f, side * Mathf.Lerp(0.15f, 0.8f, run) * bobAmount
-                + pantSway * Mathf.Sin(Time.time * 1.9f) * 0.6f + limp * 1.6f - LeanAngle * 0.35f);
+            bobApplied += new Vector3(0f, heave * 0.003f - limp * 0.035f, 0f);
+            bobTiltApplied = Quaternion.Euler(kick * 0.9f - nod + heave * 0.25f, 0f, side * Mathf.Lerp(0.15f, 0.8f, run) * bobAmount
+                + pantSway * Mathf.Sin(Time.time * 1.9f) * 0.2f + limp * 1.6f - LeanAngle * 0.35f);
             // out in front of the face, level whatever the pitch (scaled with the crouch squash of the body)
             if (faceVisual == null) faceVisual = GetComponent<PlayerAvatarVisual>();
             var squash = faceVisual != null && faceVisual.BodyRoot != null ? faceVisual.BodyRoot.localScale.z : 1f;
@@ -635,7 +642,7 @@ namespace CoOpHorror.Player
             {
                 var target = Living[((spectateIndex % Living.Count) + Living.Count) % Living.Count];
                 SpectatingClient = target.OwnerClientId;
-                focus = target.transform.position + Vector3.up * 0.7f;
+                focus = target.transform.position + Vector3.up * 0.3f;
                 back = -target.transform.forward;
             }
             else

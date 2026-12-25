@@ -428,7 +428,7 @@ namespace CoOpHorror.Gameplay
                 p.TryGetComponent<FirstPersonController>(out var playerBody);
                 var crouched = playerBody != null && playerBody.IsSpawned && playerBody.Crouched.Value;
                 // Root sits about 1 m above the feet; aim at the middle of the (crouched) body.
-                var look = p.transform.position + Vector3.up * (crouched ? -0.65f : -0.25f);
+                var look = p.transform.position + Vector3.up * (crouched ? -1f + 0.35f * FirstPersonController.BodyScale : -1f + 0.75f * FirstPersonController.BodyScale);
                 var distance = (look - eye).sqrMagnitude;
                 var isTarget = p == target;
                 // A persistent hunter (the fan) keeps its target beyond its sight range until they really hide.

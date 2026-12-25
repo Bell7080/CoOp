@@ -27,7 +27,6 @@ namespace CoOpHorror.UI
     public sealed partial class PlayerMapView : MonoBehaviour
     {
         private const int ScreenWidth = 640, ScreenHeight = 480;
-        private const float BezelWidth = 720f, BezelHeight = 640f;
         private const float PixelsPerMeter = 12f;
         private const float LineWidth = 3f;
         private const float Grid = 0.25f;          // outline resolution (m)
@@ -73,7 +72,8 @@ namespace CoOpHorror.UI
         private RenderTexture texture;
         private RectTransform turn, map;
         private Image me;
-        private Image led;
+        private Text north;
+        private const int Sharp = 2;             // the map texture's pixels per canvas unit
         private readonly RectTransform[] floors = new RectTransform[2];
         private readonly Dictionary<int, Group> rooms = new();          // floor 1, by room index
         private readonly Dictionary<long, Group> decks = new();         // floor 2, room * 64 + deck
@@ -92,7 +92,7 @@ namespace CoOpHorror.UI
         private int currentRoom = -1, currentDeck = -1, playerFloor, shownFloor;
         private bool inShip;
 
-        private static Sprite arrow, diamond, white, rounded, circle;
+        private static Sprite arrow, diamond, white, rounded, circle, gridTile, ringSprite, coneSprite;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -114,6 +114,7 @@ namespace CoOpHorror.UI
         {
             if (instance == this) instance = null;
             if (texture != null) { texture.Release(); Destroy(texture); }
+            if (padTexture != null) { padTexture.Release(); Destroy(padTexture); }
         }
 
         private void SetShown(bool shown)
@@ -121,6 +122,7 @@ namespace CoOpHorror.UI
             canvas.enabled = shown;
             mapCanvas.enabled = shown;
             mapCamera.enabled = shown;
+            padCamera.enabled = shown;
         }
 
         private void Update()
@@ -157,21 +159,32 @@ namespace CoOpHorror.UI
             if (hold != open)
             {
                 open = hold;
-                SetShown(open);
                 if (open)
                 {
                     if (dirty) Rebuild(plan);
+                    TintPaws();
                     ProtoAudio.Play(ProtoSound.Click, health.transform.position, 0.25f);
                 }
             }
-            if (!open) { UpdatePointer(); return; }
-            if (dirty) Rebuild(plan);
-
-            shownFloor = hasUpper ? playerFloor : 0;   // the page follows the player up and down, nothing to pick
+            // the pad swings up while held and back down after; it is drawn until it is all the way down
             var cam = Camera.main;
-            Refresh(health.transform.position, cam != null ? cam.transform.eulerAngles.y : health.transform.eulerAngles.y);
+            if (!alive) raise = 0f;
+            if (open || raise > 0f)
+            {
+                if (!shownNow) { shownNow = true; SetShown(true); hasLast = false; }
+                if (dirty) Rebuild(plan);
+                var yaw = cam != null ? cam.transform.eulerAngles.y : health.transform.eulerAngles.y;
+                var pitch = cam != null ? cam.transform.eulerAngles.x : 0f;
+                ResizePad(Screen.width, Screen.height);
+                UpdatePad(open, health.transform.position, yaw, pitch, cam != null ? cam.fieldOfView : 75f);
+                shownFloor = hasUpper ? playerFloor : 0;   // the page follows the player up and down, nothing to pick
+                Refresh(health.transform.position, yaw);
+            }
+            if (shownNow && !open && raise <= 0f) { shownNow = false; SetShown(false); }
             UpdatePointer();
         }
+
+        private bool shownNow;
 
         // ---------- development capture (Editor/_MapCapture.cs) ----------
 
@@ -189,6 +202,10 @@ namespace CoOpHorror.UI
             view.canvas.worldCamera = target;
             view.canvas.planeDistance = 1f;
             view.SetShown(true);
+            var size = target.targetTexture != null ? new Vector2Int(target.targetTexture.width, target.targetTexture.height) : new Vector2Int(Screen.width, Screen.height);
+            view.ResizePad(size.x, size.y);
+            view.raise = 1f;
+            view.PosePad(1f, Vector2.zero, Vector2.zero);
             view.trackedPlan = plan;
             view.visited.Clear();
             view.visitedDecks.Clear();
@@ -254,6 +271,9 @@ namespace CoOpHorror.UI
 
             // the map turns so the player faces up, and slides so they sit in the middle
             turn.localRotation = Quaternion.Euler(0f, 0f, yaw);
+            var northAt = Quaternion.Euler(0f, 0f, yaw) * Vector2.up;
+            var toRim = Mathf.Min((ScreenWidth / 2f - 26f) / Mathf.Max(Mathf.Abs(northAt.x), 0.001f), (ScreenHeight / 2f - 26f) / Mathf.Max(Mathf.Abs(northAt.y), 0.001f));
+            north.rectTransform.anchoredPosition = northAt * toRim;
             map.anchoredPosition = -ToUi(position.x, position.z);
             var upright = Quaternion.Euler(0f, 0f, -yaw);
 
@@ -336,7 +356,7 @@ namespace CoOpHorror.UI
             DrawTeamMarks(upright, pulse);
 
             me.color = playerFloor == shownFloor ? Color.white : new Color(1f, 1f, 1f, 0.35f);
-            led.color = new Color(1f, 0.15f, 0.1f, Mathf.PingPong(Time.unscaledTime * 1.5f, 1f) > 0.5f ? 1f : 0.35f);
+            SetLed(new Color(1f, 0.15f, 0.1f, Mathf.PingPong(Time.unscaledTime * 1.5f, 1f) > 0.5f ? 1f : 0.35f));
         }
 
         // state: 1 been there, 2 standing in it now
@@ -350,7 +370,7 @@ namespace CoOpHorror.UI
             }
             else
             {
-                fill = state == 2 ? new Color(0.3f, 1f, 0.45f, 0.5f * pulse) : new Color(0.3f, 1f, 0.45f, 0f);
+                fill = state == 2 ? new Color(0.3f, 1f, 0.45f, 0.4f * pulse) : new Color(0.3f, 1f, 0.45f, 0.022f);
                 edge = state == 2 ? Bright : Line;
             }
             foreach (var image in view.Fills) image.color = fill;
@@ -588,7 +608,7 @@ namespace CoOpHorror.UI
 
         private void AddUnknown(RectTransform parent, Vector3 at, int from, long to, bool deck)
         {
-            var text = MakeText("Unknown", parent, 24, TextAnchor.MiddleCenter);
+            var text = MakeText("Unknown", parent, 26, TextAnchor.MiddleCenter);
             text.text = GameText.Get("map.unknown");
             text.rectTransform.anchoredPosition = ToUi(at.x, at.z);
             text.rectTransform.sizeDelta = new Vector2(30f, 30f);
@@ -647,13 +667,14 @@ namespace CoOpHorror.UI
 
         // ---------- frame ----------
 
-        // Two canvases: the map itself, drawn by its own camera into a texture; and the handheld monitor on the
-        // screen (plastic bezel, knobs, a blinking lamp) that shows that texture through the camcorder shader.
+        // The map itself is a canvas drawn by its own camera into a texture; that texture is the screen of the
+        // handheld pad (PlayerMapView.Pad.cs), shown through the camcorder shader.
         private void BuildFrame()
         {
             MakeSprites();
 
-            texture = new RenderTexture(ScreenWidth, ScreenHeight, 0, RenderTextureFormat.ARGB32) { name = "PlayerMap", filterMode = FilterMode.Bilinear };
+            // drawn at twice the canvas size, smoothed, so turned lines and small writing stay clean on the pad
+            texture = new RenderTexture(ScreenWidth * Sharp, ScreenHeight * Sharp, 0, RenderTextureFormat.ARGB32) { name = "PlayerMap", filterMode = FilterMode.Bilinear, antiAliasing = 4 };
             var camGo = new GameObject("PlayerMapCamera");
             camGo.transform.SetParent(transform, false);
             camGo.transform.position = new Vector3(0f, -5000f, 0f);
@@ -669,6 +690,9 @@ namespace CoOpHorror.UI
             var data = mapCamera.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = false;
             data.renderShadows = false;
+            // the plain renderer (no PS1 screen pass, no SSAO), as the CCTV feeds use
+            if (UniversalRenderPipeline.asset != null && UniversalRenderPipeline.asset.rendererDataList.Length > CctvView.CctvRendererIndex)
+                data.SetRenderer(CctvView.CctvRendererIndex);
 
             var mapGo = new GameObject("PlayerMapCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             mapGo.layer = MapLayer;
@@ -677,86 +701,42 @@ namespace CoOpHorror.UI
             mapCanvas.renderMode = RenderMode.ScreenSpaceCamera;
             mapCanvas.worldCamera = mapCamera;
             mapCanvas.planeDistance = 1f;
-            mapGo.GetComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            var mapScaler = mapGo.GetComponent<CanvasScaler>();
+            mapScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            mapScaler.scaleFactor = Sharp;
             var screen = (RectTransform)mapGo.transform;
             turn = MakeRect("Turn", screen);
             map = MakeRect("Map", turn);
+            // a faint survey grid in the building's own 5 m cells, turning with the map
+            var grid = MakeImage("Grid", map, gridTile);
+            grid.type = Image.Type.Tiled;
+            grid.rectTransform.sizeDelta = new Vector2(6000f, 6000f);
+            grid.color = new Color(0.35f, 1f, 0.5f, 0.035f);
+            // range rings round the player (10 m and 20 m), still
+            foreach (var metres in new[] { 10f, 20f })
+            {
+                var ring = MakeImage("Range", screen, ringSprite);
+                ring.rectTransform.sizeDelta = Vector2.one * metres * 2f * PixelsPerMeter;
+                ring.color = new Color(0.35f, 1f, 0.5f, 0.05f);
+            }
+            // what the player looks at: a soft wedge ahead of the arrow
+            var cone = MakeImage("Sight", screen, coneSprite);
+            cone.rectTransform.pivot = new Vector2(0.5f, 0f);
+            cone.rectTransform.sizeDelta = new Vector2(150f, 110f);
+            cone.color = new Color(0.55f, 1f, 0.65f, 0.09f);
             var glow = MakeImage("Glow", screen, RadarDisplay.Ping);
-            glow.rectTransform.sizeDelta = new Vector2(170f, 170f);
-            glow.color = new Color(0.35f, 1f, 0.5f, 0.18f);
+            glow.rectTransform.sizeDelta = new Vector2(90f, 90f);
+            glow.color = new Color(0.35f, 1f, 0.5f, 0.16f);
             me = MakeImage("Me", screen, arrow);
-            me.rectTransform.sizeDelta = new Vector2(20f, 20f);
+            me.rectTransform.sizeDelta = new Vector2(22f, 22f);
+            // north, on the rim, going round as the player turns
+            north = MakeText("North", screen, 26, TextAnchor.MiddleCenter);
+            north.text = GameText.Get("map.north");
+            north.rectTransform.sizeDelta = new Vector2(30f, 30f);
             BuildPointer(screen);
             SetLayer(mapGo.transform, MapLayer);
 
-            var go = new GameObject("PlayerMapMonitor", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            go.transform.SetParent(transform, false);
-            canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 30;
-            var scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            // the plastic case: dark olive, lighter top edge, a thicker chin with two knobs and a lamp
-            var shell = MakeImage("Case", (RectTransform)go.transform, rounded);
-            shell.type = Image.Type.Sliced;
-            shell.color = new Color(0.16f, 0.2f, 0.15f, 1f);
-            shell.rectTransform.sizeDelta = new Vector2(BezelWidth, BezelHeight);
-            shell.rectTransform.anchoredPosition = new Vector2(0f, -20f);
-            var face = MakeImage("Face", shell.rectTransform, rounded);
-            face.type = Image.Type.Sliced;
-            face.color = new Color(0.1f, 0.13f, 0.095f, 1f);
-            face.rectTransform.sizeDelta = new Vector2(BezelWidth - 16f, BezelHeight - 16f);
-            face.rectTransform.anchoredPosition = new Vector2(0f, -3f);
-            var well = MakeImage("ScreenWell", face.rectTransform, rounded);
-            well.type = Image.Type.Sliced;
-            well.color = new Color(0.02f, 0.03f, 0.02f, 1f);
-            well.rectTransform.sizeDelta = new Vector2(ScreenWidth + 20f, ScreenHeight + 20f);
-            well.rectTransform.anchoredPosition = new Vector2(0f, 52f);
-
-            var shown = new GameObject("Screen", typeof(RectTransform), typeof(RawImage));
-            var shownRect = (RectTransform)shown.transform;
-            shownRect.SetParent(well.rectTransform, false);
-            shownRect.sizeDelta = new Vector2(ScreenWidth, ScreenHeight);
-            var raw = shown.GetComponent<RawImage>();
-            raw.texture = texture;
-            raw.raycastTarget = false;
-            var shader = Resources.Load<Shader>("MapCamcorder");
-            if (shader != null) raw.material = new Material(shader);
-
-            var chinY = -(BezelHeight - 16f) / 2f + 46f;
-            Knob(face.rectTransform, new Vector2(-BezelWidth / 2f + 80f, chinY));
-            Knob(face.rectTransform, new Vector2(BezelWidth / 2f - 80f, chinY));
-            for (var n = 0; n < 5; n++)
-            {
-                var slot = MakeImage("Grille", face.rectTransform, white);
-                slot.color = new Color(0.04f, 0.05f, 0.04f, 1f);
-                slot.rectTransform.sizeDelta = new Vector2(150f, 3f);
-                slot.rectTransform.anchoredPosition = new Vector2(0f, chinY + 14f - n * 7f);
-            }
-            led = MakeImage("Lamp", face.rectTransform, circle);
-            led.rectTransform.sizeDelta = new Vector2(12f, 12f);
-            led.rectTransform.anchoredPosition = new Vector2(-BezelWidth / 2f + 140f, chinY);
-            var halo = MakeImage("LampGlow", led.rectTransform, RadarDisplay.Ping);
-            halo.rectTransform.sizeDelta = new Vector2(34f, 34f);
-            halo.color = new Color(1f, 0.2f, 0.1f, 0.35f);
-        }
-
-        private static void Knob(RectTransform parent, Vector2 at)
-        {
-            var ring = MakeImage("Knob", parent, circle);
-            ring.color = new Color(0.22f, 0.27f, 0.2f, 1f);
-            ring.rectTransform.sizeDelta = new Vector2(54f, 54f);
-            ring.rectTransform.anchoredPosition = at;
-            var cap = MakeImage("Cap", ring.rectTransform, circle);
-            cap.color = new Color(0.08f, 0.1f, 0.075f, 1f);
-            cap.rectTransform.sizeDelta = new Vector2(40f, 40f);
-            var mark = MakeImage("Mark", cap.rectTransform, white);
-            mark.color = new Color(0.5f, 0.6f, 0.45f, 1f);
-            mark.rectTransform.sizeDelta = new Vector2(3f, 14f);
-            mark.rectTransform.anchoredPosition = new Vector2(0f, 11f);
+            BuildPad();
         }
 
         private static void SetLayer(Transform t, int layer)
@@ -855,6 +835,47 @@ namespace CoOpHorror.UI
                 var v = (y - 15.5f) / 15.5f;
                 return v < 0.9f && v > -0.8f && Mathf.Abs(u) < (0.9f - v) * 0.5f;
             });
+            if (gridTile == null)
+            {
+                // one 5 m cell of the grid (60 canvas units): a line along its bottom and left
+                var size = Mathf.RoundToInt(MapPlan.Cell * PixelsPerMeter);
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+                for (var y = 0; y < size; y++)
+                    for (var x = 0; x < size; x++)
+                        tex.SetPixel(x, y, x == 0 || y == 0 ? Color.white : Color.clear);
+                tex.Apply(false, true);
+                gridTile = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.zero, 100f, 0, SpriteMeshType.FullRect);
+            }
+            if (ringSprite == null)
+            {
+                const int size = 256;
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+                for (var y = 0; y < size; y++)
+                    for (var x = 0; x < size; x++)
+                    {
+                        var d = new Vector2(x + 0.5f - size / 2f, y + 0.5f - size / 2f).magnitude;
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(1.6f - Mathf.Abs(d - (size / 2f - 2f)))));
+                    }
+                tex.Apply(false, true);
+                ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f);
+            }
+            if (coneSprite == null)
+            {
+                // a 75 degree wedge from the bottom middle, fading out with distance
+                const int w = 128, h = 96;
+                var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+                for (var y = 0; y < h; y++)
+                    for (var x = 0; x < w; x++)
+                    {
+                        var v = new Vector2(x + 0.5f - w / 2f, y + 0.5f);
+                        var angle = Mathf.Abs(Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg);
+                        var edge = Mathf.Clamp01((37.5f - angle) / 6f);
+                        var fade = Mathf.Clamp01(1f - v.magnitude / h);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, edge * fade * fade));
+                    }
+                tex.Apply(false, true);
+                coneSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0f));
+            }
             if (diamond == null) diamond = Shape(16, (x, y) => Mathf.Abs(x - 7.5f) + Mathf.Abs(y - 7.5f) < 7.5f);
         }
 

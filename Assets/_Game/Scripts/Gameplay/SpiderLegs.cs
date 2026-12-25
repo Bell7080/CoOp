@@ -390,7 +390,7 @@ namespace CoOpHorror.Gameplay
             }
             var local = (outward + sideways * (0.2f * wiggle) + Vector3.down * (GripDown + 0.1f * Mathf.Abs(wiggle))).normalized;
             var direction = frame.TransformDirection(local).normalized;
-            const float radius = 0.2f;
+            const float radius = 0.2f * CoOpHorror.Player.FirstPersonController.BodyScale;
             var skull = frame.position + frame.up * (TempMonster.ClingSink - radius);
             normal = direction;
             return skull + direction * (radius + ClawGap);

@@ -305,6 +305,7 @@ namespace CoOpHorror.Localization
             // Stage maps (Docs/MAP_GENERATION.md)
             ["map.banner"] = "{0} · 레벨 {1}",
             ["map.unknown"] = "?",
+            ["map.north"] = "N",
             ["map.country.Korea"] = "한국",
             ["map.country.Japan"] = "일본",
             ["map.country.China"] = "중국",

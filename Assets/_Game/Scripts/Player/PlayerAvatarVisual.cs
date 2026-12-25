@@ -48,6 +48,7 @@ namespace CoOpHorror.Player
         {
             block = new MaterialPropertyBlock();
             motor = GetComponent<FirstPersonController>();
+            if (BodyRoot != null) BodyRoot.localScale = squash * FirstPersonController.BodyScale;
             lastPosition = transform.position;
             var outline = GetComponent<CharacterOutline>();
             if (outline == null) outline = gameObject.AddComponent<CharacterOutline>(); // optional look, F2
@@ -172,7 +173,7 @@ namespace CoOpHorror.Player
                 target = new Vector3(1f - stretch * 0.5f - wobble + jolt, 1f + stretch + wobble - jolt, 1f - stretch * 0.5f - wobble + jolt);
             }
             squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, 0.05f, 40f, dt);
-            BodyRoot.localScale = squash;
+            BodyRoot.localScale = squash * FirstPersonController.BodyScale;
 
             // No lean from moving (2026-12-09): the model stays upright as modelled; only crouching squeezes it.
             // (v0.27: it tips over its feet to lean round a corner, and sinks onto the bad leg when badly hurt)

@@ -143,57 +143,70 @@ namespace CoOpHorror.Editor
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
-        // The discharged body: a server-simulated physics object that can be hit (revive) or carried.
+        // Only the corpse (its melted model and jelly bones), then its hulls.
+        [MenuItem("CoOp/Setup/Rebuild ElecMole corpse prefab")]
+        public static void RebuildCorpsePrefab()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
+            Materials.Clear();
+            // the welded meshes the player prefab already uses: welding again would replace them under it
+            weldedBody = AssetDatabase.LoadAssetAtPath<Mesh>(WeldedBodyPath);
+            weldedNose = AssetDatabase.LoadAssetAtPath<Mesh>(WeldedNosePath);
+            var corpse = BuildCorpsePrefab();
+            foreach (var smr in corpse.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (smr.name != "MoleBlush") ElecMoleHitboxes.BakeSkinned(smr);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ElecMole] Corpse prefab rebuilt");
+        }
+
+        // The discharged body: a server-simulated physics object that can be hit (revive) or carried. An existing
+        // prefab is opened and only its model replaced, so its network identity (GlobalObjectIdHash) stays.
         private static GameObject BuildCorpsePrefab()
         {
-            var root = new GameObject("PlayerCorpse");
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(CorpsePrefabPath) != null;
+            var root = existing ? PrefabUtility.LoadPrefabContents(CorpsePrefabPath) : new GameObject("PlayerCorpse");
             try
             {
-                root.AddComponent<NetworkObject>();
-                var body = root.AddComponent<Rigidbody>();
+                if (!existing)
+                {
+                    root.AddComponent<NetworkObject>();
+                    root.AddComponent<Rigidbody>();
+                    root.AddComponent<BoxCollider>();
+                    AddPhysicsSync(root);
+                    root.AddComponent<Corpse>();
+                }
+                var body = root.GetComponent<Rigidbody>();
                 body.mass = 25f;
                 body.linearDamping = 0.3f;
                 body.angularDamping = 1.5f;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                // A low, wide lump: you trip over it and have to step around it.
-                var box = root.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, 0.17f, 0f);
-                box.size = new Vector3(1.4f, 0.34f, 1.4f);
-                AddPhysicsSync(root);
-                var corpse = root.AddComponent<Corpse>();
+                // A low, wide lump: you trip over it and have to step around it. (Gone at runtime: Corpse uses hulls.)
+                var box = root.GetComponent<BoxCollider>();
+                box.center = new Vector3(0f, 0.14f, 0f);
+                box.size = new Vector3(1.05f, 0.28f, 1.05f);
+                var corpse = root.GetComponent<Corpse>();
                 corpse.Weight = 1;
-                // The player's own mole, flattened into a bloody puddle on the floor.
+                for (var i = root.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
+                corpse.BodyRenderer = corpse.HeadRenderer = null;
+                corpse.Blood = null;
+                corpse.Jelly = Array.Empty<Transform>();
+                // The player's own mole, melted into a lump of slime (ElecMoleMelt).
                 var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterFbx("MoleAlien"));
-                if (source != null)
-                {
-                    var mole = (GameObject)PrefabUtility.InstantiatePrefab(source);
-                    mole.transform.SetParent(root.transform, false);
-                    mole.transform.localPosition = new Vector3(0f, 0.02f, 0f);
-                    mole.transform.localRotation = Quaternion.Euler(0f, 25f, 0f);
-                    mole.transform.localScale = new Vector3(1.25f, 0.42f, 1.2f); // Corpse flops it from here
-                    var animator = mole.GetComponent<Animator>();
-                    if (animator != null) Object.DestroyImmediate(animator);
-                    WeldNose(mole.transform);
-                    PaintBlushOnSkin(mole); // the cheek blush on the skin, as on the living mole
-                    var material = CharacterMaterial("MoleAlien", Color.white);
-                    foreach (var r in mole.GetComponentsInChildren<Renderer>())
-                    {
-                        r.sharedMaterial = r.name == "MoleBlush" ? BlushMaterial() : material;
-                        if (r.name == "MoleAlien") corpse.BodyRenderer = r;
-                        if (r.name == "MoleNose") corpse.HeadRenderer = r;
-                    }
-                    corpse.Model = mole.transform;
-                    // the blood is spilled at runtime as its own object (CorpseBleed -> BloodPool), not a flat decal
-                }
+                if (source != null) MeltMole(root, corpse, source);
                 else
                 {
                     var skin = Mat("CorpseSkin", new Color(0.2f, 0.21f, 0.23f));
+                    corpse.Model = null;
                     corpse.BodyRenderer = Shape(root.transform, "Body", PrimitiveType.Sphere, new Vector3(0f, 0.15f, 0f), Vector3.zero, new Vector3(1.2f, 0.3f, 1.2f), skin).GetComponent<Renderer>();
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(CorpsePrefabPath));
                 return PrefabUtility.SaveAsPrefabAsset(root, CorpsePrefabPath);
             }
-            finally { Object.DestroyImmediate(root); }
+            finally
+            {
+                if (existing) PrefabUtility.UnloadPrefabContents(root);
+                else Object.DestroyImmediate(root);
+            }
         }
 
         private static NetworkPrefabsList RegisterNetworkPrefab(GameObject prefab)

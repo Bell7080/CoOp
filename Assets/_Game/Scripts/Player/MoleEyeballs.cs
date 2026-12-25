@@ -233,7 +233,7 @@ namespace CoOpHorror.Player
                 bulb.enabled = lit > 0.01f;
                 if (bulb.enabled)
                 {
-                    bulb.transform.position = EyesMiddle() + transform.forward * 0.3f + transform.up * 0.12f;   // ahead of the face, over the nose
+                    bulb.transform.position = EyesMiddle() + (transform.forward * 0.3f + transform.up * 0.12f) * FirstPersonController.BodyScale;   // ahead of the face, over the nose
                     bulb.color = Color.Lerp(TorchGlow, BlissGlow, blissAmount);
                     bulb.range = BulbRange * Mathf.Lerp(1f, 1.5f, blissAmount);
                     bulb.intensity = BulbIntensity * Mathf.Max(torchAmount, blissAmount * 2.2f * flicker);

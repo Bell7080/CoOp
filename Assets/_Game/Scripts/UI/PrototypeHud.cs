@@ -34,6 +34,7 @@ namespace CoOpHorror.UI
         // health / stamina (top-left)
         private RectTransform healthGroup, staminaGroup;
         private RollingNumber healthNumber, staminaNumber;
+        private float staminaWas, staminaFilledAt = -10f, staminaDim = 1f;
         private Text healthMax, staminaMax;
         private Image[] healthIcon, staminaIcon;
         private float healthShown = -1f, hurt, hurtAge, lastHp = -1f;
@@ -270,9 +271,16 @@ namespace CoOpHorror.UI
             var capText = "/" + Mathf.RoundToInt(staminaCap);
             if (staminaMax.text != capText) staminaMax.text = capText;
             var tired = motor != null && motor.Exhausted;
-            var green = tired ? Color.Lerp(StaminaGreen, new Color(1f, 0.5f, 0.2f), 0.6f + 0.4f * Mathf.PingPong(Time.time * 3f, 1f)) : StaminaGreen;
+            // Coming back it stays quiet (2026-12-24, 우성): dimmed, one plain step per point, no rolling digits, and
+            // out of breath a still orange instead of a blinking one. Only spending it rolls.
+            var filling = stamina > staminaWas + 0.0001f;
+            if (filling) staminaFilledAt = Time.time;
+            staminaWas = stamina;
+            var recovering = stamina < staminaCap && Time.time - staminaFilledAt < 0.25f;
+            staminaDim = Mathf.MoveTowards(staminaDim, recovering ? 0.55f : 1f, Time.deltaTime * 1.5f);
+            var green = Dim(tired ? Color.Lerp(StaminaGreen, new Color(1f, 0.5f, 0.2f), 0.7f) : StaminaGreen, staminaDim);
             staminaNumber.Color = green;
-            staminaNumber.Show(stamina);
+            staminaNumber.Show(recovering ? Mathf.Floor(stamina) : stamina);
             staminaMax.color = Dim(green, 0.7f);
             foreach (var part in staminaIcon) part.color = green;
         }

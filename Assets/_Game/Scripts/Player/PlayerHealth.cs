@@ -246,7 +246,7 @@ namespace CoOpHorror.Player
             var old = Body;
             if (old != null && old.IsSpawned) old.NetworkObject.Despawn(true);
             // A body that fell out of the world is put back at a spawn slot.
-            var position = fell ? RoomController.PickRespawnPosition(transform) - Vector3.up * 0.6f : transform.position - Vector3.up * 0.55f;
+            var position = fell ? RoomController.PickRespawnPosition(transform) - Vector3.up * 0.6f : transform.position - Vector3.up * 0.65f;
             var go = Instantiate(CorpsePrefab, position, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
             var corpse = go.GetComponent<Corpse>();
             corpse.PlayerObjectId.Value = NetworkObjectId;

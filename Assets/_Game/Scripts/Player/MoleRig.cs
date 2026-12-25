@@ -126,10 +126,10 @@ namespace CoOpHorror.Player
                 bellyGlow.type = LightType.Point;
                 bellyGlow.shadows = LightShadows.None;
                 bellyGlow.color = new Color(0.45f, 1f, 0.9f);
-                bellyGlow.range = 1.9f;
+                bellyGlow.range = 1.9f * FirstPersonController.BodyScale;
             }
             bellyGlow.enabled = belly > 0.02f;
-            bellyGlow.transform.position = spine.position + transform.forward * 0.95f - transform.up * 0.15f; // (in front of it: the skin is lit from outside)
+            bellyGlow.transform.position = spine.position + (transform.forward * 0.95f - transform.up * 0.15f) * FirstPersonController.BodyScale; // (in front of it: the skin is lit from outside)
             bellyGlow.intensity = belly * 1.1f * (0.85f + 0.15f * Mathf.Sin(Time.time * 3.1f));
         }
 
@@ -185,7 +185,7 @@ namespace CoOpHorror.Player
             if (NoseOver.HasValue) control = NoseOver.Value;
             var endDir = (NoseGoal - control).normalized;
             var last = NoseGoal - endDir * tipLength;
-            var leave = start + startDir * 0.12f + transform.forward * 0.26f + Vector3.up * 0.12f;
+            var leave = start + (startDir * 0.12f + transform.forward * 0.26f + Vector3.up * 0.12f) * FirstPersonController.BodyScale;
             var stretch = Mathf.Clamp01((distance / Mathf.Max(0.01f, restLength) - 1f) / 3f);
             for (var i = 0; i < n; i++)
             {
@@ -244,7 +244,7 @@ namespace CoOpHorror.Player
         // narrowing to EyeClearFar a metre out - on the side the nose already is, so it passes around the camera
         // (below it standing, above it crouched) and still reaches its goal. Crouched, the owner's head is hidden,
         // so the nose's root segments (inside the snout) move too.
-        public const float EyeClearNear = 0.3f, EyeClearFar = 0.1f, EyeClearReach = 0.9f;
+        public const float EyeClearNear = 0.3f * FirstPersonController.BodyScale, EyeClearFar = 0.1f * FirstPersonController.BodyScale, EyeClearReach = 0.9f;
         public static Transform OwnerEye;   // the owner's view (null: Camera.main)
 
         private static void KeepClearOfEye(Vector3[] curve, int first, int n)
