@@ -449,7 +449,7 @@ namespace CoOpHorror.Player
             UpdateBreath(hiding, shift && !(noseForShift != null && noseForShift.MayOverload), dt);
             if (hiding) run = false;
             if (TempMonster.LocalWrapped) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); } // (the blanket ghost has them)
-            if (ViewLocked) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); }
+            if (ViewLocked || PlayerItems.LocalRooted) { input = Vector2.zero; run = false; jump = false; ResetJumpGrace(); } // (outlet harpoon, overdrive nozzle)
 
             var cap = StartMaxStamina + Mathf.Max(0f, StaminaBonus.Value);
             if (!Mathf.Approximately(cap, MaxStamina))

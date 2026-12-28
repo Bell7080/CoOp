@@ -13,7 +13,7 @@ namespace CoOpHorror.Gameplay
             ShopGood.HealthBooster, ShopGood.StaminaBooster, ShopGood.BigTank, ShopGood.InsulatingFur, ShopGood.DischargeNose,
             ShopGood.Multimeter, ShopGood.SlotPouch, ShopGood.Turbo, ShopGood.LongNose, ShopGood.MoleEyes, ShopGood.Flashlight,
             ShopGood.CrouchCharge, ShopGood.SprintLegs, ShopGood.RubberSoles, ShopGood.Antenna, ShopGood.StaticFur,
-            ShopGood.NoseToNose, ShopGood.Transformer,
+            ShopGood.NoseToNose, ShopGood.Transformer, ShopGood.HighVoltageNose, ShopGood.LightningReceiver,
         };
 
         // Any peer: what this player has, the dearest first.
@@ -70,7 +70,12 @@ namespace CoOpHorror.Gameplay
             who.ServerClearUpgrades();
             if (!keep.HasValue) return;
             var perk = ShopShelfItem.PerkOf(keep.Value);
-            if (perk.HasValue) { who.ServerAddPerk(perk.Value); return; }
+            if (perk.HasValue)
+            {
+                who.ServerAddPerk(perk.Value);
+                if (keep.Value == ShopGood.HighVoltageNose) who.HasShocker.Value = true; // (it is nothing without the nose it sits on)
+                return;
+            }
             switch (keep.Value)
             {
                 case ShopGood.HealthBooster: health.HealthBonus.Value = healthKept; who.ServerAddPerk(Perk.HealthBuys); break;

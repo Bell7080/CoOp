@@ -25,13 +25,13 @@ namespace CoOpHorror.UI
 
         private static ItemHud instance;
 
-        private sealed class SlotBox { public RectTransform Rect; public Image Icon; public Image[] Frame; public Text Key; }
+        private sealed class SlotBox { public RectTransform Rect; public Image Icon; public Image[] Frame; public Text Key, Left; }
         private sealed class Tag { public RectTransform Rect; public CanvasGroup Group; public Text Text; }
 
         private Canvas canvas;
         private RectTransform root;
         private readonly SlotBox[] boxes = new SlotBox[PlayerItems.MaxSlots];
-        private readonly Sprite[] icons = new Sprite[(int)ItemKind.Beacon + 1];
+        private readonly Sprite[] icons = new Sprite[(int)ItemKind.Nozzle + 1];
         private Text nameText, noticeText, cardText;
         private RectTransform card;
         private float noticeUntil;
@@ -83,6 +83,7 @@ namespace CoOpHorror.UI
                 };
                 box.Key = MakeText("Key", box.Rect, 24, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(7, -6), new Vector2(30, 20), new Vector2(0, 1));
                 box.Key.text = (i + 1).ToString();
+                box.Left = MakeText("Left", box.Rect, 24, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-6, 5), new Vector2(40, 22), new Vector2(1, 0));
                 boxes[i] = box;
             }
             nameText = MakeText("ItemName", root, 24, TextAnchor.LowerRight, corner, new Vector2(-Margin, Margin + SlotSize + 14f), new Vector2(600, 30), corner);
@@ -148,6 +149,11 @@ namespace CoOpHorror.UI
                 box.Icon.enabled = sprite != null;
                 box.Icon.sprite = sprite;
                 box.Icon.color = new Color(1f, 1f, 1f, picked ? 1f : 0.75f);
+                // (what can be used more than once: how often still)
+                var left = me.UsesLeft(i);
+                if (box.Left.enabled != left > 0) box.Left.enabled = left > 0;
+                if (left > 0) box.Left.text = left.ToString();
+                box.Left.color = left == 1 ? new Color(1f, 0.5f, 0.4f) : picked ? Lit : new Color(0.95f, 0.95f, 0.88f, 0.8f);
                 foreach (var side in box.Frame) side.color = picked ? Lit : Unlit;
                 box.Key.color = picked ? Lit : new Color(Unlit.r, Unlit.g, Unlit.b, 0.7f);
             }

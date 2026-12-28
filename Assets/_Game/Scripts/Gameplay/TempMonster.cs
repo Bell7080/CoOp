@@ -236,6 +236,7 @@ namespace CoOpHorror.Gameplay
             UpdatePeerFx();
             if (Kind == CreatureKind.ClockSpider && websTickedFrame != Time.frameCount) { websTickedFrame = Time.frameCount; SpiderWebs.Tick(); }
             if (!IsServer || !IsSpawned) return;
+            ServerTickHurt(); // (TempMonster.Damage)
             ServerTickBlackoutAlarm(); // (spider) rings through the blackout, wherever it is and whatever it is doing
 
             if (resetPending)

@@ -46,6 +46,15 @@ namespace CoOpHorror.Editor
             ShopGood.ShipHorn => "ItemShipHorn",
             ShopGood.ShipDelivery => "ItemShipDelivery",
             ShopGood.ShipExchanger => "ItemShipExchanger",
+            ShopGood.Swatter => "ItemSwatter",
+            ShopGood.OverloadGrenade => "ItemOverload",
+            ShopGood.HighVoltageNose => "ItemHighVoltage",
+            ShopGood.WaterGun => "ItemWaterGun",
+            ShopGood.Harpoon => "ItemHarpoon",
+            ShopGood.TeslaCoil => "ItemCoil",
+            ShopGood.LightningReceiver => "ItemLightning",
+            ShopGood.Mine => "ItemMine",
+            ShopGood.Nozzle => "ItemNozzle",
             _ => null,
         };
 
@@ -421,6 +430,9 @@ namespace CoOpHorror.Editor
             (GadgetKind.Emp, "ItemEmp", GadgetPrefabDir + "/GadgetEmp.prefab"),
             (GadgetKind.Battery, "ItemPortableBattery", GadgetPrefabDir + "/GadgetBattery.prefab"),
             (GadgetKind.Kettle, "ItemFakeKettle", GadgetPrefabDir + "/GadgetKettle.prefab"),
+            (GadgetKind.Overload, "ItemOverload", GadgetPrefabDir + "/GadgetOverload.prefab"),
+            (GadgetKind.Mine, "ItemMine", GadgetPrefabDir + "/GadgetMine.prefab"),
+            (GadgetKind.Coil, "ItemCoil", GadgetPrefabDir + "/GadgetCoil.prefab"),
         };
 
         // The gadget prefabs (registered for spawning), PlayerItems' references to them and the PlayerTankTap on the
@@ -430,6 +442,7 @@ namespace CoOpHorror.Editor
             var prefabs = new Dictionary<GadgetKind, GameObject>();
             foreach (var (kind, model, path) in Gadgets)
             {
+                if (kind >= GadgetKind.Overload) continue;   // (ConfigureAttackItems)
                 var prefab = BuildGadgetPrefab(kind, model, path);
                 RegisterNetworkPrefab(prefab);
                 prefabs[kind] = prefab;
@@ -446,6 +459,7 @@ namespace CoOpHorror.Editor
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
+            ConfigureAttackItems();
         }
 
         private static GameObject BuildGadgetPrefab(GadgetKind kind, string model, string path)
@@ -455,9 +469,9 @@ namespace CoOpHorror.Editor
             {
                 root.AddComponent<NetworkObject>();
                 var body = root.AddComponent<Rigidbody>();
-                body.mass = kind == GadgetKind.Mat ? 3f : 0.9f;
-                body.linearDamping = kind == GadgetKind.Mat ? 1.5f : 0.15f;
-                body.angularDamping = kind == GadgetKind.Mat ? 4f : 1.2f;
+                body.mass = kind is GadgetKind.Mat or GadgetKind.Mine ? 3f : kind == GadgetKind.Coil ? 6f : 0.9f;
+                body.linearDamping = kind is GadgetKind.Mat or GadgetKind.Mine or GadgetKind.Coil ? 1.5f : 0.15f;
+                body.angularDamping = kind is GadgetKind.Mat or GadgetKind.Mine or GadgetKind.Coil ? 4f : 1.2f;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
                 body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 AddPhysicsSync(root);

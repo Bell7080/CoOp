@@ -18,10 +18,12 @@ namespace CoOpHorror.Gameplay
         Mat, Emp, Clamp, DoorLock, Breaker, PortableBattery, Transformer, FakeAppliance, Beacon,
         // v0.25 ship upgrades (the whole team's)
         ShipTeleporter, ShipHorn, ShipDelivery, ShipExchanger,
+        // v0.30 attack items (consumables; the high-voltage nose and the lightning receiver are permanent)
+        Swatter, OverloadGrenade, HighVoltageNose, WaterGun, Harpoon, TeslaCoil, LightningReceiver, Mine, Nozzle,
     }
 
     // What came of pressing buy.
-    public enum ShopAnswer : byte { Bought, NoMoney, SlotsFull, Owned, Maxed, SoldOut }
+    public enum ShopAnswer : byte { Bought, NoMoney, SlotsFull, Owned, Maxed, SoldOut, NeedsShocker }
 
     // A product on a shop shelf, with its price tag under it. Look at it to read the name, effect and price
     // (ItemHud's card); left-click buys it with the team's money. A permanent upgrade works on the buyer at once and only on them; a
@@ -42,6 +44,7 @@ namespace CoOpHorror.Gameplay
         public const float RebuyMarkup = 1.25f;  // ... and so does any stackable upgrade bought again
         public const int MaxTurbo = 4, MaxTorch = 3;
         public const int MinOnShow = 5, MaxOnShow = 8;
+        public const int MaxAttacks = 2;         // attack items on the counter at once, at most
         public const float ShowWidth = 3.04f;    // the counter's room for goods, shared out evenly
 
         private const float PopupSize = 0.35f;   // read from arm's length over the counter
@@ -106,12 +109,22 @@ namespace CoOpHorror.Gameplay
             ShopGood.ShipHorn => 150,
             ShopGood.ShipDelivery => 150,
             ShopGood.ShipExchanger => 400,
+            ShopGood.Swatter => 40,
+            ShopGood.OverloadGrenade => 40,
+            ShopGood.HighVoltageNose => 130,
+            ShopGood.WaterGun => 20,
+            ShopGood.Harpoon => 45,
+            ShopGood.TeslaCoil => 50,
+            ShopGood.LightningReceiver => 160,
+            ShopGood.Mine => 35,
+            ShopGood.Nozzle => 30,
             _ => 30,
         };
 
         private static readonly int[] TorchPrices = { 25, 60, 120 };
 
-        public static bool IsShip(ShopGood good) => good >= ShopGood.ShipTeleporter;
+        public static bool IsShip(ShopGood good) => good is >= ShopGood.ShipTeleporter and <= ShopGood.ShipExchanger;
+        public static bool IsAttack(ShopGood good) => good >= ShopGood.Swatter;
 
         public static ShipUpgrade Upgrade(ShopGood good) => good switch
         {
@@ -135,6 +148,8 @@ namespace CoOpHorror.Gameplay
             ShopGood.StaticFur => Perk.StaticFur,
             ShopGood.NoseToNose => Perk.NoseToNose,
             ShopGood.Transformer => Perk.Transformer,
+            ShopGood.HighVoltageNose => Perk.HighVoltage,
+            ShopGood.LightningReceiver => Perk.Lightning,
             _ => null,
         };
 
@@ -213,6 +228,15 @@ namespace CoOpHorror.Gameplay
             ShopGood.ShipTeleporter => "store.shipTeleporter",
             ShopGood.ShipHorn => "store.shipHorn",
             ShopGood.ShipDelivery => "store.shipDelivery",
+            ShopGood.Swatter => "store.swatter",
+            ShopGood.OverloadGrenade => "store.overload",
+            ShopGood.HighVoltageNose => "store.highVoltage",
+            ShopGood.WaterGun => "store.waterGun",
+            ShopGood.Harpoon => "store.harpoon",
+            ShopGood.TeslaCoil => "store.coil",
+            ShopGood.LightningReceiver => "store.lightning",
+            ShopGood.Mine => "store.mine",
+            ShopGood.Nozzle => "store.nozzle",
             _ => "store.shipExchanger",
         };
 
@@ -276,6 +300,15 @@ namespace CoOpHorror.Gameplay
                 case ShopGood.ShipTeleporter: return GameText.Get("store.shipTeleporterEffect");
                 case ShopGood.ShipHorn: return GameText.Get("store.shipHornEffect");
                 case ShopGood.ShipDelivery: return GameText.Format("store.shipDeliveryEffect", Mathf.RoundToInt(SupplyStation.IncomingSeconds), Mathf.RoundToInt(SupplyStation.FastIncomingSeconds));
+                case ShopGood.Swatter: return GameText.Format("store.swatterEffect", Mathf.RoundToInt(PlayerItems.SwatWatts), PlayerItems.SwatUses);
+                case ShopGood.OverloadGrenade: return GameText.Format("store.overloadEffect", Mathf.RoundToInt(Gadget.OverloadRadius), Mathf.RoundToInt(Gadget.OverloadWatts), Mathf.RoundToInt(Gadget.OverloadNear), Gadget.OverloadHurt);
+                case ShopGood.HighVoltageNose: return GameText.Format("store.highVoltageEffect", Mathf.RoundToInt(PlayerItems.HighVoltageWatts), Mathf.RoundToInt(PlayerItems.HighVoltageCost));
+                case ShopGood.WaterGun: return GameText.Format("store.waterGunEffect", PlayerItems.SquirtUses, Mathf.RoundToInt(TempMonster.WetSeconds), Percent(TempMonster.WetBonus - 1f));
+                case ShopGood.Harpoon: return GameText.Format("store.harpoonEffect", PlayerItems.HarpoonUses, Mathf.RoundToInt(PlayerItems.HarpoonReach), Mathf.RoundToInt(PlayerItems.HarpoonSeconds), PlayerItems.HarpoonRate);
+                case ShopGood.TeslaCoil: return GameText.Format("store.coilEffect", Mathf.RoundToInt(Gadget.CoilCharge), Mathf.RoundToInt(Gadget.CoilRadius), Mathf.RoundToInt(Gadget.CoilWatts));
+                case ShopGood.LightningReceiver: return GameText.Format("store.lightningEffect", Mathf.RoundToInt(PlayerItems.SparkReach), Mathf.RoundToInt(PlayerItems.SparkWatts), Mathf.RoundToInt(PlayerItems.SparkCost), Mathf.RoundToInt(PlayerItems.SparkSeconds));
+                case ShopGood.Mine: return GameText.Format("store.mineEffect", Mathf.RoundToInt(Gadget.MineWatts), Gadget.MineHurt);
+                case ShopGood.Nozzle: return GameText.Format("store.nozzleEffect", Mathf.RoundToInt(PlayerItems.NozzleRate), Mathf.RoundToInt(PlayerItems.NozzleSeconds));
                 default: return GameText.Format("store.shipExchangerEffect", StageDirector.WattsPerDollar, StageDirector.ExchangerWattsPerDollar);
             }
         }
@@ -295,11 +328,26 @@ namespace CoOpHorror.Gameplay
             ShopGood.PortableBattery => ItemKind.Battery,
             ShopGood.FakeAppliance => ItemKind.FakeKettle,
             ShopGood.Beacon => ItemKind.Beacon,
+            ShopGood.Swatter => ItemKind.Swatter,
+            ShopGood.OverloadGrenade => ItemKind.Overload,
+            ShopGood.WaterGun => ItemKind.WaterGun,
+            ShopGood.Harpoon => ItemKind.Harpoon,
+            ShopGood.TeslaCoil => ItemKind.Coil,
+            ShopGood.Mine => ItemKind.Mine,
+            ShopGood.Nozzle => ItemKind.Nozzle,
             _ => ItemKind.None,
         };
 
         // The strong consumables come in a small stock each visit.
-        private static bool Limited(ShopGood good) => good is ShopGood.Emp or ShopGood.Beacon;
+        private static bool Limited(ShopGood good) => good is ShopGood.Emp or ShopGood.Beacon or ShopGood.OverloadGrenade or ShopGood.Mine;
+
+        // The high-voltage nose sits on a discharge nose: it is only brought in for a team in which somebody has one.
+        private static bool Fits(ShopGood good)
+        {
+            if (good != ShopGood.HighVoltageNose) return true;
+            foreach (var p in PlayerHealth.All) if (p != null && p.IsSpawned && p.TryGetComponent<PlayerItems>(out var items) && items.HasShocker.Value) return true;
+            return false;
+        }
 
         // Any peer: would this player get anything for their money? (the price is checked on its own)
         private ShopAnswer Check(Component who)
@@ -311,6 +359,7 @@ namespace CoOpHorror.Gameplay
             var items = who.GetComponent<PlayerItems>();
             var nose = who.GetComponent<PlayerNose>();
             if (Consumable(good) != ItemKind.None) return items.FreeSlot < 0 ? ShopAnswer.SlotsFull : ShopAnswer.Bought;
+            if (good == ShopGood.HighVoltageNose && !items.HasShocker.Value) return ShopAnswer.NeedsShocker;
             var perk = PerkOf(good);
             if (perk.HasValue)
             {
@@ -334,6 +383,7 @@ namespace CoOpHorror.Gameplay
             ShopAnswer.Owned => "store.owned",
             ShopAnswer.Maxed => "store.maxed",
             ShopAnswer.SoldOut => "store.soldOut",
+            ShopAnswer.NeedsShocker => "store.needsShocker",
             _ => "store.noMoney",
         };
 
@@ -379,16 +429,21 @@ namespace CoOpHorror.Gameplay
                 item.ServerReroll();
                 item.RestockAt.Value = 0d;
                 item.Spot.Value = 0;
-                shelves.Add(item);
+                if (Fits(item.Good) || (kept.On && item.Good == kept.Good)) shelves.Add(item);
             }
             if (shelves.Count == 0) return;
             var count = Mathf.Min(Random.Range(MinOnShow, MaxOnShow + 1), shelves.Count, most);
             var held = kept.On ? shelves.FindIndex(s => s.Good == kept.Good) : -1;
             if (held >= 0) (shelves[0], shelves[held]) = (shelves[held], shelves[0]);
+            var attacks = 0;
             for (var i = 0; i < count; i++)
             {
                 var pick = i == 0 && held >= 0 ? 0 : Random.Range(i, shelves.Count);
                 (shelves[i], shelves[pick]) = (shelves[pick], shelves[i]);
+                if (!IsAttack(shelves[i].Good) || ++attacks < MaxAttacks) continue;
+                // enough of those: the others stay in the back
+                for (var k = shelves.Count - 1; k > i; k--) if (IsAttack(shelves[k].Good)) shelves.RemoveAt(k);
+                count = Mathf.Min(count, shelves.Count);
             }
             // (where it stands is drawn too)
             var spots = new List<int>();

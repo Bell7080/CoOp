@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace CoOpHorror.Gameplay
 {
-    public enum GadgetKind : byte { Mat, Emp, Battery, Kettle }
+    public enum GadgetKind : byte { Mat, Emp, Battery, Kettle, Overload, Mine, Coil }   // (on prefabs: only append)
 
     // The shop's monster counters that lie in the world (v0.25), spawned by the host from PlayerItems.
     // Mat (overvoltage mat, set down): the first creature to step on it is stunned for MatStun seconds and
@@ -17,9 +17,10 @@ namespace CoOpHorror.Gameplay
     //   drinks it (left button) or fills it again (right button).
     // Kettle (fake appliance, set down): looks like the electric kettle, watts and all. The nose that bites it gets a
     //   shock instead (KettleDamage, a scream) and the fake pops. Pure troll.
+    // Overload, Mine, Coil: the attack items (Gadget.Attack).
     // The host simulates the rigidbody and ends it; its colliders are hulls of its own model.
     [RequireComponent(typeof(Rigidbody))]
-    public sealed class Gadget : Interactable, INoseTarget, IChargeGauge
+    public sealed partial class Gadget : Interactable, INoseTarget, IChargeGauge
     {
         public const float MatStun = 4f, MatWatts = 200f, MatReach = 0.45f;
         public const float EmpFuse = 1.3f, EmpRadius = 6f, EmpStun = 3f, EmpDarkSeconds = 20f;
@@ -45,9 +46,9 @@ namespace CoOpHorror.Gameplay
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private double Now => NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
-        private float Capacity => Kind == GadgetKind.Mat ? MatWatts : BatteryWatts;
-        public bool NoseDrainable => IsSpawned && ((Kind is GadgetKind.Mat or GadgetKind.Battery && Power.Value > 0.5f) || (Kind == GadgetKind.Kettle && Armed.Value));
-        public float GaugeFraction => IsSpawned && Kind is GadgetKind.Mat or GadgetKind.Battery ? Mathf.Clamp01(Power.Value / Capacity) : 0f;
+        private float Capacity => Kind == GadgetKind.Mat ? MatWatts : Kind == GadgetKind.Coil ? CoilCharge : BatteryWatts;
+        public bool NoseDrainable => IsSpawned && ((Kind is GadgetKind.Mat or GadgetKind.Battery && Power.Value > 0.5f) || (Kind == GadgetKind.Kettle && Armed.Value) || CoilTakes);
+        public float GaugeFraction => IsSpawned && Kind is GadgetKind.Mat or GadgetKind.Battery or GadgetKind.Coil ? Mathf.Clamp01(Power.Value / Capacity) : 0f;
         public bool GaugeCharging => false;
         public override bool StickyHold => true;
         private int Remaining => Mathf.CeilToInt(Power.Value - 0.01f);
@@ -113,6 +114,7 @@ namespace CoOpHorror.Gameplay
         public override string HoverInfo(PlayerInteractor who)
         {
             if (!IsSpawned) return string.Empty;
+            if (Attacks) return AttackHover();
             switch (Kind)
             {
                 case GadgetKind.Kettle:
@@ -137,7 +139,7 @@ namespace CoOpHorror.Gameplay
                 prompt = GameText.Format("interact.suck", Name, KettleWatts);
                 return InteractKind.Hold;
             }
-            if (Kind == GadgetKind.Emp || Power.Value <= 0.5f) return InteractKind.None;
+            if (Attacks || Kind == GadgetKind.Emp || Power.Value <= 0.5f) return InteractKind.None;
             if (PlayerNose.TankFull(who)) { prompt = PlayerNose.FullPrompt(who); return InteractKind.None; }
             prompt = GameText.Format("interact.suck", Name, Remaining);
             return InteractKind.Hold;
@@ -146,9 +148,10 @@ namespace CoOpHorror.Gameplay
         public override InteractKind DescribeRight(PlayerInteractor who, out string prompt)
         {
             prompt = string.Empty;
-            if (!IsSpawned || Kind != GadgetKind.Battery || Power.Value >= BatteryWatts - 0.5f) return InteractKind.None;
+            var fills = Kind == GadgetKind.Battery ? Power.Value < BatteryWatts - 0.5f : CoilTakes;
+            if (!IsSpawned || !fills) return InteractKind.None;
             if (!who.TryGetComponent<PlayerNose>(out var nose) || nose.Energy.Value < 1f) return InteractKind.None;
-            prompt = GameText.Format("gadget.batteryFill", Name);
+            prompt = GameText.Format("gadget.batteryFill", Kind == GadgetKind.Coil ? GameText.Get("store.coil") : Name);
             return InteractKind.Hold;
         }
 
@@ -166,7 +169,7 @@ namespace CoOpHorror.Gameplay
                 KettleFxRpc(who.OwnerClientId);
                 return false;
             }
-            if (Kind == GadgetKind.Emp || Power.Value <= 0.5f) return false;
+            if (Attacks || Kind == GadgetKind.Emp || Power.Value <= 0.5f) return false;
             var taken = Suction.ServerDrink(who, nose, Power.Value, dt, false);
             Power.Value = Mathf.Max(0f, Power.Value - taken);
             nose.ServerSetFlow(taken > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
@@ -180,6 +183,7 @@ namespace CoOpHorror.Gameplay
 
         public override bool ServerHoldRight(PlayerInteractor who, float dt)
         {
+            if (Kind == GadgetKind.Coil) return ServerChargeCoil(who, dt);
             if (Kind != GadgetKind.Battery || Power.Value >= BatteryWatts - 0.5f) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null || nose.Energy.Value < 0.5f) return false;
@@ -214,6 +218,7 @@ namespace CoOpHorror.Gameplay
             }
             if (Kind == GadgetKind.Mat && Armed.Value) ServerMatStep();
             if (Kind == GadgetKind.Emp && Armed.Value && Now >= BornAt.Value + EmpFuse) ServerBlow();
+            if (Attacks) ServerTickAttack();
         }
 
         private void ServerMatStep()
@@ -302,8 +307,10 @@ namespace CoOpHorror.Gameplay
         private void Update()
         {
             if (!IsSpawned) return;
+            ShowCoil();
             var color = Kind switch
             {
+                GadgetKind.Overload or GadgetKind.Mine or GadgetKind.Coil => AttackColor(),
                 GadgetKind.Emp => Armed.Value ? (Mathf.PingPong(Time.time * 6f, 1f) > 0.5f ? new Color(1.6f, 0.3f, 0.2f) : new Color(0.2f, 0.03f, 0.03f)) : new Color(0.6f, 0.85f, 1.6f),
                 GadgetKind.Mat => Armed.Value ? new Color(1.2f, 0.75f, 0.1f) * (0.6f + 0.4f * Mathf.PingPong(Time.time, 1f)) : Color.Lerp(new Color(0.08f, 0.08f, 0.08f), new Color(0.35f, 1.2f, 1f), GaugeFraction),
                 GadgetKind.Battery => Color.Lerp(new Color(0.12f, 0.03f, 0.03f), new Color(0.35f, 1.2f, 0.85f), GaugeFraction),

@@ -31,6 +31,7 @@ namespace CoOpHorror.Map
             nextBroadcast = Time.time + Random.Range(BroadcastFirst.x, BroadcastFirst.y);
             BroadcastUntil = -1f;
             LureTarget = null;
+            ClearSpilled();
         }
 
         // The fog stage: the dark is this much thicker (WorldVision.hlsl, WorldSight). Lit lamps still cut through.
@@ -44,6 +45,7 @@ namespace CoOpHorror.Map
             if (!IsSpawned || Plan == null || Built == null) return;
             UpdateLures();
             UpdateLeaks();
+            UpdateSpilled();
             if (!IsServer || !Playing) return;
             ServerTickExtra();
             ServerTickRespawns();
@@ -171,9 +173,9 @@ namespace CoOpHorror.Map
         {
             if (Time.time < nextZap) return;
             nextZap = Time.time + ZapPeriod;
-            for (var i = 0; i < Built.Water.Count; i++)
+            for (var i = 0; i < Built.Water.Count + spilled.Count; i++)
             {
-                var water = Built.Water[i];
+                var water = i < Built.Water.Count ? Built.Water[i] : spilled[i - Built.Water.Count].Water;
                 if (water == null) continue;
                 var live = false;
                 foreach (var p in PlayerHealth.All)
@@ -191,25 +193,63 @@ namespace CoOpHorror.Map
                     if (Mathf.Abs(away.y) > 1.5f || new Vector2(away.x, away.z).sqrMagnitude > WaterPuddle.StingRadius * WaterPuddle.StingRadius) continue;
                     p.ServerDrain(Mathf.RoundToInt(WaterPuddle.StingPerSecond * ZapPeriod));
                 }
-                StingRpc(i);
+                StingRpc(water.transform.position, water.Radius);
             }
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
-        private void StingRpc(int index)
+        private void StingRpc(Vector3 at, float radius)
         {
-            if (Built == null || index < 0 || index >= Built.Water.Count || Built.Water[index] == null) return;
-            var water = Built.Water[index];
-            var at = water.transform.position;
-            ElectricSpark.Burst(new Bounds(at + Vector3.up * 0.05f, new Vector3(water.Radius * 1.3f, 0.06f, water.Radius * 1.3f)), 5);
+            ElectricSpark.Burst(new Bounds(at + Vector3.up * 0.05f, new Vector3(radius * 1.3f, 0.06f, radius * 1.3f)), 5);
             foreach (var p in PlayerHealth.All)
             {
                 if (p == null || !p.IsSpawned || p.IsDead.Value) continue;
                 var feet = WaterPuddle.Feet(p);
                 if ((feet - at).sqrMagnitude > WaterPuddle.StingRadius * WaterPuddle.StingRadius) continue;
-                var side = Random.insideUnitCircle * water.Radius * 0.5f;
+                var side = Random.insideUnitCircle * radius * 0.5f;
                 ShockArc.Play(at + new Vector3(side.x, 0.03f, side.y), feet + Vector3.up * 0.35f, null, 0f);
             }
+        }
+
+        // Water a wet creature leaves where it walks (shop: the short-circuit water gun): the same water, dry again after
+        // SpillSeconds. Laid on every peer as the host says.
+        public const float SpillSeconds = 20f;
+        public const int MostSpilled = 40;
+        private readonly List<(WaterPuddle Water, float Until)> spilled = new();
+        public int SpilledCount => spilled.Count;
+
+        public void ServerSpillWater(Vector3 floor, float radius)
+        {
+            if (IsServer && IsSpawned) SpillWaterRpc(floor, radius, Random.Range(0f, 360f));
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void SpillWaterRpc(Vector3 floor, float radius, float turn)
+        {
+            if (Library == null || Library.Water == null) return;
+            if (spilled.Count >= MostSpilled) DrySpilled(0);
+            spilled.Add((WaterPuddle.Lay(transform, Library.Water, floor, radius, turn), Time.time + SpillSeconds));
+        }
+
+        private void UpdateSpilled()
+        {
+            for (var i = spilled.Count - 1; i >= 0; i--)
+            {
+                var (water, until) = spilled[i];
+                if (water == null || Time.time >= until) { DrySpilled(i); continue; }
+                water.transform.localScale = new Vector3(1f, 1f, 1f) * Mathf.Clamp01((until - Time.time) / 2f);   // (it dries from the edge)
+            }
+        }
+
+        private void DrySpilled(int i)
+        {
+            if (spilled[i].Water != null) Destroy(spilled[i].Water.gameObject);
+            spilled.RemoveAt(i);
+        }
+
+        private void ClearSpilled()
+        {
+            for (var i = spilled.Count - 1; i >= 0; i--) DrySpilled(i);
         }
 
         // ---------------- China: walls that leak ----------------

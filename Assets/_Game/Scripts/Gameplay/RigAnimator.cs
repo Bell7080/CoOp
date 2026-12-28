@@ -141,6 +141,7 @@ namespace CoOpHorror.Gameplay
             // (the TV has a clip of its own for dying)
             var tv = monster != null && monster.Kind == CreatureKind.TvWalker;
             if (monster != null && monster.PoweredDown && !tv) { Animator.speed = 0f; return; }
+            if (monster != null && monster.Flinching) { Animator.speed = 0f; return; }   // (struck: it locks up for a moment)
             Limp();
             var held = monster != null ? monster.HeldClip : null;   // (plugged in, wrapped round somebody, whistling)
             if (held != null)
