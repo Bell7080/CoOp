@@ -39,7 +39,7 @@ namespace CoOpHorror.Gameplay
         private float BlackoutHaste => Kind == CreatureKind.FanCrawler && Blackout ? FanBlackoutHaste : 1f;
 
         // The building's voltage at its worst (StageDirector.Voltage): every one of them walks and climbs faster.
-        private float SurgeHaste => (StageDirector.Surging ? StageDirector.SurgeHaste : 1f) * HurtHaste;   // (and slower when nearly empty)
+        private float SurgeHaste => StageDirector.SurgeHaste * HurtHaste;   // (and slower when nearly empty)
 
         private void ServerResetPatrol()
         {

@@ -374,8 +374,7 @@ namespace CoOpHorror.Editor
                 rig.MoveState = "Walk";
                 rig.FastState = "Run";
                 rig.CrouchState = "Crouch";
-                rig.FastSpeed = 5f;
-                rig.ClipSpeedPerMetre = 0.4f / FirstPersonController.BodyScale; // (shorter legs, quicker steps)
+                // (when it runs and how fast the clips play follow its footsteps: RigAnimator.PlayerClip, PlayerFoley)
                 // The model as it is (2026-12-09): no spring lag or droop on the nose and arms; only the clips
                 // (crouch, run, the walk's steps) move it.
                 rig.Floppy = new RigAnimator.FloppyChain[0];

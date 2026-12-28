@@ -113,16 +113,18 @@ namespace CoOpHorror.Gameplay
             if (Power.Value <= 0.5f) return false;
             var nose = who.GetComponent<PlayerNose>();
             if (nose == null) return false;
-            var drained = Mathf.Min(PlayerNose.SuckRateFor(who) * dt, Power.Value);
+            // (the overdrive nozzle, shop: three times as fast, but only the nose's own share of it is swallowed)
+            var boost = PlayerItems.NozzleBoost(who);
+            var drained = Mathf.Min(PlayerNose.SuckRateFor(who) * boost * dt, Power.Value);
             Power.Value = Mathf.Max(0f, Power.Value - drained);
-            nose.ServerAdd(drained * (PlayerItems.Level(who, Perk.Transformer) > 0 ? TransformerShare : TankShare));
+            nose.ServerAdd(drained / boost * (PlayerItems.Level(who, Perk.Transformer) > 0 ? TransformerShare : TankShare));
             nose.ServerSetFlow(drained > 0f ? PlayerNose.FlowIn : PlayerNose.FlowNone);
             ServerCoolDown(dt); // (the kettle comes off the boil)
             if (drained <= 0f) return true;
             if (Time.time >= nextDrainNoise)
             {
                 nextDrainNoise = Time.time + Appliance.NoisePeriod;
-                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity, 1000)) * (PlayerItems.Level(who, Perk.Turbo) > 0 ? Suction.TurboNoise : 1f), NoiseKind.Drain);
+                Noise.Emit(transform.position, Noise.DrainRadius(Mathf.Min(Capacity, 1000)) * (PlayerItems.Level(who, Perk.Turbo) > 0 ? Suction.TurboNoise : 1f) * (boost > 1f ? PlayerItems.NozzleNoise : 1f), NoiseKind.Drain);
             }
             return true;
         }
@@ -230,8 +232,12 @@ namespace CoOpHorror.Gameplay
             return taken;
         }
 
+        // Host: killed before and back again (StageMap.Respawn). It pays half, so nobody farms it.
+        public bool CameBack { get; set; }
+
         // Bounty for a creature drained to death, paid to the team (2026-12-21 plan: spider low, TV high).
-        public int Bounty => Kind switch
+        public int Bounty => CameBack ? FullBounty / 2 : FullBounty;
+        private int FullBounty => Kind switch
         {
             CreatureKind.ClockSpider => 20,
             CreatureKind.FanCrawler => 35,

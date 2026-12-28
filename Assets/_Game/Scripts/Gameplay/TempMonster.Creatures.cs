@@ -167,6 +167,8 @@ namespace CoOpHorror.Gameplay
             sieged = sawHide = targetWasIn = false;
             culprit = stunOnLanding = null;
             glareUntil = prepUntil = dazzledUntil = 0f;
+            WetUntil.Value = 0d;
+            flinchUntil = steady = 0f;
             ServerEndTv();
             ServerResetNew();
             nextAlarm = Time.time + AlarmEvery;
@@ -230,6 +232,7 @@ namespace CoOpHorror.Gameplay
                 case CreatureMode.Disguised:
                     return true; // just a fan on a table until a nose drinks from it (TempMonster.Power)
             }
+            if (ServerTickFlinch()) return true; // (TempMonster.Damage)
             if (ServerTickGlare()) return true;
             if (Chasing.Value && target == null) Chasing.Value = false;
             if (ServerTickDazzle()) { HaltAgent(); return true; }
@@ -634,6 +637,7 @@ namespace CoOpHorror.Gameplay
             UpdateDisguiseBreath();
             UpdateNewFx();
             UpdateTvFx();
+            UpdateDrips();
             if (!IsSpawned || Kind is not (CreatureKind.ClockSpider or CreatureKind.BlanketGhost)) return;
             var latched = Mode.Value == CreatureMode.Latched;
             if (PoweredDown) return;

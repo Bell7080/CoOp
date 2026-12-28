@@ -1313,7 +1313,11 @@ MonoBehaviour:
   NoseOut: 0
   NoseGoal: {x: 0, y: 0, z: 0}
   Pulse: 0
+  Belly: 0
+  Gulp: 0
+  Nod: 0
   PulseDirection: 0
+  Flat: 0
 --- !u!114 &3337500631276909734
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1414,6 +1418,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CoOpHorror.Player.PlayerItems
   ShowTopMostFoldoutHeaderGroup: 1
+  OverloadPrefab: {fileID: 1048713827989102847, guid: 705d1fac7f3e5a2478a10e99d3317c88, type: 3}
+  MinePrefab: {fileID: 38986214248185901, guid: cb35a1e052035614da585904643755b0, type: 3}
+  CoilPrefab: {fileID: 7921067414410716580, guid: 6c231a50d0d187d439b167b8e49b3988, type: 3}
+  SwatterModel: {fileID: 1333468635917674456, guid: 0e5d51c4dbd920c4faad32fdfd69796f, type: 3}
+  SquirtModel: {fileID: 1456705607497630757, guid: c44bb735fce3bb345abba30f964107ac, type: 3}
+  HarpoonModel: {fileID: 1936528882009524896, guid: 765725fc02899c94fa67e64eebbe2ab1, type: 3}
+  PlugModel: {fileID: 7128317420325942953, guid: f93fd004199a94047ac06405b0189b59, type: 3}
   BulbPrefab: {fileID: 3308434566518031278, guid: 257c47eec6ccf5b44bd34f6026572a5c, type: 3}
   CassettePrefab: {fileID: 4771970219699939090, guid: 1f616cedd1c081e42b8eb0d1860fd12d, type: 3}
   MatPrefab: {fileID: 719335177553626222, guid: 42fd12a1a11b305468997b612690d511, type: 3}
@@ -1998,6 +2009,7 @@ MonoBehaviour:
   FastState: Run
   CrouchState: Crouch
   AttackState: 
+  AttackLead: 0
   MoveSpeed: 0.25
   FastSpeed: 5
   ClipSpeedPerMetre: 0.53333336

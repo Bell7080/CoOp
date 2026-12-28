@@ -9,7 +9,7 @@ namespace CoOpHorror.Gameplay
     // the "coins" are button-cell batteries. Left-click pays Price and drops one cell onto the moving shelf; the
     // pusher shoves the pile and now and then some cells spill over the edge into the tray, each worth a dollar.
     // How many spill is drawn by the host (Table: mostly none, rarely a landslide of 15); expected back is about
-    // 93 % of the price. Every peer animates the same drop and spill: the plate nudges the pile, the cell that is
+    // 60 % of the price. Every peer animates the same drop and spill: the plate nudges the pile, the cell that is
     // dropped bounces on it, and the ones that spill tip over the edge and tumble. The cells further back are one model.
     public sealed class CoinPusher : Interactable
     {
@@ -18,7 +18,7 @@ namespace CoOpHorror.Gameplay
         public static float PlaySeconds => SpillAt + RowDelay * 2f + FallSeconds + 0.1f;
 
         // How many cells spill, out of 1000.
-        private static readonly (int cells, int weight)[] Table = { (0, 550), (1, 250), (2, 100), (3, 60), (5, 30), (15, 10) };
+        private static readonly (int cells, int weight)[] Table = { (0, 700), (1, 170), (2, 70), (3, 35), (5, 20), (15, 5) };
 
         public Transform Pusher;         // slides along local Z
         public Transform DropCell;       // the cell that falls in

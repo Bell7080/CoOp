@@ -45,7 +45,7 @@ namespace CoOpHorror.Map
 
         private readonly List<NetworkObject> spawned = new();
         private readonly List<GameObject> serverOnly = new();
-        private readonly List<(string Id, TempMonster Monster)> creatures = new();   // host: what came onto this map
+        private readonly List<(string Id, TempMonster Monster, NetSpawn Start)> creatures = new();   // host: what came onto this map (the killed ones: StageMap.Respawn)
 
         private void Awake()
         {
@@ -232,7 +232,8 @@ namespace CoOpHorror.Map
             return first;
         }
 
-        private void SpawnCreature(NetSpawn s)
+        // again: one the players killed before (StageMap.Respawn).
+        private void SpawnCreature(NetSpawn s, bool again = false)
         {
             var position = s.Position;
             if (s.Kind == SpawnKind.Creature) position = WalkableStart(position);
@@ -269,7 +270,9 @@ namespace CoOpHorror.Map
                     }
                 monster.Waypoints = waypoints.ToArray();
                 monster.PoseItem.Value = s.Pose;
-                creatures.Add((s.Id, monster));
+                if (s.Kind == SpawnKind.Creature) monster.StartsDisguised = false;   // (one that hid comes back walking when its spot is taken)
+                monster.CameBack = again;
+                creatures.Add((s.Id, monster, s));
                 if (Library.BatteryPrefab != null)
                 {
                     var battery = Spawn(Library.BatteryPrefab, position, Quaternion.identity);
@@ -288,11 +291,23 @@ namespace CoOpHorror.Map
         public bool ServerSpawnExtra(float away, int maxGrade)
         {
             if (!IsServer || Plan == null || Built == null) return false;
-            var kinds = CreatureGrades.Joining(System.Array.FindAll(Library.Creatures, c => c?.Prefab != null), Difficulty.Value, maxGrade, Special.Value == SpecialStage.Spiders,
-                id => creatures.FindAll(c => c.Id == id && c.Monster != null && c.Monster.IsSpawned && c.Monster.Mode.Value != CreatureMode.Dead).Count);
+            var kinds = CreatureGrades.Joining(System.Array.FindAll(Library.Creatures, c => c?.Prefab != null), Difficulty.Value, maxGrade, Special.Value == SpecialStage.Spiders, ServerPresent);
             if (kinds.Count == 0) return false;
             var weights = kinds.ConvertAll(c => c.Weight);
             var random = new System.Random(Random.Range(0, int.MaxValue));
+            if (!ServerHiddenRoom(away, random, out var room, out var at)) return false;
+            var pick = kinds[MapGenerator.Pick(weights, random)];
+            SpawnCreature(new NetSpawn { Kind = SpawnKind.Creature, Prefab = pick.Prefab, Position = at, Room = room, Route = new List<int> { room }, Id = pick.Id });
+            Debug.Log($"[ElecMole] Voltage: an extra {pick.Id} in room {room}");
+            return true;
+        }
+
+        // A random room a creature can come in by: at least `away` metres from every living player, out of everybody's
+        // sight, and with a way to the ship.
+        private bool ServerHiddenRoom(float away, System.Random random, out int index, out Vector3 where)
+        {
+            index = -1;
+            where = default;
             var path = new NavMeshPath();
             if (!NavMesh.SamplePosition(MapPlan.ShipDoor + Vector3.right * 2f, out var ship, 3f, NavMesh.AllAreas)) return false;
             var rooms = new List<PlanRoom>();
@@ -303,9 +318,8 @@ namespace CoOpHorror.Map
                 if (!NavMesh.SamplePosition(MapBuilder.Anchor(Plan, room), out var at, 3f, NavMesh.AllAreas)) continue;
                 if (!HiddenFromPlayers(at.position, away)) continue;
                 if (!NavMesh.CalculatePath(at.position, ship.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
-                var pick = kinds[MapGenerator.Pick(weights, random)];
-                SpawnCreature(new NetSpawn { Kind = SpawnKind.Creature, Prefab = pick.Prefab, Position = at.position, Room = room.Index, Route = new List<int> { room.Index }, Id = pick.Id });
-                Debug.Log($"[ElecMole] Voltage: an extra {pick.Id} in room {room.Index}");
+                index = room.Index;
+                where = at.position;
                 return true;
             }
             return false;
@@ -360,6 +374,7 @@ namespace CoOpHorror.Map
             foreach (var go in serverOnly) if (go != null) Destroy(go);
             serverOnly.Clear();
             creatures.Clear();
+            fallen.Clear();
         }
 
         // ---------- every peer ----------

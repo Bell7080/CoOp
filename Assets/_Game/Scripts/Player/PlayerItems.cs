@@ -13,6 +13,7 @@ namespace CoOpHorror.Player
     {
         None, DecoyBulb, DecoyCassette, Defib,
         Mat, Emp, Clamp, DoorLock, Breaker, Battery, FakeKettle, Beacon,   // v0.25 monster counters
+        Swatter, Overload, WaterGun, Harpoon, Coil, Mine, Nozzle,         // v0.30 attack items (PlayerItems.Attack, Gadget.Attack)
     }
 
     // Permanent character upgrades (v0.25), four bits each in PlayerItems.Perks: only append (16 at most).
@@ -21,6 +22,7 @@ namespace CoOpHorror.Player
     {
         Turbo, LongNose, MoleEyes, Torch, CrouchCharge, SprintLegs, RubberSoles, Antenna, StaticFur, NoseToNose, Transformer,
         HealthBuys, StaminaBuys,
+        HighVoltage, Lightning,   // v0.30: the stronger discharge, the lightning receiver
     }
 
     // Things bought in the shop that belong to one player (2026-12-20 우성: permanent upgrades work on the buyer
@@ -30,7 +32,7 @@ namespace CoOpHorror.Player
     // from stage to stage.
     // Consumables: 2 slots to start with, up to 4. 1-4 pick a slot, R uses what is in it. Dying empties them.
     // The owner only asks; the host checks and writes every value.
-    public sealed class PlayerItems : NetworkBehaviour
+    public sealed partial class PlayerItems : NetworkBehaviour
     {
         public const int BaseSlots = 2, MaxSlots = 4;
         public const float ShockCost = 50f;       // W of your own tank per discharge
@@ -113,6 +115,7 @@ namespace CoOpHorror.Player
         {
             if (IsServer && health != null) health.IsDead.OnValueChanged -= OnServerDeadChanged;
             Packed.OnValueChanged -= OnPackedChanged;
+            ClearAttackLooks();
             if (Local == this) Local = null;
         }
 
@@ -145,7 +148,8 @@ namespace CoOpHorror.Player
             Perks.Value = 0ul;
             HasShocker.Value = HasMeter.Value = false;
             Slots.Value = BaseSlots;
-            Packed.Value = 0u;
+            Packed.Value = Uses.Value = 0u;
+            ServerEndAttacks();
             ShockReadyAt.Value = StaticFurReadyAt.Value = BeaconAt.Value = 0d;
             Keep.Value = KeepNone;
         }
@@ -187,6 +191,13 @@ namespace CoOpHorror.Player
             ItemKind.Battery => "store.battery",
             ItemKind.FakeKettle => "store.fakeKettle",
             ItemKind.Beacon => "store.beacon",
+            ItemKind.Swatter => "store.swatter",
+            ItemKind.Overload => "store.overload",
+            ItemKind.WaterGun => "store.waterGun",
+            ItemKind.Harpoon => "store.harpoon",
+            ItemKind.Coil => "store.coil",
+            ItemKind.Mine => "store.mine",
+            ItemKind.Nozzle => "store.nozzle",
             _ => "store.defib",
         };
 
@@ -201,6 +212,7 @@ namespace CoOpHorror.Player
         {
             var mask = 0xffu << (slot * 8);
             Packed.Value = (Packed.Value & ~mask) | ((uint)kind << (slot * 8));
+            ServerSetUses(slot, UsesOf(kind));
         }
 
         public bool ServerGive(ItemKind kind)
@@ -214,7 +226,8 @@ namespace CoOpHorror.Player
         private void OnServerDeadChanged(bool previous, bool dead)
         {
             if (!dead) return;
-            Packed.Value = 0u;
+            Packed.Value = Uses.Value = 0u;
+            ServerEndAttacks();
             BeaconAt.Value = 0d;
         }
 
@@ -237,7 +250,7 @@ namespace CoOpHorror.Player
 
         private void Update()
         {
-            if (IsServer && IsSpawned) ServerTickBeacon();
+            if (IsServer && IsSpawned) { ServerTickBeacon(); ServerTickAttacks(); }
             if (!IsSpawned || !IsOwner) return;
             var k = Keyboard.current;
             var m = Mouse.current;
@@ -250,8 +263,11 @@ namespace CoOpHorror.Player
             if (automationSelect >= 0) Select(automationSelect);
             var use = automationUse || (ready && k != null && k.rKey.wasPressedThisFrame);
             var shock = automationShock || (ready && free && m != null && m.rightButton.wasPressedThisFrame);
+            var told = automationShock;
             automationSelect = -1;
             automationUse = automationShock = false;
+            OwnerTickPaw(free);
+            if (PerkLevel(Perk.Lightning) > 0) { OwnerSpark(free && (AutomationSpark || (ready && m != null && m.rightButton.isPressed))); shock = told; } // (a tap close by still discharges)
             if (use && pinned && Alive && ItemAt(Selected) == ItemKind.Clamp) { ClampRpc((byte)Selected); return; }
             if (!free) return;
             if (use) OwnerUse();
@@ -261,6 +277,7 @@ namespace CoOpHorror.Player
         private void OwnerUse()
         {
             var kind = ItemAt(Selected);
+            if (OwnerAttackUse(kind)) return;
             switch (kind)
             {
                 case ItemKind.None: return;
@@ -350,6 +367,7 @@ namespace CoOpHorror.Player
                 ItemKind.DecoyCassette => CassettePrefab,
                 ItemKind.Emp => EmpPrefab,
                 ItemKind.Battery => BatteryPrefab,
+                ItemKind.Overload => OverloadPrefab,
                 _ => null,
             };
             if (prefab == null) return;
@@ -374,7 +392,7 @@ namespace CoOpHorror.Player
         {
             var kind = (ItemKind)kindByte;
             if (!ServerMayUse(slot, kind) || interactor == null) return;
-            var prefab = kind == ItemKind.Mat ? MatPrefab : kind == ItemKind.FakeKettle ? KettlePrefab : null;
+            var prefab = kind == ItemKind.Mat ? MatPrefab : kind == ItemKind.FakeKettle ? KettlePrefab : kind == ItemKind.Mine ? MinePrefab : kind == ItemKind.Coil ? CoilPrefab : null;
             if (prefab == null) return;
             var flat = Vector3.ProjectOnPlane(interactor.AimForward, Vector3.up);
             flat = flat.sqrMagnitude > 0.001f ? flat.normalized : transform.forward;
@@ -511,7 +529,10 @@ namespace CoOpHorror.Player
             if ((point - eye).magnitude > ShockReach + 0.9f) return; // (a moving creature, a little lag)
             if (SkinnedHitboxes.Linecast(eye, point, transform, monster.transform, out var hit) && !hit.collider.transform.IsChildOf(monster.transform)) return;
             if (!monster.ServerShock(interactor, ShockSeconds)) return;
-            nose.ServerTake(ShockCost);
+            // the high-voltage nose: with enough in the tank it hurts as well
+            var high = PerkLevel(Perk.HighVoltage) > 0 && nose.Energy.Value >= HighVoltageCost;
+            nose.ServerTake(high ? HighVoltageCost : ShockCost);
+            if (high) monster.ServerHurt(HighVoltageWatts, eye);
             ShockReadyAt.Value = Now + ShockCooldown;
             ShockFxRpc(monster.NetworkObject, point);
         }

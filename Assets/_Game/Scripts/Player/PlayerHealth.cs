@@ -86,7 +86,7 @@ namespace CoOpHorror.Player
 
         private void OnHealthChanged(int previous, int current)
         {
-            if (current < previous && visual != null) visual.Flash();
+            if (current < previous && visual != null) visual.Hurt();
             if (current < previous && current > 0) ProtoAudio.Play(ProtoSound.PlayerHurt, transform.position, 0.65f);
             HealthChanged?.Invoke(previous, current);
         }
@@ -94,6 +94,7 @@ namespace CoOpHorror.Player
         private void OnDeadChanged(bool previous, bool current)
         {
             ApplyDeadState(current);
+            if (!current && previous && visual != null) visual.Revived();
             if (!current && previous) ProtoAudio.Play(ProtoSound.Revive, transform.position, 0.8f);
             if (current && !previous) ProtoAudio.Play(ProtoSound.PlayerDeath, transform.position, 0.75f);
         }

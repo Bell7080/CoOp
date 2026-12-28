@@ -7,7 +7,7 @@ namespace CoOpHorror.Gameplay
 {
     // A pachinko machine in the shop's gambling corner. Left-click pays Price from the team's money and shoots
     // one ball: it runs up the rail, drops through 8 rows of pins (left or right at each pin) and lands in one of
-    // 9 slots. The middle pays a little back, the ends pay big (Payout). The host draws the path (8 coin flips),
+    // 9 slots. The middle pays a little back, the ends pay big (Payout). The host draws the slot (SlotWeight) and a path to it,
     // pays when the ball lands; every peer animates the same path. One ball at a time per machine.
     // Board layout (machine-local metres, front +Z) matches tools/blender/make_machines.py.
     // The ball hops from pin to pin and bounces in its pocket; the windmills whirl while it falls, the pocket it lands in
@@ -16,6 +16,8 @@ namespace CoOpHorror.Gameplay
     {
         public const int Price = 2;
         public static readonly int[] Payout = { 50, 6, 2, 0, 1, 0, 2, 6, 50 };
+        // How likely each slot is, out of 1000. Expected back is about 52 % of the price.
+        private static readonly int[] SlotWeight = { 2, 20, 90, 268, 240, 268, 90, 20, 2 };
         public const int Rows = 8;
         public const float PinStep = 0.06f, TopPin = 1.6f, RowStep = 0.055f;
         public const float BallZ = 0.205f, SlotFloor = 1.055f;
@@ -51,6 +53,22 @@ namespace CoOpHorror.Gameplay
             return k;
         }
 
+        // A slot by weight, then the rows where the ball goes right (as many as the slot's number) at random.
+        private static byte RollPath()
+        {
+            var r = Random.Range(0, 1000);
+            var slot = 0;
+            while (slot < Rows && r >= SlotWeight[slot]) r -= SlotWeight[slot++];
+            var path = 0;
+            for (int row = 0, rights = slot; row < Rows; row++)
+            {
+                if (Random.Range(0, Rows - row) >= rights) continue;
+                path |= 1 << row;
+                rights--;
+            }
+            return (byte)path;
+        }
+
         protected override void Awake()
         {
             base.Awake();
@@ -77,7 +95,7 @@ namespace CoOpHorror.Gameplay
         {
             if (Busy || !ShopFlow.ServerCanUse(who) || !ServerInRange(who)) return;
             if (!ShopFlow.ServerPay(Price)) { NoMoneyRpc(who.OwnerClientId); return; }
-            Path.Value = (byte)Random.Range(0, 256);
+            Path.Value = RollPath();
             Shooter.Value = who.OwnerClientId;
             ShotAt.Value = NetTime;
             Shots.Value++;

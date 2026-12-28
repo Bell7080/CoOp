@@ -78,6 +78,7 @@ namespace CoOpHorror.Editor
                 var item = BuildShelfItem(good, new Vector3(0f, 0.92f, ItemCounterZ - 0.1f), 180f, good.ToString());
                 foreach (var r in item.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
                 ElecMoleHitboxes.Fit(item, false);
+                AddLookBox(item, good);
             }
         }
 

@@ -7,7 +7,8 @@ namespace CoOpHorror.Gameplay
 {
     // The spinning wheel in the shop's gambling corner (v0.25). Three bet buttons under it ($5, $10, $25): press
     // one and the wheel spins, slows down and stops with a slice under the pointer at the top. A slice pays the
-    // bet times its number (lose, ×2, ×5, ×10 jackpot); expected back is a little under the bet (23/24).
+    // bet times its number (lose, ×2, ×5, ×10 jackpot); the slices are not equally likely
+    // (SliceWeight), expected back is about 61 % of the bet.
     // The host draws the slice and pays when the wheel stops; every peer turns the same wheel from the replicated
     // start angle and result. One spin at a time.
     // Wheel face: 24 slices built in the editor (ElecMoleCasino) from this script's own angles and multipliers (slice i
@@ -26,6 +27,20 @@ namespace CoOpHorror.Gameplay
         public static readonly int[] Bets = { 5, 10, 25 };
         // What each slice multiplies the bet by (0 loses). 18 lose, 4 double, 1 five times, 1 jackpot.
         public static readonly int[] Multiplier = { 10, 0, 0, 2, 0, 0, 0, 0, 0, 2, 0, 0, 5, 0, 0, 2, 0, 0, 0, 0, 0, 2, 0, 0 };
+
+        // How likely one slice is, out of 1000 for the whole wheel: 18 x 45 lose, 4 x 36 double, 28 five times, 18 jackpot.
+        private static int SliceWeight(int slice) => Multiplier[slice] switch { 0 => 45, 2 => 36, 5 => 28, _ => 18 };
+
+        private static int Roll()
+        {
+            var r = Random.Range(0, 1000);
+            for (var i = 0; i < Slices; i++)
+            {
+                if (r < SliceWeight(i)) return i;
+                r -= SliceWeight(i);
+            }
+            return 1;   // a losing slice
+        }
 
         public Transform Wheel;            // turns about its local Z
         public Transform Flap;             // the pointer's flap: kicks at every peg
@@ -129,7 +144,7 @@ namespace CoOpHorror.Gameplay
             if (bet >= Bets.Length || Busy || !ShopFlow.ServerCanUse(who) || !ServerInRange(who)) return;
             if (!ShopFlow.ServerPay(Bets[bet])) { NoMoneyRpc(sender); return; }
             StartAngle.Value = Mathf.Repeat(AngleAt(StartAngle.Value, Result.Value, SpinSeconds), 360f);
-            Result.Value = (byte)Random.Range(0, Slices);
+            Result.Value = (byte)Roll();
             Bet.Value = bet;
             Spinner.Value = sender;
             SpinAt.Value = NetTime;

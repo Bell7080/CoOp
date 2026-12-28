@@ -103,6 +103,10 @@ namespace CoOpHorror.Player
         private MaterialPropertyBlock glowBlock;
         private Light bulb;
         private float bliss, blissVelocity, torchGlow, torchVelocity;
+        private float squeezeUntil;
+
+        // Eyes squeezed shut for a moment (a hit).
+        public void Squeeze(float seconds) => squeezeUntil = Time.time + seconds;
 
         private FirstPersonController motor;
         private Quaternion leftRest, rightRest;
@@ -184,7 +188,7 @@ namespace CoOpHorror.Player
 
             var shownLook = look;
             var shownSize = size;
-            var lids = Blink();
+            var lids = Time.time < squeezeUntil ? 1f : Blink();
             if (bliss > 0.001f)
             {
                 // rolled up, swaying slowly from side to side, swelling with each gulp, lids drooping and fluttering

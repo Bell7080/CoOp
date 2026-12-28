@@ -7,9 +7,10 @@ namespace CoOpHorror.Player
     // - the nose: the deep-rigged segment bones (ElecMoleNoseRig) are laid along a curve from the face to
     //   whatever the nose reaches for, stretching the real nose mesh (thinner the longer it gets), with bulges
     //   running along it while power flows;
-    // - the arms: hanging down by the body while idle or walking (swinging a little with the steps), and raised
-    //   bit by bit, waving like "woo-hoo!", when the mole gets excited: running, or drinking power in (bliss);
-    //   while lifting a body with telekinesis, both arms reach toward it.
+    // - the arms: as the clips move them, but raised and waving like "woo-hoo!" while drinking power in (bliss), thrown
+    //   up at a hit, held to the face in fear; while lifting a body with telekinesis, both arms reach toward it.
+    // - the body: leans and the nose bends a little to where the player looks up or down, so others can see it from
+    //   afar; it is knocked back by a hit and shivers in fear (MoleFear). It tips as one firm piece, never bending.
     // Runs after the clips and RigAnimator's spring chains. Purely presentational; never writes gameplay state.
     [DefaultExecutionOrder(200)]
     public sealed class MoleRig : MonoBehaviour
@@ -19,13 +20,15 @@ namespace CoOpHorror.Player
         public Transform ArmR1, ArmR2, ArmL1, ArmL2;
 
         // Arm poses, as directions in the mole's own frame (x out to that arm's side, y up, z forward).
-        public Vector3 ArmsDown = new(0.75f, -0.55f, 0.3f);    // let down along the body, a little out and forward
         public Vector3 ArmsUp = new(0.5f, 0.85f, 0.15f);       // up in the air
+        public Vector3 ArmsAfraid = new(0.42f, 0.3f, 0.85f);   // paws before the mouth
         public float ElbowBend = 25f;                          // the forearm bends forward from the upper arm
-        public float ExcitedFrom = 3.5f, ExcitedAt = 5.5f;     // m/s: from walking pace to a full run
         public float CheerTime = 0.35f;                        // seconds to raise or drop the arms
         // Set every frame by PlayerNose.
-        [HideInInspector] public float NoseOut;        // 0 = resting, 1 = fully on its goal
+        [HideInInspector] public float NoseOut;        // 0 = the resting nose, 1 = the reaching one
+        [HideInInspector] public float NoseReach = 1f; // how far the tip has shot toward its goal (a little past 1 into empty air)
+        [HideInInspector] public float NosePress;      // 0..1: the bulb spreading as it lands on something
+        [HideInInspector] public bool NoseStuck;       // on something: the bulb sits wide on it
         [HideInInspector] public Vector3 NoseGoal;     // where the tip should touch
         [HideInInspector] public Vector3? NoseOver;    // bends over this point on the way (over the edge of a pit, not through it)
         [HideInInspector] public float Pulse;          // travelling bulges (phase)
@@ -39,8 +42,9 @@ namespace CoOpHorror.Player
         private Vector3[] rest, curve;
         private Quaternion[] restRotation;
         private PlayerInteractor interactor;
-        private float armReach, cheer, cheerVelocity, stride, groundSpeed;
-        private Vector3 lastPosition;
+        private Vector3 reachGoal;
+        private float armReach, noseLean, cheer, cheerVelocity;
+        private FirstPersonController motor;
         private PlayerAvatarVisual avatar;
 
         public Vector3 NoseRoot => NoseSegments != null && NoseSegments.Length > 0 && NoseSegments[0] != null ? NoseSegments[0].position : transform.position;
@@ -49,7 +53,8 @@ namespace CoOpHorror.Player
         {
             interactor = GetComponent<PlayerInteractor>();
             avatar = GetComponent<PlayerAvatarVisual>();
-            lastPosition = transform.position;
+            motor = GetComponent<FirstPersonController>();
+            lastYaw = transform.eulerAngles.y;
             FindSpine();
             if (NoseSegments == null) return;
             var n = NoseSegments.Length;
@@ -92,6 +97,11 @@ namespace CoOpHorror.Player
                 if (head == null && t.name == "Head" && t.parent != null && t.parent.name == "Spine") head = t;
             }
             if (spine == null) return;
+            hips = spine.parent;
+            hipsHome = hips.localPosition;
+            hipsUpright = hips.localRotation;
+            spineHome = spine.localPosition;
+            spineUpright = spine.localRotation;
             var list = new System.Collections.Generic.List<Transform>();
             foreach (Transform child in spine) if (!child.name.StartsWith("Hitbox")) list.Add(child);
             onSpine = list.ToArray();
@@ -139,18 +149,115 @@ namespace CoOpHorror.Player
             var turn = head.localRotation;
             if (turn == headSet) turn = headRaw;
             headRaw = headSet = turn;
+            // (put back first: no clip turns the head, so the nods added up and left the nose standing on top of it)
+            head.localRotation = turn;
             if (Nod <= 0.001f) return;
             head.rotation = Quaternion.AngleAxis(-16f * Nod, transform.right) * head.rotation;
             headSet = head.localRotation;
         }
 
+        // ---------- where it looks, hits and fear ----------
+        // Not on the owner's own screen when it is about looking: their camera is right in front of this face.
+        public const float BodyLook = 0.13f;                      // share of the view's pitch the body tips
+        public const float NoseLookUp = 28f, NoseLookDown = 8f;   // degrees the nose bends at the end of the view's range
+        public const float NoseTrail = 0.06f, MostTrail = 9f;     // the nose trails a turn: degrees per degree/second
+        public const float FlinchSeconds = 0.4f;
+        [HideInInspector] public float Fear;                      // 0..1 (MoleFear)
+        private float flinch, lookPitch, noseTurn, lastYaw;
+        private Quaternion spineRaw, spineSet;
+        // On the owner's own screen the standing body stays upright and level: the clips lean and hop it, and the head
+        // (its eyes first) came up into the camera just in front of the face. Everyone else sees the clip as it is.
+        private Transform hips;
+        private Vector3 hipsHome, spineHome;
+        private Quaternion hipsUpright, spineUpright;
+        private float upright;
+
+        public void Flinch() => flinch = 1f;
+        public float Thrown => Mathf.Sin(Mathf.Clamp01(flinch) * Mathf.PI); // 0..1..0 through a hit
+
+        private void TipBody()
+        {
+            var dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            flinch = Mathf.MoveTowards(flinch, 0f, dt / FlinchSeconds);
+            var others = avatar == null || !avatar.IsOwnerView;
+            var free = motor != null && motor.IsSpawned && !motor.Crouched.Value && !motor.Hanging.Value;
+            var yaw = transform.eulerAngles.y;
+            var turn = Mathf.DeltaAngle(lastYaw, yaw) / dt;
+            lastYaw = yaw;
+            lookPitch = Mathf.Lerp(lookPitch, others && free ? motor.Pitch.Value : 0f, 1f - Mathf.Exp(-9f * dt));
+            noseTurn = Mathf.Lerp(noseTurn, others && free ? Mathf.Clamp(-turn * NoseTrail, -MostTrail, MostTrail) : 0f, 1f - Mathf.Exp(-9f * dt));
+            if (spine == null) return;
+            var now = spine.localRotation;
+            if (now == spineSet) now = spineRaw;   // (no clip wrote it this frame: still ours from the last one)
+            spineRaw = spineSet = now;
+            var standing = motor != null && motor.IsSpawned && !motor.Crouched.Value && !motor.Hanging.Value;
+            upright = others ? 0f : Mathf.MoveTowards(upright, standing ? 1f : 0f, dt * 8f);
+            if (upright > 0f)
+            {
+                var turned = hips.parent.rotation * hipsUpright;
+                var at = hips.parent.TransformPoint(hipsHome) + turned * Vector3.Scale(hips.lossyScale, spineHome);
+                spine.position = Vector3.Lerp(spine.position, at, upright);
+                spine.localRotation = now;
+                spine.rotation = Quaternion.Slerp(spine.rotation, turned * spineUpright, upright);
+                now = spineSet = spine.localRotation;
+            }
+            // squeezed under something there is no room to tip
+            var room = motor != null && motor.IsSpawned && motor.Crouched.Value ? 0f : 1f;
+            var back = Mathf.Sin(Mathf.Clamp01(flinch) * Mathf.PI) * 11f * room;
+            var shiver = Fear * (0.4f + 0.6f * room) * Mathf.Sin(Time.time * 68f) * 1.1f;
+            // it leans into the nose reaching out (seen by the others: the owner's eye is right in front of the face)
+            noseLean = Mathf.Lerp(noseLean, others && free && NoseOut > 0.05f ? (NoseStuck ? 5f : 3f) * Mathf.Clamp01(NoseReach) : 0f, 1f - Mathf.Exp(-14f * dt));
+            var tip = lookPitch * BodyLook - back + noseLean * room;
+            if (Mathf.Abs(tip) < 0.01f && Mathf.Abs(shiver) < 0.01f) return;
+            spine.localRotation = now;
+            spine.rotation = Quaternion.AngleAxis(tip, transform.right) * Quaternion.AngleAxis(shiver, transform.forward) * spine.rotation;
+            spineSet = spine.localRotation;
+        }
+
+        // The resting nose, bent evenly from its root on: up or down with the view, trailing a turn.
+        private void BendNose()
+        {
+            var up = lookPitch < 0f ? lookPitch / FirstPersonController.MaxPitch * NoseLookUp : lookPitch / FirstPersonController.MaxPitch * NoseLookDown;
+            if (Mathf.Abs(up) < 0.05f && Mathf.Abs(noseTurn) < 0.05f) return;
+            var n = NoseSegments.Length;
+            for (var i = 0; i < n; i++) { rest[i] = NoseSegments[i].position; restRotation[i] = NoseSegments[i].rotation; }
+            var at = rest[0];
+            for (var i = 0; i < n; i++)
+            {
+                var share = i / (float)(n - 1);
+                var bend = Quaternion.AngleAxis(noseTurn * share, transform.up) * Quaternion.AngleAxis(up * share, transform.right);
+                NoseSegments[i].SetPositionAndRotation(at, bend * restRotation[i]);
+                if (i < n - 1) at += bend * (rest[i + 1] - rest[i]);
+            }
+        }
+
         private void LateUpdate()
         {
+            TipBody();
             SwellBelly();
             NodHead();
             StretchNose();
+            DrawOwnNose();
             PoseArms();
             ReachArms();
+        }
+
+        private MoleOwnNose ownNose;
+        private bool heldByNose;
+        public bool HeldByNose => heldByNose;   // hanging or climbing by the nose, or it is still coming back from that
+
+        private void DrawOwnNose()
+        {
+            if (avatar == null || NoseSegments == null || homePosition == null) return;
+            // (hanging by it, climbing up it, and until it is back in the face)
+            heldByNose = motor != null && motor.IsSpawned && (motor.Hanging.Value || motor.Climbing || (heldByNose && NoseOut > 0.05f));
+            var wanted = avatar.IsOwnerView && (avatar.OwnBodyHidden || heldByNose);
+            if (ownNose == null)
+            {
+                if (!wanted || avatar.Nose == null || avatar.Nose.Length == 0 || avatar.Nose[0] is not SkinnedMeshRenderer nose) return;
+                ownNose = new MoleOwnNose(nose, NoseSegments);
+            }
+            ownNose.Draw(wanted, NoseOut > 0.05f, EyeOfOwner, !heldByNose);
         }
 
         private void StretchNose()
@@ -166,6 +273,7 @@ namespace CoOpHorror.Player
                 s.localRotation = homeRotation[i];
                 s.localScale = Vector3.one;
             }
+            BendNose();
             if (NoseOut <= 0.001f && PulseDirection == 0) return;
 
             for (var i = 0; i < n; i++) { rest[i] = NoseSegments[i].position; restRotation[i] = NoseSegments[i].rotation; }
@@ -178,13 +286,15 @@ namespace CoOpHorror.Player
             // The first few segments (the thin root hidden inside the snout) stay where they are.
             var anchor = Mathf.Clamp(n / 8, 0, n - 3);
             var start = rest[anchor];
-            var toGoal = NoseGoal - start;
+            // the tip shoots out along its way and the rest pays out behind it (over an edge it is laid there)
+            var goal = NoseOver.HasValue ? NoseGoal : Vector3.LerpUnclamped(tipEnd, NoseGoal, NoseReach);
+            var toGoal = goal - start;
             var distance = Mathf.Max(0.01f, toGoal.magnitude);
             var startDir = (rest[anchor + 1] - rest[anchor]).normalized;
             var control = start + Vector3.Slerp(startDir, toGoal / distance, 0.55f) * (distance * 0.45f);
             if (NoseOver.HasValue) control = NoseOver.Value;
-            var endDir = (NoseGoal - control).normalized;
-            var last = NoseGoal - endDir * tipLength;
+            var endDir = (goal - control).normalized;
+            var last = goal - endDir * tipLength;
             var leave = start + (startDir * 0.12f + transform.forward * 0.26f + Vector3.up * 0.12f) * FirstPersonController.BodyScale;
             var stretch = Mathf.Clamp01((distance / Mathf.Max(0.01f, restLength) - 1f) / 3f);
             for (var i = 0; i < n; i++)
@@ -196,7 +306,7 @@ namespace CoOpHorror.Player
                 curve[i] = NoseOver.HasValue ? v * v * v * start + 3f * v * v * u * leave + 3f * v * u * u * control + u * u * u * last
                     : v * v * start + 2f * v * u * control + u * u * last;
             }
-            if (avatar != null && avatar.IsOwnerView && !NoseOver.HasValue) KeepClearOfEye(curve, avatar.OwnBodyHidden ? 0 : anchor + 1, n);
+            if (avatar != null && avatar.IsOwnerView && !NoseOver.HasValue && !avatar.OwnBodyHidden) KeepClearOfEye(curve, anchor + 1, n);
 
             // Orientations by parallel transport along the curve (each segment turns from the previous one's
             // tangent to its own, keeping the resting twist between them), so the nose never twists flat.
@@ -233,6 +343,8 @@ namespace CoOpHorror.Player
                     var wave = Mathf.Repeat(along - Pulse, 0.34f) / 0.34f;
                     thickness *= 1f + 0.5f * Mathf.Exp(-Mathf.Pow((wave - 0.5f) * 6f, 2f));
                 }
+                // the bulb sits wide on what it is stuck to, wider still as it lands
+                if (i >= n - 3) thickness *= 1f + ((NoseStuck ? 0.1f : 0f) + 0.22f * NosePress) * NoseOut * (i - n + 4) / 3f;
                 s.localScale = new Vector3(thickness, 1f, thickness);
             }
         }
@@ -242,73 +354,93 @@ namespace CoOpHorror.Player
         // the near plane cut it open: its lower part went missing and you looked into the tube (2026-12-10, 우성).
         // Points of the curve are kept out of a cone around the view axis - EyeClearNear wide at the eye,
         // narrowing to EyeClearFar a metre out - on the side the nose already is, so it passes around the camera
-        // (below it standing, above it crouched) and still reaches its goal. Crouched, the owner's head is hidden,
-        // so the nose's root segments (inside the snout) move too.
+        // (below it standing, above it crouched) and still reaches its goal. Crouched, only the owner's drawn copy
+        // (MoleOwnNose) is bent, its root too.
         public const float EyeClearNear = 0.3f * FirstPersonController.BodyScale, EyeClearFar = 0.1f * FirstPersonController.BodyScale, EyeClearReach = 0.9f;
         public static Transform OwnerEye;   // the owner's view (null: Camera.main)
 
-        private static void KeepClearOfEye(Vector3[] curve, int first, int n)
+        private static Transform EyeOfOwner => OwnerEye != null ? OwnerEye : Camera.main != null ? Camera.main.transform : null;
+
+        public static void KeepClearOfEye(Vector3[] curve, int first, int n, Vector3? from = null)
         {
-            var eyeTransform = OwnerEye != null ? OwnerEye : Camera.main != null ? Camera.main.transform : null;
+            var eyeTransform = EyeOfOwner;
             if (eyeTransform == null) return;
             var eye = eyeTransform.position;
             var forward = eyeTransform.forward;
-            // the side of the view axis the nose comes from (its root)
+            // the side of the view axis the nose comes from (its root, unless told)
             var rootOffset = curve[0] - eye;
             var side = rootOffset - forward * Vector3.Dot(rootOffset, forward);
-            side = side.sqrMagnitude > 1e-6f ? side.normalized : -eyeTransform.up;
-            for (var i = Mathf.Max(0, first); i < n; i++)
+            side = from ?? (side.sqrMagnitude > 1e-6f ? side.normalized : -eyeTransform.up);
+            if (!Push(1f)) return;
+            // (pushed aside point by point it has a corner where the pushing starts: rounded off)
+            for (var pass = 0; pass < 3; pass++)
             {
-                var offset = curve[i] - eye;
-                var along = Vector3.Dot(offset, forward);
-                if (along < -0.1f) continue;   // behind the eye: never in view
-                var need = Mathf.Lerp(EyeClearNear, EyeClearFar, Mathf.Clamp01(along / EyeClearReach));
-                var perp = offset - forward * along;
-                if (perp.sqrMagnitude >= need * need) continue;
-                var dir = perp.sqrMagnitude > 1e-6f && Vector3.Dot(perp, side) > 0f ? perp.normalized : side;
-                curve[i] = eye + forward * along + dir * need;
+                var before = curve[Mathf.Max(0, first - 1)];
+                for (var i = Mathf.Max(1, first); i < n - 1; i++)
+                {
+                    var now = curve[i];
+                    curve[i] = now * 0.5f + (before + curve[i + 1]) * 0.25f;
+                    before = now;
+                }
+            }
+            Push(0.9f); // (rounding it off drew it back in)
+
+            // (the last of it is left alone once it is well in front of the eye: pushed as well, the tip hung 8 to 13 cm
+            // beside whatever it was drinking from)
+            bool Push(float share)
+            {
+                var moved = false;
+                for (var i = Mathf.Max(0, first); i < n; i++)
+                {
+                    var offset = curve[i] - eye;
+                    var along = Vector3.Dot(offset, forward);
+                    if (along < -0.1f) continue;   // behind the eye: never in view
+                    var need = Mathf.Lerp(EyeClearNear, EyeClearFar, Mathf.Clamp01(along / EyeClearReach)) * share
+                        * Mathf.Lerp(1f, Mathf.Clamp01((n - 1 - i) / (n * 0.35f)), Mathf.InverseLerp(0.3f, 0.5f, along));
+                    var perp = offset - forward * along;
+                    if (perp.sqrMagnitude >= need * need) continue;
+                    var dir = perp.sqrMagnitude > 1e-6f && Vector3.Dot(perp, side) > 0f ? perp.normalized : side;
+                    curve[i] = eye + forward * along + dir * need;
+                    moved = true;
+                }
+                return moved;
             }
         }
 
-        // Arms down when calm, raised and waving when excited (running or in bliss), from replicated movement
-        // and nose flow, so every player sees the same.
+        // Over the clip's arms: raised and waving in bliss (from the replicated nose flow, so every player sees the same),
+        // thrown up at a hit, paws to the face in fear.
         private void PoseArms()
         {
             if (ArmR1 == null && ArmL1 == null) return;
             var dt = Mathf.Max(Time.deltaTime, 0.0001f);
-            var moved = transform.position - lastPosition;
-            lastPosition = transform.position;
-            var raw = new Vector2(moved.x, moved.z).magnitude / dt;
-            if (raw > 30f) raw = 0f;   // a teleport or respawn, not a run
-            // smoothed: a remote mole's interpolated positions arrive unevenly, and the raw speed would jerk the arms
-            groundSpeed = Mathf.Lerp(groundSpeed, raw, 1f - Mathf.Exp(-6f * dt));
-            var speed = groundSpeed;
-            stride += speed * dt * 2.2f;
-            var running = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ExcitedFrom, ExcitedAt, speed));
-            var bliss = avatar != null ? avatar.Bliss : 0f;
-            cheer = Mathf.SmoothDamp(cheer, Mathf.Max(running, bliss), ref cheerVelocity, CheerTime, 10f, dt);
-            var walking = Mathf.Clamp01(speed / ExcitedFrom) * (1f - cheer);
+            cheer = Mathf.SmoothDamp(cheer, avatar != null ? avatar.Bliss : 0f, ref cheerVelocity, CheerTime, 10f, dt);
+            var up = Mathf.Max(cheer, Mathf.Sin(Mathf.Clamp01(flinch) * Mathf.PI));
+            var afraid = Fear * (1f - up);
+            if (up <= 0.001f && afraid <= 0.001f) return;
             var t = Time.time;
-            Pose(ArmR1, ArmR2, 1f, t, walking);
-            Pose(ArmL1, ArmL2, -1f, t + 0.37f, walking);
+            Pose(ArmR1, ArmR2, 1f, t, up, afraid);
+            Pose(ArmL1, ArmL2, -1f, t + 0.37f, up, afraid);
         }
 
-        private void Pose(Transform upper, Transform lower, float side, float t, float walking)
+        private void Pose(Transform upper, Transform lower, float side, float t, float up, float afraid)
         {
             if (upper == null) return;
-            var down = new Vector3(ArmsDown.x * side, ArmsDown.y, ArmsDown.z).normalized;
-            var up = new Vector3(ArmsUp.x * side, ArmsUp.y, ArmsUp.z).normalized;
-            var dir = Vector3.Slerp(down, up, cheer);
-            // walking: swing forward and back against the steps; excited: wave side to side, woo-hoo
-            var swing = Quaternion.AngleAxis(Mathf.Sin(stride + (side > 0f ? 0f : Mathf.PI)) * 18f * walking, Vector3.right);
-            var wave = Quaternion.AngleAxis(Mathf.Sin(t * 9f) * 16f * cheer, Vector3.forward);
-            dir = wave * swing * dir;
+            var share = Mathf.Clamp01(up + afraid);
+            var raised = new Vector3(ArmsUp.x * side, ArmsUp.y, ArmsUp.z).normalized;
+            var scared = new Vector3(ArmsAfraid.x * side, ArmsAfraid.y, ArmsAfraid.z).normalized;
+            var dir = Quaternion.AngleAxis(Mathf.Sin(t * 9f) * 16f * cheer, Vector3.forward) * Vector3.Slerp(scared, raised, up / Mathf.Max(0.001f, up + afraid));
             var world = transform.TransformDirection(dir);
+            var forearm = lower != null ? lower.localRotation : Quaternion.identity;
+            var from = upper.rotation;
             Point(upper, lower, world);
+            upper.rotation = Quaternion.Slerp(from, upper.rotation, share);
             if (lower == null) return;
             // the forearm bends forward from the upper arm (and flaps a little when waving)
+            lower.localRotation = forearm;
+            from = lower.rotation;
             var bend = ElbowBend + (0.5f + 0.5f * Mathf.Sin(t * 9f + 1f)) * 25f * cheer;
             Point(lower, lower.childCount > 0 ? lower.GetChild(0) : null, Vector3.RotateTowards(world, transform.forward, bend * Mathf.Deg2Rad, 0f));
+            lower.rotation = Quaternion.Slerp(from, lower.rotation, share);
         }
 
         // Turns a bone so its child (or its own up) points along dir.
@@ -325,8 +457,9 @@ namespace CoOpHorror.Player
         {
             var held = interactor != null && interactor.IsSpawned ? interactor.HeldGrabbable : null;
             armReach = Mathf.MoveTowards(armReach, held != null ? 1f : 0f, Time.deltaTime * 5f);
-            if (armReach <= 0.001f || held == null) return;
-            var goal = held.transform.position + Vector3.up * 0.25f;
+            if (held != null) reachGoal = held.transform.position + Vector3.up * 0.25f;
+            if (armReach <= 0.001f) return;   // (let go, they come down from where they were)
+            var goal = reachGoal;
             Aim(ArmR1, ArmR2, goal);
             Aim(ArmL1, ArmL2, goal);
         }

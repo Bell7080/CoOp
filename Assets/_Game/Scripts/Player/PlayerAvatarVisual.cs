@@ -54,6 +54,7 @@ namespace CoOpHorror.Player
             if (outline == null) outline = gameObject.AddComponent<CharacterOutline>(); // optional look, F2
             outline.Skip = FirstPersonArms;
             outline.Apply();
+            if (GetComponent<MoleFear>() == null) gameObject.AddComponent<MoleFear>();
         }
 
         public void Configure(bool ownerView, ulong ownerId)
@@ -74,7 +75,7 @@ namespace CoOpHorror.Player
             if (Details != null) foreach (var r in Details) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
             if (Nose != null) foreach (var r in Nose) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
             if (FirstPersonArms != null) FirstPersonArms.enabled = false; // legacy cut-out arms: not needed any more
-            ownBodyHidden = ownNoseHidden = false; // (drawn again above; HideOwnBodyWhileCrouched re-applies)
+            ownBodyHidden = false; // (drawn again above; HideOwnBodyWhileCrouched re-applies)
             if (BodyRoot == null)
             {
                 if (Body != null) Body.shadowCastingMode = mode;
@@ -102,6 +103,28 @@ namespace CoOpHorror.Player
 
         public void Flash() => flashUntil = Time.time + 0.18f;
 
+        // Hit: knocked back a little, arms up, eyes shut (and the red flash).
+        public void Hurt()
+        {
+            Flash();
+            if (TryGetComponent<MoleRig>(out var body)) body.Flinch();
+            if (TryGetComponent<MoleEyeballs>(out var eyes)) eyes.Squeeze(0.25f);
+        }
+
+        // Back in the body: it rises from the flat lump it was, hops up and shakes itself.
+        public const float ReviveSeconds = 1.2f;
+        private float risingUntil;
+        public bool Rising => Time.time < risingUntil + 0.4f;
+        public void Revived()
+        {
+            if (BodyRoot == null) return;
+            squash = Flattened;
+            squashVelocity = Vector3.zero;
+            risingUntil = Time.time + 0.6f;
+            var rig = GetComponentInChildren<CoOpHorror.Gameplay.RigAnimator>();
+            if (rig != null) rig.PlayOnce("Revive", ReviveSeconds);
+        }
+
         public Color NoseColor => noseColor;
 
         // This mole is the local player's own (seen from its first-person camera).
@@ -119,8 +142,8 @@ namespace CoOpHorror.Player
 
         // Crouched, the camera sits low (FirstPersonController.CrouchEyeY) inside the squashed body and under the
         // snout, which then filled the owner's whole view. While crouched (and until the eye is back up) the owner
-        // sees only the body's shadow; the nose stays drawn while it reaches out (2026-12-06).
-        private bool ownBodyHidden, ownNoseHidden;
+        // sees only the body's shadow; the nose is drawn while it reaches out (2026-12-06, MoleOwnNose).
+        private bool ownBodyHidden;
         private MoleRig moleRig;
 
         private void HideOwnBodyWhileCrouched()
@@ -128,20 +151,15 @@ namespace CoOpHorror.Player
             if (!isOwnerView || BodyRoot == null || motor == null) return;
             var low = (motor.IsSpawned && motor.Crouched.Value)
                 || (AimPivot != null && AimPivot.localPosition.y < FirstPersonController.StandEyeY - 0.05f);
+            // (hanging by the nose the snout is drawn out right through the eye: you looked into your own head, 2026-12-28)
             if (moleRig == null) moleRig = GetComponent<MoleRig>();
-            var noseOut = moleRig != null && moleRig.NoseOut > 0.05f;
+            low |= moleRig != null && moleRig.HeldByNose;
             if (low != ownBodyHidden)
             {
                 ownBodyHidden = low;
                 var mode = low ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 if (Skin != null) foreach (var r in Skin) if (r != null) r.shadowCastingMode = mode;
                 if (Details != null) foreach (var r in Details) if (r != null) r.shadowCastingMode = mode;
-            }
-            var hideNose = low && !noseOut;
-            if (hideNose != ownNoseHidden)
-            {
-                ownNoseHidden = hideNose;
-                if (Nose != null) foreach (var r in Nose) if (r != null) r.shadowCastingMode = hideNose ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             }
         }
 
@@ -172,7 +190,7 @@ namespace CoOpHorror.Player
                 var jolt = 0f;
                 target = new Vector3(1f - stretch * 0.5f - wobble + jolt, 1f + stretch + wobble - jolt, 1f - stretch * 0.5f - wobble + jolt);
             }
-            squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, 0.05f, 40f, dt);
+            squash = Vector3.SmoothDamp(squash, target, ref squashVelocity, Time.time < risingUntil ? 0.11f : 0.05f, 40f, dt);
             BodyRoot.localScale = squash * FirstPersonController.BodyScale;
 
             // No lean from moving (2026-12-09): the model stays upright as modelled; only crouching squeezes it.
