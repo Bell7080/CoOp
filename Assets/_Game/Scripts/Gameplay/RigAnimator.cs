@@ -58,69 +58,51 @@ namespace CoOpHorror.Gameplay
             Animator.CrossFadeInFixedTime(state, 0.05f, 0, state == AttackState ? AttackLead : 0f);
         }
 
-        // How soft the player mole is, on a 0..1 scale: 1 = the clips and springs as authored (up to v0.17,
-        // "water jelly"), 0 = a rigid statue. 0.1 (2026-12-05: "if it is 10 now, make it 1"): every bone keeps
-        // only a tenth of its clip motion around the bind pose (a little more for the legs, so the feet still
-        // step, and the arms), the springs lag a tenth as much, and the body leans a tenth as much.
-        // Crouching keeps its full pose (it squeezes the mole flat to crawl under furniture).
+        // How far the player mole's springs (Floppy) lag, 0..1. 0.1 since 2026-12-05 ("if it is 10 now, make it 1").
+        // The clips themselves need no damping since 2026-12-28: they move the body as one firm piece and never bend it.
         public static float PlayerSoftness = 0.1f; // a field so a capture tool can film the old softness side by side
 
-        // Share of each bone's clip motion kept at softness 1 (v0.17's firm core: hips, spine, head).
-        private static float AuthoredMotion(string bone) => bone switch
-        {
-            "Hips" => 0.15f,
-            "Spine" => 0.1f,
-            "Head" => 0.07f,
-            _ => 1f,
-        };
+        // ---------- the player mole ----------
+        // Its clips (tools/blender/make_mole_motion.py) are picked from what every peer sees of it: how it moves, whether
+        // there is floor under it (PlayerFoley), hanging over a pit. Walking clips follow PlayerFoley's step count, so a
+        // foot is on the floor exactly when it is heard, and it stays where it came down.
+        private const float LandSeconds = 0.4f, FallAfter = 0.16f, RiseAfter = 0.06f;
+        private PlayerFoley foley;
+        private float rise, hangingSince;
+        private bool climbing;
 
-        // Bones that must keep moving to read as walking at all, as a share of the clip.
-        private static float FloorMotion(string bone) => bone switch
-        {
-            "LegL" or "LegR" or "FootL" or "FootR" => 0.45f,
-            "ArmL1" or "ArmR1" or "ArmL2" or "ArmR2" => 0.2f,
-            _ => 0f,
-        };
+        private static float ClipSeconds(string clip) => clip == "CrouchWalk" ? 1.6f : 0.8f; // of the walking clips
 
-        private struct FirmBone
+        private void PlayerClip(float dt, float up)
         {
-            public Transform Bone;
-            public Vector3 Position, Scale;
-            public Quaternion Rotation;
-            public float Motion;
-        }
-        private FirmBone[] firmBody;
-        private float crouchSoftness;
+            if (foley == null) foley = player.GetComponent<PlayerFoley>();
+            rise = Mathf.Lerp(rise, Mathf.Abs(up) > 30f ? 0f : up, 1f - Mathf.Exp(-12f * dt));
+            var hanging = player.Hanging.Value;
+            if (!hanging) { hangingSince = Time.time; climbing = false; }
+            else if (player.Climbing || (rise > 1.2f && Time.time - hangingSince > 0.4f)) climbing = true;
+            var air = foley != null ? foley.AirTime : 0f;
+            var running = speed > PlayerFoley.RunFrom + (current == FastState ? -0.15f : 0.05f);
+            var moving = speed > (current == IdleState || current == "Crouch" ? MoveSpeed * 1.5f : MoveSpeed);
+            string next;
+            if (hanging) next = climbing ? "Climb" : "Hang";
+            else if (player.Crouched.Value) next = moving ? "CrouchWalk" : "Crouch";
+            else if (rise > 0.6f && air > RiseAfter) next = "Jump";
+            else if (air > FallAfter) next = "Fall";
+            else if (!moving && foley != null && Time.time - foley.LandedAt < LandSeconds) next = "Land";
+            else next = !moving ? IdleState : running ? FastState : MoveState;
 
-        private void CacheFirmBody()
-        {
-            if (player == null || Animator == null) return;
-            var bones = new System.Collections.Generic.List<FirmBone>();
-            foreach (var bone in Animator.GetComponentsInChildren<Transform>())
+            var walking = next == MoveState || next == FastState || next == "CrouchWalk";
+            var phase = walking && foley != null ? Mathf.Repeat(foley.StepPhase, 1f) : 0f;
+            if (next != current)
             {
-                if (bone == Animator.transform || bone.GetComponent<Renderer>() != null) continue;
-                // the nose segments are laid out by MoleRig from their own bind offsets every frame
-                if (bone.name.StartsWith("NoseSeg")) continue;
-                var motion = Mathf.Max(AuthoredMotion(bone.name) * PlayerSoftness, FloorMotion(bone.name));
-                bones.Add(new FirmBone { Bone = bone, Position = bone.localPosition,
-                    Rotation = bone.localRotation, Scale = bone.localScale, Motion = motion });
+                current = next;
+                Animator.CrossFadeInFixedTime(next, next == "Land" ? 0.05f : next == "Jump" ? 0.08f : Fade, 0, phase * ClipSeconds(next));
             }
-            firmBody = bones.ToArray();
-        }
-
-        private void StabilizeBody()
-        {
-            if (firmBody == null || player == null) return;
-            var crouched = player.IsSpawned && player.Crouched.Value;
-            crouchSoftness = Mathf.MoveTowards(crouchSoftness, crouched ? 1f : 0f, Time.deltaTime * 8f);
-            foreach (var rest in firmBody)
-            {
-                if (rest.Bone == null) continue;
-                var amount = Mathf.Lerp(rest.Motion, 1f, crouchSoftness);
-                rest.Bone.localPosition = Vector3.Lerp(rest.Position, rest.Bone.localPosition, amount);
-                rest.Bone.localRotation = Quaternion.Slerp(rest.Rotation, rest.Bone.localRotation, amount);
-                rest.Bone.localScale = Vector3.Lerp(rest.Scale, rest.Bone.localScale, amount);
-            }
+            if (!walking) { Animator.speed = 1f; return; }
+            var stride = next == "CrouchWalk" ? PlayerFoley.CrawlStride : next == FastState ? PlayerFoley.RunStride : PlayerFoley.WalkStride;
+            var state = Animator.IsInTransition(0) ? Animator.GetNextAnimatorStateInfo(0) : Animator.GetCurrentAnimatorStateInfo(0);
+            var off = state.IsName(next) ? Mathf.Repeat(phase - state.normalizedTime + 0.5f, 1f) - 0.5f : 0f; // (cycles behind the steps)
+            Animator.speed = Mathf.Clamp((speed / stride + off * 8f) * ClipSeconds(next), 0f, 4f);
         }
 
         private Vector3[][] tipPositions;
@@ -133,7 +115,6 @@ namespace CoOpHorror.Gameplay
             monster = MotionRoot.GetComponent<TempMonster>();
             if (Animator == null) Animator = GetComponentInChildren<Animator>();
             last = MotionRoot.position;
-            CacheFirmBody();
         }
 
         private void OnEnable()
@@ -172,7 +153,9 @@ namespace CoOpHorror.Gameplay
                 Animator.CrossFadeInFixedTime(held, monster.HeldFade, 0, 0f);
                 return;
             }
+            if (player != null && speed > 0.8f) forcedUntil = 0f; // (a player who walks off does not finish it)
             if (Time.time < forcedUntil) { Animator.speed = 1f; return; }
+            if (player != null && player.IsSpawned) { PlayerClip(dt, moved.y / dt); return; }
             if (crouched && !string.IsNullOrEmpty(CrouchState)) next = CrouchState;
             else if (chasing && !tv && speed < MoveSpeed && !string.IsNullOrEmpty(AttackState)) next = AttackState;
             // A little hysteresis round each threshold: a remote body's speed (from interpolated network positions)
@@ -222,7 +205,6 @@ namespace CoOpHorror.Gameplay
         // Spring lag: each bone's tip trails its animated position and the bone turns to follow it.
         private void LateUpdate()
         {
-            StabilizeBody();
             if (Floppy == null || Floppy.Length == 0) return;
             var dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f) return;

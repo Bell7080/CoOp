@@ -248,10 +248,20 @@ namespace CoOpHorror.Player
             base.OnDestroy();
         }
 
-        // Head bob, owner only, in step with the footsteps (PlayerFoley.StepPhase): the view is lowest the moment a
-        // foot lands and its sound plays, highest and furthest over the standing foot between steps. A gentle
-        // bounce walking; running lands harder (a small dip and nod on each footfall, a little sway and roll),
-        // still well short of queasy. Additive on the camera so it combines with shakes; eases out when you stop.
+        // The owner's view moves with the body everyone else sees (the clips of tools/blender/make_mole_motion.py): it rocks
+        // over the standing foot with the waddle, sinks as each foot takes the weight (both feet are heard, PlayerFoley),
+        // dips on landing, dangles from a ledge, is thrown back by a hit, trembles in fear and rises out of the flat lump
+        // on revival. Always a small share of what the body does, well short of queasy. Additive on the camera so it
+        // combines with shakes; the aim (AimPivot) never moves.
+        private const float LandViewSeconds = 0.4f;
+        private MoleRig viewRig;
+        private float viewAir, landAge = 1f, landHit, hangView, hangTime, hitView, flinchSide = 1f;
+
+        private static float LandDip(float t) => // the Land clip: down in a tenth of a second, a little over, still
+            t < 0.09f ? Mathf.SmoothStep(0f, 1f, t / 0.09f)
+            : t < 0.24f ? Mathf.Lerp(1f, -0.2f, Mathf.SmoothStep(0f, 1f, (t - 0.09f) / 0.15f))
+            : Mathf.Lerp(-0.2f, 0f, Mathf.SmoothStep(0f, 1f, (t - 0.24f) / 0.16f));
+
         private void LateUpdate()
         {
             if (!IsSpawned || !IsOwner || attachedCamera == null || attachedCamera.transform.parent != AimPivot) return;
@@ -265,30 +275,82 @@ namespace CoOpHorror.Player
             bobAmount = Mathf.MoveTowards(bobAmount, target, Time.deltaTime * 3f);
             if (foley == null) foley = GetComponent<PlayerFoley>();
             var steps = foley != null ? foley.StepPhase : lastStep + Time.deltaTime * 2f;
-            // a new footfall: the knees take it - a short smooth extra dip just after the sound (no jump), and the
-            // phase follows the footsteps (π per step: |sin| = 0 on each)
-            if (Mathf.Floor(steps) != Mathf.Floor(lastStep) && grounded) stepKick = 0.0001f;
+            // a new footfall (the left foot on the whole step, the right one half way): running, the knees take it - a short
+            // smooth extra dip just after the sound
+            if (Mathf.Floor(steps * 2f) != Mathf.Floor(lastStep * 2f) && grounded) stepKick = 0.0001f;
             lastStep = steps;
             var since = stepKick > 0f ? stepKick + Time.deltaTime : 0f;
             stepKick = since > 0.16f ? 0f : since;
-            bobPhase = steps * Mathf.PI;
             var run = Mathf.Clamp01((bobAmount - 0.45f) / 0.55f);           // 0 walking .. 1 running
-            var lift = Mathf.Abs(Mathf.Sin(bobPhase));                       // 0 as a foot lands, 1 mid-stride
-            var side = Mathf.Sin(bobPhase);                                  // over the left foot, then the right
+            bobPhase = (steps - Mathf.Lerp(0.11f, 0.085f, run)) * 2f * Mathf.PI; // 0 = middle of the left foot's stand
+            var side = Mathf.Cos(bobPhase);                                  // 1 over the left foot, -1 over the right
+            var sink = Mathf.Cos(bobPhase * 2f);                             // 1 with the weight on a foot, -1 between
             var kick = stepKick > 0f ? Mathf.Sin(stepKick / 0.16f * Mathf.PI) * run : 0f; // only running thumps
-            var height = Mathf.Lerp(0.032f, 0.05f, run);
-            bobApplied = new Vector3(side * Mathf.Lerp(0.012f, 0.02f, run), (lift - 0.5f) * height - kick * 0.012f, 0f) * bobAmount;
-            // roll with the sway and a little nod down on each running footfall
+            bobApplied = new Vector3(-side * Mathf.Lerp(0.04f, 0.022f, run), -sink * Mathf.Lerp(0.016f, 0.012f, run) - kick * 0.006f, 0f) * bobAmount;
             var nod = noseForShift != null ? noseForShift.RecoilNod * 2.6f : 0f; // the nose popping off something
             // out of breath the view heaves, barely; limping, it sinks onto the bad leg; leaning, it tips along
             pantSway = Mathf.MoveTowards(pantSway, Panting.Value ? 1f : 0f, Time.deltaTime * 1.5f);
             var heave = pantSway * Mathf.Sin(Time.time * 2f * Mathf.PI / PantEvery);
-            var limp = Limping ? Mathf.Max(0f, -side) * Mathf.Clamp01(bobAmount * 2f) : 0f;
+            var limp = Limping ? Mathf.Max(0f, -Mathf.Sin(steps * Mathf.PI)) * Mathf.Clamp01(bobAmount * 2f) : 0f;
             bobApplied += new Vector3(0f, heave * 0.003f - limp * 0.035f, 0f);
-            bobTiltApplied = Quaternion.Euler(kick * 0.9f - nod + heave * 0.25f, 0f, side * Mathf.Lerp(0.15f, 0.8f, run) * bobAmount
-                + pantSway * Mathf.Sin(Time.time * 1.9f) * 0.2f + limp * 1.6f - LeanAngle * 0.35f);
-            // out in front of the face, level whatever the pitch (scaled with the crouch squash of the body)
+            var tilt = kick * 0.5f - nod + heave * 0.25f;
+            var roll = side * Mathf.Lerp(1.1f, 0.9f, run) * bobAmount + pantSway * Mathf.Sin(Time.time * 1.9f) * 0.2f + limp * 1.6f - LeanAngle * 0.35f;
+
+            // landing: the deeper the longer the fall
+            var held = Hanging.Value || Climbing;
+            if (grounded || held)
+            {
+                if (!held && viewAir > 0.18f) { landAge = 0f; landHit = Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.18f, 0.9f, viewAir)); }
+                viewAir = 0f;
+            }
+            else viewAir += Time.deltaTime;
+            if (landAge < LandViewSeconds)
+            {
+                landAge += Time.deltaTime;
+                var dip = LandDip(Mathf.Min(landAge, LandViewSeconds)) * landHit * (Crouched.Value ? 0.3f : 1f);
+                bobApplied.y -= dip * 0.048f;
+                tilt += dip * 2.2f;
+            }
+            // dangling from an edge, then scrambling over it
+            hangView = Mathf.MoveTowards(hangView, Hanging.Value && !Climbing ? 1f : 0f, Time.deltaTime * 4f);
+            hangTime = hangView > 0f ? hangTime + Time.deltaTime : 0f;
+            roll += hangView * 1.2f * Mathf.Sin(hangTime * 2f * Mathf.PI / 1.2f);
+            if (Climbing)
+            {
+                roll += 0.7f * Mathf.Sin(4f * Mathf.PI * climbT) * (1f - climbT);
+                tilt += 1.8f * Mathf.Sin(Mathf.PI * climbT) * (climbT < 0.5f ? -1f : 1f) * Mathf.Abs(Mathf.Cos(Mathf.PI * climbT));
+            }
+            if (viewRig == null) viewRig = GetComponent<MoleRig>();
+            if (viewRig != null)
+            {
+                // thrown back by a hit (which way it rolls changes), trembling with something close behind
+                // (eased, and only turned round while it is still: blows in quick succession jerked the view 3 degrees in a frame)
+                if (hitView <= 0f && viewRig.Thrown > 0f) flinchSide = Random.value < 0.5f ? -1f : 1f;
+                var thrown = hitView = Mathf.MoveTowards(hitView, viewRig.Thrown, Time.deltaTime * 6f);
+                tilt -= thrown * 2.5f;
+                roll += thrown * 1.6f * flinchSide;
+                bobApplied.z -= thrown * 0.03f;
+                var fear = viewRig.Fear;
+                if (fear > 0f)
+                {
+                    tilt += fear * 0.22f * (Mathf.PerlinNoise(Time.time * 11f, 3f) - 0.5f);
+                    roll += fear * 0.3f * (Mathf.PerlinNoise(7f, Time.time * 11f) - 0.5f);
+                }
+            }
+            // the nose shooting out pulls the head along a little; it nods as the nose lands on something
+            if (noseForShift == null) noseForShift = GetComponent<PlayerNose>();
+            if (noseForShift != null)
+            {
+                bobApplied.z += noseForShift.Shoot * 0.02f;
+                tilt += noseForShift.Press * 0.6f;
+            }
             if (faceVisual == null) faceVisual = GetComponent<PlayerAvatarVisual>();
+            // revived: the eyes come up with the body (from a little over it: right in front of the flat face it filled the view)
+            if (faceVisual != null && faceVisual.BodyRoot != null && faceVisual.Rising && !Crouched.Value)
+                bobApplied.y += 0.8f * (StandEyeY + 1f) * Mathf.Min(0f, faceVisual.BodyRoot.localScale.y / BodyScale - 1f);
+            if (ViewLocked) { bobApplied = new Vector3(0f, Mathf.Min(0f, bobApplied.y), 0f); tilt = roll = 0f; }
+            bobTiltApplied = Quaternion.Euler(tilt, 0f, roll);
+            // out in front of the face, level whatever the pitch (scaled with the crouch squash of the body)
             var squash = faceVisual != null && faceVisual.BodyRoot != null ? faceVisual.BodyRoot.localScale.z : 1f;
             // never pushed into a wall or furniture in front (pressed against one, or crouched under a table)
             var reach = FaceOffset * squash;

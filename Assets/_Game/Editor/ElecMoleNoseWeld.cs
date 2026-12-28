@@ -230,6 +230,7 @@ namespace CoOpHorror.Editor
 
             Save(ref body, WeldedBodyPath);
             Save(ref nose, WeldedNosePath);
+            BakeOwnNose(nose, noseR.bones);
             weldedBody = body;
             weldedNose = nose;
         }

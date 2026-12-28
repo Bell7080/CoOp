@@ -70,7 +70,7 @@ namespace CoOpHorror.Player
             Mathf.RoundToInt(who != null && who.TryGetComponent<PlayerNose>(out var nose) ? nose.Capacity : TankCapacity));
 
         // The tip of the nose as drawn here (the discharge leaves from it).
-        public Vector3 TipPosition => rig == null ? transform.position : extension > 0.15f && tipValid ? Vector3.Lerp(rig.NoseRoot, tipPoint, extension) : rig.NoseRoot;
+        public Vector3 TipPosition => rig == null ? transform.position : extension > 0.15f && tipValid ? Vector3.Lerp(rig.NoseRoot, tipPoint, shot) : rig.NoseRoot;
 
         // How fast every nose drinks right now (grows with the stage number).
         public static float SuckRate
@@ -104,6 +104,13 @@ namespace CoOpHorror.Player
         private float tuck, nextTuckLook;
         private bool shutIn;              // in a shut wardrobe
         private float extension;          // 0 = in, 1 = fully out (or on its target)
+        // What is seen of it: the tip shoots out on a stiff spring, a touch too far into empty air, stops dead on a target
+        // (the bulb spreads: press) and is drawn back in slowly at first, then quickly.
+        private const float ShootSpring = 30f, ShootDamping = 0.72f, DrawSpring = 17f;
+        private float shot, shotSpeed, press, shoot;
+        private bool landed;
+        public float Shoot => shoot;              // the view goes along with it (FirstPersonController)
+        public float Press => press <= 0f ? 0f : Mathf.Sin((1f - press) * Mathf.PI);
         private float pulse;
         private float nextGulp;
         private Vector3 tipVelocity, tipPoint;
@@ -277,6 +284,21 @@ namespace CoOpHorror.Player
             var dt = Time.deltaTime;
             extension = Mathf.MoveTowards(extension, reaching ? 1f : 0f, dt * (reaching ? 6f : 4f));
 
+            var spring = reaching ? ShootSpring : DrawSpring;
+            for (var left = Mathf.Min(dt, 0.1f); left > 0f; left -= 0.008f)
+            {
+                var h = Mathf.Min(left, 0.008f);
+                shotSpeed += (((reaching ? 1f : 0f) - shot) * spring * spring - 2f * (reaching ? ShootDamping : 1f) * spring * shotSpeed) * h;
+                shot += shotSpeed * h;
+            }
+            var solid = target != null || hanging;
+            if (shot < 0f || (!reaching && shot < 0.004f)) { shot = 0f; shotSpeed = 0f; }
+            if (solid && shot > 1f) { shot = 1f; shotSpeed = 0f; }
+            if (solid && shot > 0.97f) { if (!landed) press = 1f; landed = true; }
+            else if (!solid || shot < 0.5f) landed = false;
+            press = Mathf.MoveTowards(press, 0f, dt / 0.22f);
+            shoot = Mathf.Lerp(shoot, Mathf.Clamp(shotSpeed / 14f, -0.4f, 1f), 1f - Mathf.Exp(-25f * dt));
+
             // letting go of an appliance: a pop, and the head bobs back (nothing else does either)
             var attached = !dead && Attached.Value != NoTarget;
             if (attached && target != null) offAppliance = PopsOff(target);
@@ -303,7 +325,7 @@ namespace CoOpHorror.Player
             if (pointing) free = root + Vector3.ClampMagnitude(motor.PointAt - root, ReachFor(this) * 0.75f);
             var goal = hanging ? motor.LedgePoint.Value : target != null ? target.NosePoint(root) : free;
             // the tip follows its goal with a thick, over-damped lag (no wobble)
-            if (!tipValid || extension <= 0.001f) { tipPoint = goal; tipVelocity = Vector3.zero; tipValid = true; }
+            if (!tipValid || (extension <= 0.001f && shot <= 0f)) { tipPoint = goal; tipVelocity = Vector3.zero; tipValid = true; }
             tipVelocity += ((goal - tipPoint) * 220f - tipVelocity * 40f) * dt;
             tipPoint += tipVelocity * dt;
 
@@ -317,8 +339,11 @@ namespace CoOpHorror.Player
                 nextTuckLook = Time.time + 0.15f;
                 shutIn = !dead && SwingDoor.InClosedWardrobe(transform.position);
             }
-            tuck = Mathf.MoveTowards(tuck, shutIn && !reaching && extension <= 0.001f ? 1f : 0f, dt * 5f);
-            rig.NoseOut = Mathf.SmoothStep(0f, 1f, Mathf.Max(tuck, extension));
+            tuck = Mathf.MoveTowards(tuck, shutIn && !reaching && extension <= 0.001f && shot <= 0f ? 1f : 0f, dt * 5f);
+            rig.NoseOut = Mathf.SmoothStep(0f, 1f, Mathf.Max(tuck, Mathf.Clamp01(shot * 4f)));
+            rig.NoseReach = tuck > 0f ? 1f : shot;
+            rig.NosePress = Press;
+            rig.NoseStuck = solid && landed;
             rig.NoseGoal = Vector3.Lerp(tipPoint, root + transform.rotation * (TuckedTip * FirstPersonController.BodyScale), tuck);
             rig.NoseOver = hanging && extension > 0.5f ? motor.LedgeOver : null;
             rig.Pulse = pulse;
