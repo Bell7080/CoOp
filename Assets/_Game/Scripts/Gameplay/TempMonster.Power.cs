@@ -230,8 +230,12 @@ namespace CoOpHorror.Gameplay
             return taken;
         }
 
+        // Host: killed before and back again (StageMap.Respawn). It pays half, so nobody farms it.
+        public bool CameBack { get; set; }
+
         // Bounty for a creature drained to death, paid to the team (2026-12-21 plan: spider low, TV high).
-        public int Bounty => Kind switch
+        public int Bounty => CameBack ? FullBounty / 2 : FullBounty;
+        private int FullBounty => Kind switch
         {
             CreatureKind.ClockSpider => 20,
             CreatureKind.FanCrawler => 35,

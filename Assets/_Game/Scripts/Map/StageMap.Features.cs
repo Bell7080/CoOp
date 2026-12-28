@@ -46,6 +46,7 @@ namespace CoOpHorror.Map
             UpdateLeaks();
             if (!IsServer || !Playing) return;
             ServerTickExtra();
+            ServerTickRespawns();
             ServerTickLures();
             ServerTickWater();
             ServerTickWallLeaks();

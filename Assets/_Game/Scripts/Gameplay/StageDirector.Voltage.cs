@@ -9,17 +9,19 @@ namespace CoOpHorror.Gameplay
     // out of the building, and a little for every noise a player makes. It limits nothing; it wakes the place up.
     //   1 (0)  steady.
     //   2 (25) lamps stutter now and then and the hum of the wiring comes up under everything.
-    //   3 (50) one more creature (a small one: CreatureGrades) comes in, out of everybody's sight; now and then a door closes by itself.
+    //   3 (50) one more creature (a small one) comes in, out of everybody's sight; now and then a door closes by itself.
     //   4 (75) surge: one more creature (small or medium, never a TV), all of them faster, and the emergency lights are on.
+    // How much of that a stage gets grows with its number: how many creatures (CreatureGrades.ExtrasBy), how much
+    // faster they get, how fast the voltage climbs. On stage 1 nothing joins and nothing gets faster.
     // The ship's screen shows it and a groan through the building marks each step; no text on the players' HUD.
     public sealed partial class StageDirector
     {
-        public const float VoltagePerMinute = 4f;
-        public const float VoltageForPower = 50f;      // once the whole requirement has been drunk
-        // The first two stages wake up more slowly: a crew still learning the rules can be away with the power before
-        // the surge (measured solo: 82 at the end of stage 1 with the full 50, two creatures more than its one).
-        public static float PowerShare(int stage) => stage <= 1 ? 30f : stage == 2 ? 40f : VoltageForPower;
-        public const float SurgeHaste = 1.15f;
+        // The early stages wake up more slowly: a crew still learning the rules can be away with the power before
+        // the surge. Full strength: stage 5 (the speed in the surge: stage 6).
+        public static float VoltagePerMinute(int stage) => Mathf.Clamp(2f + 0.5f * stage, 2.5f, 4f);
+        public static float PowerShare(int stage) => stage switch { <= 1 => 20f, 2 => 30f, 3 => 40f, 4 => 45f, _ => 50f };   // once the whole requirement has been drunk
+        public static float SurgeHasteAt(int stage) => 1f + 0.03f * Mathf.Clamp(stage - 1, 0, 5);
+        public static float SurgeHaste => Surging ? SurgeHasteAt(Instance.Level.Value) : 1f;
         public const float ExtraCreatureAway = 20f;    // metres from every living player
         public static readonly float[] TierAt = { 25f, 50f, 75f };
 
@@ -95,7 +97,7 @@ namespace CoOpHorror.Gameplay
         // Host, while exploring.
         private void ServerTickVoltage()
         {
-            VoltageTime += VoltagePerMinute / 60f * Time.deltaTime;
+            VoltageTime += VoltagePerMinute(Level.Value) / 60f * Time.deltaTime;
             var needed = Transmitter.Instance != null ? Mathf.Max(1, Transmitter.Instance.RequiredWatts) : 2500;
             var total = Mathf.Min(100f, VoltageTime + PowerShare(Level.Value) * Mathf.Clamp01(AbsorbedWatts / needed) + VoltageNoise);
             if (total >= Voltage.Value + 0.25f || (total > Voltage.Value && TierOf(total) != Tier)) Voltage.Value = total;
@@ -104,7 +106,7 @@ namespace CoOpHorror.Gameplay
                 if (p != null && p.IsSpawned && !p.IsDead.Value && InShip(p.transform.position)) StageTally.Of(p.OwnerClientId).Aboard += Time.deltaTime;
 
             var tier = Tier;
-            if (ExtraCreatures < tier - 2 && Time.time >= nextExtra)
+            if (ExtraCreatures < CreatureGrades.ExtrasBy(Level.Value, tier) && Time.time >= nextExtra)
             {
                 nextExtra = Time.time + 2f;
                 if (StageMap.Instance != null && StageMap.Instance.ServerSpawnExtra(ExtraCreatureAway, CreatureGrades.ExtraGrade(ExtraCreatures))) ExtraCreatures++;
