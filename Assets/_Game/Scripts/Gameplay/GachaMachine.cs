@@ -21,12 +21,13 @@ namespace CoOpHorror.Gameplay
         public const float ShowSeconds = 3f;      // the open capsule stays in the tray
         private const int Ratchets = 4;           // the crank goes round in this many heavy clicks
 
-        // Prize table, out of 1000 (cash pays to the team, upgrades go to the one who pulled).
+        // Prize table, out of 1000 (cash pays to the team, upgrades go to the one who pulled). Permanent upgrades and
+        // items are kept rare (about 2 % each): cheap pulls must not replace buying them in the shop.
         private static readonly (GachaPrize prize, int weight)[] Table =
         {
-            (GachaPrize.Nothing, 300), (GachaPrize.Curse, 100), (GachaPrize.Refund, 230), (GachaPrize.Coins, 140), (GachaPrize.Stamina, 70),
-            (GachaPrize.Health, 50), (GachaPrize.Jackpot, 28), (GachaPrize.Mega, 5),
-            (GachaPrize.Bulb, 35), (GachaPrize.FakeKettle, 35), (GachaPrize.Transformer, 7),
+            (GachaPrize.Nothing, 528), (GachaPrize.Curse, 100), (GachaPrize.Refund, 230), (GachaPrize.Coins, 90), (GachaPrize.Stamina, 10),
+            (GachaPrize.Health, 8), (GachaPrize.Jackpot, 12), (GachaPrize.Mega, 1),
+            (GachaPrize.Bulb, 10), (GachaPrize.FakeKettle, 10), (GachaPrize.Transformer, 1),
         };
         public const int RefundDollars = 3, CoinsDollars = 10, JackpotDollars = 50;
         public const int SlotsFullDollars = 8, OwnedDollars = 50;   // a prize that cannot be given turns into cash

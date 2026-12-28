@@ -10,7 +10,7 @@ namespace CoOpHorror.Gameplay
     // A 777 slot machine in the shop's gambling corner (v0.25). Left-click pays Price and pulls the lever: three
     // reels spin and stop one after another, left to right. Three of a kind pays (7-7-7 the most, then the
     // lightning bolt, bell, battery, bar, cherry); two cherries anywhere pay double, one cherry gives the coin back.
-    // Expected back is a little under the price (about 93 %). The host draws the three stops and pays when the
+    // Expected back is about 61 % of the price (WinKept). The host draws the three stops and pays when the
     // last reel stops; every peer spins the same reels.
     // The show: the lever is hauled down and springs back, each reel lands with a bounce, two alike make the bulbs hold
     // their breath for the third, a win blinks the pay line's arrows and lights the reels, 7-7-7 sets off the big show.
@@ -20,6 +20,7 @@ namespace CoOpHorror.Gameplay
     {
         public const int Price = 3;
         public const int Stops = 20;
+        private const float WinKept = 0.65f;   // this share of the paying draws stands, the rest are drawn again as a loss
         public const float StopAngle = 360f / Stops;
         public const float LeverSeconds = 0.5f;
         public const float FirstStop = 1.4f, StopGap = 0.55f, LingerSeconds = 2.2f, JackpotSeconds = 7f;
@@ -77,6 +78,16 @@ namespace CoOpHorror.Gameplay
 
         public static int Payout(int packed) => Payout(ReelStrip[StopOf(packed, 0)], ReelStrip[StopOf(packed, 1)], ReelStrip[StopOf(packed, 2)]);
 
+        private static int Draw() => Random.Range(0, Stops) | (Random.Range(0, Stops) << 5) | (Random.Range(0, Stops) << 10);
+
+        private static int Roll()
+        {
+            var packed = Draw();
+            if (Payout(packed) == 0 || Random.value < WinKept) return packed;
+            while (Payout(packed) > 0) packed = Draw();
+            return packed;
+        }
+
         protected override void Awake()
         {
             base.Awake();
@@ -106,7 +117,7 @@ namespace CoOpHorror.Gameplay
             if (Busy || !ShopFlow.ServerCanUse(who) || !ServerInRange(who)) return;
             if (!ShopFlow.ServerPay(Price)) { NoMoneyRpc(who.OwnerClientId); return; }
             Previous.Value = Result.Value;
-            Result.Value = Random.Range(0, Stops) | (Random.Range(0, Stops) << 5) | (Random.Range(0, Stops) << 10);
+            Result.Value = Roll();
             Puller.Value = who.OwnerClientId;
             PullAt.Value = NetTime;
             Pulls.Value++;
