@@ -1832,14 +1832,20 @@ namespace CoOpHorror.Map
                         if (!room.Powered && PutItem(library, plan, build, room, zone, top, perMap, asked, false, null, true)) there++;
                     }
             }
-            for (var pass = 0; pass < 8 && build.TotalWatts < need; pass++)
+            // (2026-12-30: the places that take something of TopUpLeast or more go first, so a map gets there with fewer,
+            // bigger finds; only what is still missing then comes in small ones)
+            for (var pass = 0; pass < TopUpBigPasses + 8 && build.TotalWatts < need; pass++)
+            {
+                var small = pass >= TopUpBigPasses;
+                var over = small ? pass - TopUpBigPasses : pass;
                 foreach (var (room, zone) in leftovers)
                 {
                     if (build.TotalWatts >= need) break;
-                    if (room.Powered || cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + pass) continue;
+                    if (room.Powered || cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + over) continue;
                     exceptions.TryGetValue(room.Index, out var except);
-                    if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except)) count[room.Index]++;
+                    if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except, false, small ? 0 : TopUpLeast)) count[room.Index]++;
                 }
+            }
             // Far into a run (stage 11 and later) the rooms are full before the map holds enough: whatever stands
             // there is wired to a higher voltage instead, all by the same factor.
             if (build.TotalWatts > 0 && build.TotalWatts < need)
@@ -1866,6 +1872,8 @@ namespace CoOpHorror.Map
                 }
             Overcharge(plan, build);
         }
+
+        private const int TopUpLeast = 150, TopUpBigPasses = 3;
 
         private static readonly string[] Loud = { "karaoke", "jukebox", "washer", "dryer" };
         private const int LoudLeast = 3;
@@ -2108,7 +2116,7 @@ namespace CoOpHorror.Map
         // The kettle stage: these turn up on every table, whatever the room.
         private static readonly string[] Kettles = { "kettle", "thermopot", "soymilkmaker" };
 
-        private static bool PutItem(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, ItemSpawnZone zone, System.Random random, Dictionary<string, int> perMap, string[] only = null, bool hungry = false, List<string> except = null, bool anywhere = false)
+        private static bool PutItem(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, ItemSpawnZone zone, System.Random random, Dictionary<string, int> perMap, string[] only = null, bool hungry = false, List<string> except = null, bool anywhere = false, int least = 0)
         {
             var allowed = zone.AllowedIn(room.Area);
             var options = new List<ItemEntry>();
@@ -2117,7 +2125,7 @@ namespace CoOpHorror.Map
             {
                 if (item?.Prefab == null || (!anywhere && !item.In(plan.Country)) || item.MinLevel > plan.Level) continue;
                 if (only != null && System.Array.IndexOf(only, item.Id) < 0) continue;
-                if (except != null && except.Contains(item.Id)) continue;
+                if (item.Watts < least || (except != null && except.Contains(item.Id))) continue;
                 var boils = plan.Special == SpecialStage.Kettles && only == null && System.Array.IndexOf(Kettles, item.Id) >= 0;
                 if (!boils && !anywhere && (item.Areas & allowed) == 0) continue;
                 if (!(item.UsesZone(zone.Kind) || (boils && zone.Kind is ZoneKind.Shelf or ZoneKind.Inside or ZoneKind.Top)) || !zone.Fits(item.Footprint, item.Height)) continue;
