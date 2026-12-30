@@ -5433,7 +5433,6 @@ MonoBehaviour:
   Creatures:
   - Id: tvwalker
     Prefab: {fileID: 8585052143644741839, guid: f99e3ceeef6329f4ea506480bc2759cf, type: 3}
-    MinLevel: 1
     Weight: 1
     Disguised: 0
     Areas: -1
@@ -5441,7 +5440,6 @@ MonoBehaviour:
     Height: 0.8
   - Id: clockspider
     Prefab: {fileID: 3457588692560853474, guid: 4920a3a141e0ec146986b37d6b7682e8, type: 3}
-    MinLevel: 2
     Weight: 1
     Disguised: 0
     Areas: -1
@@ -5449,7 +5447,6 @@ MonoBehaviour:
     Height: 0.8
   - Id: fancrawler
     Prefab: {fileID: 7348442347270739248, guid: 8ab090bf73c1a384b969a4c15bbf157b, type: 3}
-    MinLevel: 3
     Weight: 1
     Disguised: 1
     Areas: 547
@@ -5457,24 +5454,49 @@ MonoBehaviour:
     Height: 0.86625004
   - Id: powerstrip
     Prefab: {fileID: 5130055292438709887, guid: e8305a19fb3b6e8458243b8648661fd9, type: 3}
-    MinLevel: 2
-    Weight: 0.8
+    Weight: 1
     Disguised: 0
     Areas: -1
     Footprint: {x: 0.5, y: 0.4}
     Height: 0.8
   - Id: blanketghost
     Prefab: {fileID: 8032651973863547649, guid: c2fc577de228ef747bbaa03b441ca1cb, type: 3}
-    MinLevel: 2
-    Weight: 0.8
+    Weight: 1
     Disguised: 0
     Areas: -1
     Footprint: {x: 0.5, y: 0.4}
     Height: 0.8
   - Id: kettlewalker
     Prefab: {fileID: 714567020693577562, guid: f37782fe00ebb194f85d080c38afff00, type: 3}
-    MinLevel: 2
-    Weight: 0.8
+    Weight: 1
+    Disguised: 0
+    Areas: -1
+    Footprint: {x: 0.5, y: 0.4}
+    Height: 0.8
+  - Id: snapcamera
+    Prefab: {fileID: 774250804179287898, guid: 45d6ce161465b0246a6bee457cabd925, type: 3}
+    Weight: 1
+    Disguised: 0
+    Areas: -1
+    Footprint: {x: 0.5, y: 0.4}
+    Height: 0.8
+  - Id: microwavewalker
+    Prefab: {fileID: 8990307664958053499, guid: 77c83529ae8e78145b3a86a6cbe6a02e, type: 3}
+    Weight: 1
+    Disguised: 0
+    Areas: -1
+    Footprint: {x: 0.5, y: 0.4}
+    Height: 0.8
+  - Id: vacuumbeast
+    Prefab: {fileID: 4328091128579783405, guid: 69e03a442a4cee64aba1daf971f63ba8, type: 3}
+    Weight: 1
+    Disguised: 0
+    Areas: -1
+    Footprint: {x: 0.5, y: 0.4}
+    Height: 0.8
+  - Id: clockman
+    Prefab: {fileID: 8672911728516694540, guid: c831c98158663df42bc0efdb7184c0d9, type: 3}
+    Weight: 1
     Disguised: 0
     Areas: -1
     Footprint: {x: 0.5, y: 0.4}
@@ -5488,8 +5510,6 @@ MonoBehaviour:
     PitRooms: 0
     CorridorGaps: 0
     Structures: 0
-    Creatures: 1
-    DisguisedCreatures: 0
     Cameras: 6
     LampsPerCell: 1.6
     DoorChance: 0.3
@@ -5504,8 +5524,6 @@ MonoBehaviour:
     PitRooms: 2
     CorridorGaps: 0
     Structures: 0
-    Creatures: 2
-    DisguisedCreatures: 0
     Cameras: 7
     LampsPerCell: 1.4
     DoorChance: 0.35
@@ -5520,8 +5538,6 @@ MonoBehaviour:
     PitRooms: 3
     CorridorGaps: 1
     Structures: 1
-    Creatures: 2
-    DisguisedCreatures: 1
     Cameras: 8
     LampsPerCell: 1.2
     DoorChance: 0.4
@@ -5536,8 +5552,6 @@ MonoBehaviour:
     PitRooms: 4
     CorridorGaps: 2
     Structures: 2
-    Creatures: 3
-    DisguisedCreatures: 1
     Cameras: 8
     LampsPerCell: 1.05
     DoorChance: 0.45
@@ -5552,8 +5566,6 @@ MonoBehaviour:
     PitRooms: 5
     CorridorGaps: 3
     Structures: 2
-    Creatures: 4
-    DisguisedCreatures: 2
     Cameras: 8
     LampsPerCell: 0.9
     DoorChance: 0.5

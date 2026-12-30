@@ -173,6 +173,33 @@ namespace CoOpHorror.Gameplay
             return stage == null || stage.InShip(client.PlayerObject.transform.position);
         }
 
+        // ---------- who is watching (host) ----------
+        // The viewer says a few times a second which camera is on their screen and how wide it is zoomed: the clock man
+        // does not move while it is looked at, and a camera counts (TempMonster.V36).
+        public const float WatchEvery = 0.25f, WatchLasts = 0.8f;
+        private static readonly Dictionary<ulong, (CctvCamera camera, float until)> Watching = new();
+        private float nextWatch;
+        public float ServerTanH { get; private set; } = 1f;
+
+        public static CctvCamera ServerWatching(ulong client) =>
+            Watching.TryGetValue(client, out var w) && Time.time < w.until && w.camera != null && w.camera.IsSpawned ? w.camera : null;
+
+        public void LocalWatch(float tanH)
+        {
+            if (!IsSpawned || Time.unscaledTime < nextWatch) return;
+            nextWatch = Time.unscaledTime + WatchEvery;
+            WatchRpc(tanH);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void WatchRpc(float tanH, RpcParams rpcParams = default)
+        {
+            var sender = rpcParams.Receive.SenderClientId;
+            if (float.IsNaN(tanH) || !ServerOperates(sender)) return;
+            ServerTanH = Mathf.Clamp(tanH, 0.1f, 2.5f);
+            Watching[sender] = (this, Time.time + WatchLasts);
+        }
+
         // ---------- the watcher's part (v0.27) ----------
         // A spot clicked on the picture goes on everyone's Tab map for a while; the camera's little speaker can be
         // sounded to draw creatures over, for some of the camera's own power.

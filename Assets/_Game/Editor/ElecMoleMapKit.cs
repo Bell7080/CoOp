@@ -289,9 +289,9 @@ namespace CoOpHorror.Editor
             library.BatteryPrefab = battery;
             return WithNewCreatures(prefabs, new[]
             {
-                new CreatureEntry { Id = "tvwalker", Prefab = tv, MinLevel = 1, Weight = 1f },
-                new CreatureEntry { Id = "clockspider", Prefab = spider, MinLevel = 2, Weight = 1f },
-                new CreatureEntry { Id = "fancrawler", Prefab = crawler, MinLevel = 3, Weight = 1f, Disguised = true, Areas = MapArea.Office | MapArea.Bedroom | MapArea.Living | MapArea.Workshop, Footprint = new Vector2(0.5f, 0.4f) * DeskFanScale, Height = 1.05f * DeskFanScale },
+                new CreatureEntry { Id = "tvwalker", Prefab = tv, Weight = 1f },
+                new CreatureEntry { Id = "clockspider", Prefab = spider, Weight = 1f },
+                new CreatureEntry { Id = "fancrawler", Prefab = crawler, Weight = 1f, Disguised = true, Areas = MapArea.Office | MapArea.Bedroom | MapArea.Living | MapArea.Workshop, Footprint = new Vector2(0.5f, 0.4f) * DeskFanScale, Height = 1.05f * DeskFanScale },
             });
         }
 
@@ -301,16 +301,17 @@ namespace CoOpHorror.Editor
         {
             // (8 m cells since 2026-11-29: more, smaller rooms over about the same or a little less floor than the
             // 12 m grids had - L1 1536 m2 was 1728, L5 3840 was 4320; tall halls are 3x3 cells)
-            // 1: small, flat, bright, one TV walker
-            new LevelDef { Columns = 6, Rows = 4, ExtraLoops = 2, CorridorShare = 0.2f, BigRooms = 2, PitRooms = 0, CorridorGaps = 0, Structures = 0, Creatures = 1, DisguisedCreatures = 0, Cameras = 6, LampsPerCell = 1.6f, DoorChance = 0.3f, Wardrobes = 2, RequiredShare = 0.6f, MinRequired = 1500 },
+            // (how many creatures: CreatureGrades.CountOf)
+            // 1: small, flat, bright
+            new LevelDef { Columns = 6, Rows = 4, ExtraLoops = 2, CorridorShare = 0.2f, BigRooms = 2, PitRooms = 0, CorridorGaps = 0, Structures = 0, Cameras = 6, LampsPerCell = 1.6f, DoorChance = 0.3f, Wardrobes = 2, RequiredShare = 0.6f, MinRequired = 1500 },
             // 2: holes in the floor of a couple of rooms
-            new LevelDef { Columns = 7, Rows = 4, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 2, PitRooms = 2, CorridorGaps = 0, Structures = 0, Creatures = 2, DisguisedCreatures = 0, Cameras = 7, LampsPerCell = 1.4f, DoorChance = 0.35f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2100 },
-            // 3: the first tall hall (decks, stairs), a fan waiting on a desk, broken corridors
-            new LevelDef { Columns = 8, Rows = 5, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 3, CorridorGaps = 1, Structures = 1, Creatures = 2, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.2f, DoorChance = 0.4f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2700 },
-            // 4: a pit hall with bridges and an island, more holes, three walkers
-            new LevelDef { Columns = 8, Rows = 6, ExtraLoops = 4, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 4, CorridorGaps = 2, Structures = 2, Creatures = 3, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.05f, DoorChance = 0.45f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 3200 },
+            new LevelDef { Columns = 7, Rows = 4, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 2, PitRooms = 2, CorridorGaps = 0, Structures = 0, Cameras = 7, LampsPerCell = 1.4f, DoorChance = 0.35f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2100 },
+            // 3: the first tall hall (decks, stairs), broken corridors
+            new LevelDef { Columns = 8, Rows = 5, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 3, CorridorGaps = 1, Structures = 1, Cameras = 8, LampsPerCell = 1.2f, DoorChance = 0.4f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2700 },
+            // 4: a pit hall with bridges and an island, more holes
+            new LevelDef { Columns = 8, Rows = 6, ExtraLoops = 4, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 4, CorridorGaps = 2, Structures = 2, Cameras = 8, LampsPerCell = 1.05f, DoorChance = 0.45f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 3200 },
             // 5: big, dark, collapsing, crowded
-            new LevelDef { Columns = 10, Rows = 6, ExtraLoops = 5, CorridorShare = 0.2f, BigRooms = 4, PitRooms = 5, CorridorGaps = 3, Structures = 2, Creatures = 4, DisguisedCreatures = 2, Cameras = 8, LampsPerCell = 0.9f, DoorChance = 0.5f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 3700 },
+            new LevelDef { Columns = 10, Rows = 6, ExtraLoops = 5, CorridorShare = 0.2f, BigRooms = 4, PitRooms = 5, CorridorGaps = 3, Structures = 2, Cameras = 8, LampsPerCell = 0.9f, DoorChance = 0.5f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 3700 },
         };
 
         // ---------------- furniture ----------------

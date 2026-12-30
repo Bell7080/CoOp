@@ -328,6 +328,9 @@ namespace CoOpHorror.Gameplay
             CreatureKind.ClockSpider => ProtoSound.StepSpider,
             CreatureKind.PowerStrip => ProtoSound.StepStrip,
             CreatureKind.KettleWalker => ProtoSound.StepKettle,
+            CreatureKind.SnapCamera => ProtoSound.StepSpider,
+            CreatureKind.MicrowaveWalker or CreatureKind.ClockMan => ProtoSound.StepTv,
+            CreatureKind.VacuumBeast => ProtoSound.StepFan,
             _ => ProtoSound.Clunk,
         };
 

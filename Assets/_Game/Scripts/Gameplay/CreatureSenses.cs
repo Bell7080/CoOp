@@ -56,12 +56,33 @@ namespace CoOpHorror.Gameplay
             CreatureKind.PowerStrip => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 3000, StunSeconds = 2.5f },
             CreatureKind.BlanketGhost => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 1500, StunSeconds = 4f },
             CreatureKind.KettleWalker => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 1500, StunSeconds = 2.5f },
+            // So do the v0.36 four (TempMonster.V36); the vacuum hears a drink from twice as far as it carries.
+            CreatureKind.SnapCamera => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 1000, StunSeconds = 3f },
+            CreatureKind.MicrowaveWalker => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 2000, StunSeconds = 3f },
+            CreatureKind.VacuumBeast => new CreatureSenses { Drain = 2f, Footstep = 0f, Radio = 0f, Watts = 2500, StunSeconds = 3f },
+            CreatureKind.ClockMan => new CreatureSenses { Footstep = 0f, Radio = 0f, Watts = 5000, StunSeconds = 4f },
             _ => new CreatureSenses { Footstep = 0f, Radio = 0f },
+        };
+
+        // What a blow takes off a player's 100 health, by grade (2026-12-30, 우성: nobody should even think of standing up to a
+        // large one).
+        //   Small: a nuisance, 10-15 (the spider and the blanket hang on and go on hurting: TempMonster.Creatures, .NewKinds).
+        //   Medium: three or four blows. The power strip only shoves people off (15).
+        //   Large: one mistake leaves next to nothing, the second is the last. TV: butt and kick 60, charge and leap 90.
+        //   The clock man has no blow; whoever it locks up is dead in five seconds (JailDamage).
+        private static int BlowOf(CreatureKind kind) => kind switch
+        {
+            CreatureKind.TvWalker => 60,
+            CreatureKind.FanCrawler => 35,
+            CreatureKind.MicrowaveWalker => 30,
+            CreatureKind.VacuumBeast => 25,
+            _ => -1,
         };
 
         // Stats from the plan (the builder writes the same numbers).
         public void Tune(TempMonster m)
         {
+            if (BlowOf(m.Kind) >= 0) m.AttackDamage = BlowOf(m.Kind);
             switch (m.Kind)
             {
                 case CreatureKind.TvWalker:

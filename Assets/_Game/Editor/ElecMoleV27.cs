@@ -182,17 +182,42 @@ namespace CoOpHorror.Editor
             return SaveNet(root, "PowerPuddle");
         }
 
-        // ---------- the three new creatures (tools/blender/make_creatures_v27.py) ----------
+        // ---------- the later creatures (tools/blender/make_creatures_v27.py, make_creatures_v36.py) ----------
 
-        private static readonly string[] NewCreatures = { "PowerStrip", "BlanketGhost", "KettleWalker" };
+        private static readonly string[] NewCreatures = { "PowerStrip", "BlanketGhost", "KettleWalker", "SnapCamera", "MicrowaveWalker", "VacuumBeast", "ClockMan" };
 
-        // The map kit's creatures with the new three added (or replaced).
+        // Only the four of v0.36: their prefabs and their places in the map kit.
+        [MenuItem("CoOp/Setup/Build v0.36 creatures")]
+        public static void BuildV36()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
+            var library = AssetDatabase.LoadAssetAtPath<MapLibrary>(MapLibraryPath);
+            if (library == null) throw new InvalidOperationException("Missing " + MapLibraryPath);
+            var prefabs = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
+            var all = new System.Collections.Generic.List<CreatureEntry>(library.Creatures);
+            foreach (var name in new[] { "SnapCamera", "MicrowaveWalker", "VacuumBeast", "ClockMan" })
+            {
+                all.RemoveAll(c => c != null && c.Id == name.ToLowerInvariant());
+                all.Add(Entry(prefabs, name));
+            }
+            library.Creatures = all.ToArray();
+            EditorUtility.SetDirty(library);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ElecMole] v0.36 creatures built");
+        }
+
+        private static CreatureEntry Entry(NetworkPrefabsList prefabs, string name) => new()
+        {
+            Id = name.ToLowerInvariant(), Prefab = NetPrefab(prefabs, "Creature_" + name, () => BuildNewCreature(name)),
+        };
+
+        // The map kit's creatures with the later ones added (or replaced).
         private static CreatureEntry[] WithNewCreatures(NetworkPrefabsList prefabs, CreatureEntry[] had)
         {
             var all = new System.Collections.Generic.List<CreatureEntry>();
             foreach (var c in had) if (c != null && Array.IndexOf(NewCreatures, IdName(c.Id)) < 0) all.Add(c);
             foreach (var name in NewCreatures)
-                all.Add(new CreatureEntry { Id = name.ToLowerInvariant(), Prefab = NetPrefab(prefabs, "Creature_" + name, () => BuildNewCreature(name)), MinLevel = 2, Weight = 0.8f });
+                all.Add(Entry(prefabs, name));
             return all.ToArray();
         }
 
@@ -201,7 +226,7 @@ namespace CoOpHorror.Editor
         private static GameObject BuildNewCreature(string name)
         {
             PrepareCharacter(name);
-            var (radius, height) = name switch { "PowerStrip" => (0.45f, 1.5f), "BlanketGhost" => (0.45f, 1.3f), _ => (0.35f, 1.4f) };
+            var (radius, height) = name switch { "PowerStrip" => (0.45f, 1.5f), "BlanketGhost" => (0.45f, 1.3f), "SnapCamera" => (0.4f, 1f), "MicrowaveWalker" => (0.42f, 1.45f), "VacuumBeast" => (0.45f, 1.5f), "ClockMan" => (0.4f, 1.95f), _ => (0.35f, 1.4f) };
             var (root, visual) = CreatureRoot("Creature_" + name, Vector3.zero, radius, height);
             var model = SpawnCharacter(visual, name, Color.white, root.transform, out var rig);
             if (model == null) throw new InvalidOperationException("Missing the model of " + name);
@@ -229,6 +254,22 @@ namespace CoOpHorror.Editor
                 case "BlanketGhost":
                     rig.ClipSpeedPerMetre = 0.7f; rig.FastClipSpeedPerMetre = 0.6f; rig.StepsPerCycle = 0;   // it does not touch the floor
                     m = Brain(root, name, here, 1.2f, 2.2f, 3.2f, 8f, 1f, 4, null);
+                    break;
+                case "SnapCamera":
+                    rig.ClipSpeedPerMetre = 1.1f; rig.FastClipSpeedPerMetre = 0.8f; rig.StepsPerCycle = 6; rig.StepVolume = 0.16f;
+                    m = Brain(root, name, here, 1.5f, 2.4f, 4f, 15f, 0.72f, 0, null);
+                    break;
+                case "MicrowaveWalker":
+                    rig.ClipSpeedPerMetre = 0.8f; rig.FastClipSpeedPerMetre = 0.6f; rig.StepsPerCycle = 2; rig.StepVolume = 0.3f;
+                    m = Brain(root, name, here, 1.4f, 2.2f, 2.6f, 20f, 1.15f, 15, null);
+                    break;
+                case "VacuumBeast":
+                    rig.ClipSpeedPerMetre = 0.9f; rig.FastClipSpeedPerMetre = 0.7f; rig.StepsPerCycle = 4; rig.StepVolume = 0.28f;
+                    m = Brain(root, name, here, 1.5f, 2.6f, 2.8f, 8f, 1.2f, 12, null);
+                    break;
+                case "ClockMan":
+                    rig.ClipSpeedPerMetre = 0.85f; rig.FastClipSpeedPerMetre = 0.42f; rig.StepsPerCycle = 2; rig.StepVolume = 0.3f;
+                    m = Brain(root, name, here, 1.6f, 2.6f, 5f, 25f, 1.6f, 0, null);
                     break;
                 default:
                     rig.ClipSpeedPerMetre = 1.3f; rig.FastClipSpeedPerMetre = 0.9f; rig.StepsPerCycle = 2; rig.StepVolume = 0.25f;

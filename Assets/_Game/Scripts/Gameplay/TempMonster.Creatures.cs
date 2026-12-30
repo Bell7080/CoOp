@@ -114,6 +114,10 @@ namespace CoOpHorror.Gameplay
             if (objectName.Contains("PowerStrip")) return CreatureKind.PowerStrip;
             if (objectName.Contains("BlanketGhost")) return CreatureKind.BlanketGhost;
             if (objectName.Contains("KettleWalker")) return CreatureKind.KettleWalker;
+            if (objectName.Contains("SnapCamera")) return CreatureKind.SnapCamera;
+            if (objectName.Contains("MicrowaveWalker")) return CreatureKind.MicrowaveWalker;
+            if (objectName.Contains("VacuumBeast")) return CreatureKind.VacuumBeast;
+            if (objectName.Contains("ClockMan")) return CreatureKind.ClockMan;
             return CreatureKind.Generic;
         }
 
@@ -204,7 +208,7 @@ namespace CoOpHorror.Gameplay
                 body.height = disguised && DisguiseVisual != null ? DisguiseHeight : bodyHeight;
                 body.center = disguised && DisguiseVisual != null ? new Vector3(0f, DisguiseHeight / 2f, 0f) : bodyCenter;
             }
-            if (hitboxes != null) hitboxes.SetTrigger(current == CreatureMode.Latched || Slipping.Value); // clinging: does not shove its victim
+            if (hitboxes != null) hitboxes.SetTrigger((current == CreatureMode.Latched && Kind != CreatureKind.ClockMan) || Slipping.Value); // clinging: does not shove its victim
             if (DisguiseVisual != null) DisguiseVisual.SetActive(disguised);
             if (CreatureVisual != null && current != CreatureMode.Dead) CreatureVisual.SetActive(!disguised || DisguiseVisual == null);
             if (previous == CreatureMode.Disguised && !disguised && IsSpawned)
@@ -506,6 +510,7 @@ namespace CoOpHorror.Gameplay
 
         private void ServerTickLatched()
         {
+            if (Kind == CreatureKind.ClockMan) { ServerTickJailed(); return; } // (TempMonster.V36)
             if (victim == null || !victim.IsSpawned || victim.IsDead.Value) { ServerRelease(false, Vector3.zero); return; }
             if (Kind == CreatureKind.BlanketGhost) { ServerTickWrapped(); return; }
             transform.SetPositionAndRotation(BackOf(victim), victim.transform.rotation);
@@ -541,6 +546,7 @@ namespace CoOpHorror.Gameplay
         // Host: off the victim's back, onto the floor (stunned when torn or shaken off, or after ringing).
         private void ServerRelease(bool stun, Vector3 throwDirection)
         {
+            if (Kind == CreatureKind.ClockMan) { ServerOpenCase(stun); return; } // (it stays where it is: TempMonster.V36)
             var from = victim != null ? victim.transform.position : transform.position;
             if (victim != null && victim.IsSpawned && victim.TryGetComponent<FirstPersonController>(out var motor)) motor.SlowRpc(0f, 1f);
             victim = null;
@@ -566,7 +572,7 @@ namespace CoOpHorror.Gameplay
         {
             if (Mode.Value != CreatureMode.Latched || victim == null || rpcParams.Receive.SenderClientId != victim.OwnerClientId) return;
             if (Kind == CreatureKind.ClockSpider && ServerTryPassOn()) return;
-            if (++shakes < (Kind == CreatureKind.BlanketGhost ? WrapShakes : ShakesToEscape)) return;
+            if (++shakes < (Kind == CreatureKind.BlanketGhost ? WrapShakes : Kind == CreatureKind.ClockMan ? JailShakes : ShakesToEscape)) return;
             ServerRelease(true, victim.transform.right * (Random.value < 0.5f ? -1f : 1f));
         }
 
@@ -638,7 +644,7 @@ namespace CoOpHorror.Gameplay
             UpdateNewFx();
             UpdateTvFx();
             UpdateDrips();
-            if (!IsSpawned || Kind is not (CreatureKind.ClockSpider or CreatureKind.BlanketGhost)) return;
+            if (!IsSpawned || Kind is not (CreatureKind.ClockSpider or CreatureKind.BlanketGhost or CreatureKind.ClockMan)) return;
             var latched = Mode.Value == CreatureMode.Latched;
             if (PoweredDown) return;
             if (Kind == CreatureKind.ClockSpider) UpdateAlarmLoop(latched);

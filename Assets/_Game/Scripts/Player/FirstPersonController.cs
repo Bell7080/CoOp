@@ -426,6 +426,7 @@ namespace CoOpHorror.Player
             var shift = run || AutomationRun;
             jump |= alive && automationJump;
             automationJump = false;
+            if (UpdateJailed(dt)) return;
             if (UpdateLedge(jump, dt)) return;
             crouch |= Splatted; // (squashed by the landing)
 

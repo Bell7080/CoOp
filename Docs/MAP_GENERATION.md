@@ -145,15 +145,18 @@ bake and beside the way through.
 
 ## Difficulty table (MapLibrary.Levels)
 
-| Level | Grid | Pits | Tall halls | Corridor gaps | Creatures (disguised) | Cameras |
+| Level | Grid | Pits | Tall halls | Corridor gaps | Creatures (small + medium + large) | Cameras |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 6 x 4 | 0 | 0 | 0 | 1 (0) | 6 |
-| 2 | 7 x 4 | 2 | 0 | 0 | 2 (0) | 7 |
-| 3 | 8 x 5 | 3 | 1 | 1 | 2 (1) | 8 |
-| 4 | 8 x 6 | 4 | 2 | 2 | 3 (1) | 8 |
-| 5 | 10 x 6 | 5 | 2 | 3 | 4 (2) | 8 |
+| 1 | 6 x 4 | 0 | 0 | 0 | 1 + 0 + 0 | 6 |
+| 2 | 7 x 4 | 2 | 0 | 0 | 1 + 1 + 1 | 7 |
+| 3 | 8 x 5 | 3 | 1 | 1 | 2 + 1 + 1 | 8 |
+| 4 | 8 x 6 | 4 | 2 | 2 | 2 + 2 + 1 | 8 |
+| 5 | 10 x 6 | 5 | 2 | 3 | 2 + 3 + 1 | 8 |
 
-At most one TV walker and two power strips are on a map at once (`CreatureGrades`).
+Creature counts are per grade and come from `CreatureGrades.CountOf`: stage 6 has 2 + 3 + 2, stage 7 and later 2 + 4 + 2.
+`FirstOf` of them are there from the start; the others come in by voltage (`MapBuild.Later`, `StageMap.Respawn`).
+Which kinds they are is drawn at random for every map, different kinds before a second one of the same. At most one of
+each large kind and two of each medium kind are on a map at once. The fan is a medium one and waits in disguise.
 
 Lamps get sparser with the level (1.6 → 0.9 per cell).
 

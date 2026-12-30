@@ -9,9 +9,11 @@ namespace CoOpHorror.Gameplay
     // out of the building, and a little for every noise a player makes. It limits nothing; it wakes the place up.
     //   1 (0)  steady.
     //   2 (25) lamps stutter now and then and the hum of the wiring comes up under everything.
-    //   3 (50) one more creature (a small one) comes in, out of everybody's sight; now and then a door closes by itself.
-    //   4 (75) surge: one more creature (small or medium, never a TV), all of them faster, and the emergency lights are on.
-    // How much of that a stage gets grows with its number: how many creatures (CreatureGrades.ExtrasBy), how much
+    //   3 (50) now and then a door closes by itself.
+    //   4 (75) surge: all creatures are faster, and the emergency lights are on.
+    // The creatures of a stage that are not there from the start come in on the way from 15 to 60, out of everybody's
+    // sight (CreatureGrades.ArrivesAt, StageMap.Respawn).
+    // How much of that a stage gets grows with its number: how many creatures, how much
     // faster they get, how fast the voltage climbs. On stage 1 nothing joins and nothing gets faster.
     // The ship's screen shows it and a groan through the building marks each step; no text on the players' HUD.
     public sealed partial class StageDirector
@@ -40,8 +42,7 @@ namespace CoOpHorror.Gameplay
         public float VoltageTime { get; private set; }
         public float VoltageNoise { get; private set; }
         public float AbsorbedWatts { get; private set; }
-        public int ExtraCreatures { get; private set; }
-        private float nextExtra, nextDoor;
+        private float nextDoor;
 
         public void ServerAbsorbed(float watts)
         {
@@ -52,8 +53,6 @@ namespace CoOpHorror.Gameplay
         {
             Voltage.Value = 0f;
             VoltageTime = VoltageNoise = AbsorbedWatts = 0f;
-            ExtraCreatures = 0;
-            nextExtra = 0f;
             nextDoor = Time.time + 20f;
             StageTally.Clear();
             Titles.Clear();
@@ -106,11 +105,6 @@ namespace CoOpHorror.Gameplay
                 if (p != null && p.IsSpawned && !p.IsDead.Value && InShip(p.transform.position)) StageTally.Of(p.OwnerClientId).Aboard += Time.deltaTime;
 
             var tier = Tier;
-            if (ExtraCreatures < CreatureGrades.ExtrasBy(Level.Value, tier) && Time.time >= nextExtra)
-            {
-                nextExtra = Time.time + 2f;
-                if (StageMap.Instance != null && StageMap.Instance.ServerSpawnExtra(ExtraCreatureAway, CreatureGrades.ExtraGrade(ExtraCreatures))) ExtraCreatures++;
-            }
             if (tier >= 3 && Time.time >= nextDoor)
             {
                 nextDoor = Time.time + (SwingDoor.ServerCloseOne() ? Random.Range(18f, 40f) : 4f);

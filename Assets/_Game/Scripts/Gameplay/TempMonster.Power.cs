@@ -37,6 +37,10 @@ namespace CoOpHorror.Gameplay
             CreatureKind.PowerStrip => GameText.Get("creature.strip"),
             CreatureKind.BlanketGhost => GameText.Get("creature.blanket"),
             CreatureKind.KettleWalker => GameText.Get("creature.kettle"),
+            CreatureKind.SnapCamera => GameText.Get("creature.camera"),
+            CreatureKind.MicrowaveWalker => GameText.Get("creature.microwave"),
+            CreatureKind.VacuumBeast => GameText.Get("creature.vacuum"),
+            CreatureKind.ClockMan => GameText.Get("creature.clockman"),
             _ => GameText.Get("creature.generic"),
         };
 
@@ -66,7 +70,7 @@ namespace CoOpHorror.Gameplay
                     return string.Empty;
                 default:
                     return DisplayName + "\n" + GameText.Format("hover.watts", RemainingWatts, Capacity)
-                        + (Kind == CreatureKind.PowerStrip && Loot.Value >= 1f ? "\n" + GameText.Format("creature.stolen", Mathf.RoundToInt(Loot.Value)) : string.Empty);
+                        + (Kind is CreatureKind.PowerStrip or CreatureKind.VacuumBeast && Loot.Value >= 1f ? "\n" + GameText.Format("creature.stolen", Mathf.RoundToInt(Loot.Value)) : string.Empty);
             }
         }
 
@@ -77,7 +81,7 @@ namespace CoOpHorror.Gameplay
             if (Mode.Value == CreatureMode.Latched)
             {
                 if (LatchedTo.Value == who.NetworkObjectId) return InteractKind.None;
-                prompt = GameText.Format("interact.pullOff", DisplayName);
+                prompt = GameText.Format(Kind == CreatureKind.ClockMan ? "interact.openCase" : "interact.pullOff", DisplayName);
                 return InteractKind.Hold;
             }
             if (Power.Value <= 0.5f) return InteractKind.None;
@@ -94,7 +98,7 @@ namespace CoOpHorror.Gameplay
             {
                 if (victim == null || who.gameObject == victim.gameObject) return false;
                 pullProgress += dt;
-                if (pullProgress < PullSeconds) return true;
+                if (pullProgress < (Kind == CreatureKind.ClockMan ? JailOpenSeconds : PullSeconds)) return true;
                 ServerRelease(true, Flat(victim.transform.position - who.transform.position));
                 return false;
             }
@@ -245,6 +249,10 @@ namespace CoOpHorror.Gameplay
             CreatureKind.PowerStrip => 40,
             CreatureKind.BlanketGhost => 30,
             CreatureKind.KettleWalker => 25,
+            CreatureKind.SnapCamera => 20,
+            CreatureKind.MicrowaveWalker => 35,
+            CreatureKind.VacuumBeast => 40,
+            CreatureKind.ClockMan => 60,
             _ => 25,
         };
 

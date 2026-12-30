@@ -105,6 +105,9 @@ namespace CoOpHorror.Gameplay
             if (Working(ContractKind.Drain) && a.NameKey == Job.Value.ItemKey && counted.Add(a.NetworkObjectId)) ServerJobCount(Job.Value.Count + 1);
         }
 
+        // Host: the job at hand counts this one, so no creature may drink it dry.
+        public bool JobNeeds(Appliance a) => Working(ContractKind.Drain) && a.NameKey == Job.Value.ItemKey;
+
         public void ServerCreatureDown()
         {
             if (Working(ContractKind.Kill)) ServerJobCount(Job.Value.Count + 1);

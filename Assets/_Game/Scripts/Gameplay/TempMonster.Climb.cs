@@ -116,7 +116,7 @@ namespace CoOpHorror.Gameplay
         // Host, after the usual brain: decide to go up a wall, come down one, or drop on someone.
         private void ServerSpiderThink()
         {
-            if (Kind != CreatureKind.ClockSpider || Mode.Value != CreatureMode.Active || ringUntil > 0f) return;
+            if (Kind != CreatureKind.ClockSpider || Mode.Value != CreatureMode.Active || ringUntil > 0f || Resting) return;
             if (surface == Surface.Floor)
             {
                 if (target != null || Time.time < nextSurfaceChange || Time.time < nextWallProbe) return;

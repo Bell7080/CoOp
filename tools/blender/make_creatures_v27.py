@@ -637,5 +637,6 @@ def kettle_walker():
     build(m, A, bones, {"Idle": (2.2, idle), "Walk": (0.8, lambda t: step(t, 26, 0.03, 5, 4, 4)), "Chase": (0.5, lambda t: step(t, 40, 0.05, 8, 10, 10)), "Attack": (0.6, boil), "Boil": (0.6, boil)})
 
 
-for name, make in (("PowerStrip", power_strip), ("BlanketGhost", blanket_ghost), ("KettleWalker", kettle_walker)):
-    if not ONLY or name in ONLY: make()
+if __name__ == "__main__":                                        # make_creatures_v36.py borrows the tools above
+    for name, make in (("PowerStrip", power_strip), ("BlanketGhost", blanket_ghost), ("KettleWalker", kettle_walker)):
+        if not ONLY or name in ONLY: make()
