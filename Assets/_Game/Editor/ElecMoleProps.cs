@@ -45,6 +45,7 @@ namespace CoOpHorror.Editor
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { ThirdPartyDir, ShipPropDir }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.StartsWith(ShipKitDir + "/")) continue;   // the cabin's own, smooth and 1024 (ImportShipKit)
                 if (AssetImporter.GetAtPath(path) is not TextureImporter importer) continue;
                 var maxSize = path.Contains("/KoreanDoors/") ? 512 : path.Contains("/Wardrobes/") || path.Contains("/Appliances/") || path.Contains("/Furniture/") || path.Contains("PolyPizza") || Baked(path) ? 256 : path.Contains("Quaternius") || path.Contains("PolyHaven") || path.Contains("ItchCC0") || path.Contains("PatchGG") || path.Contains("/Art/Props/") ? 128 : 64;
                 if (importer.filterMode == FilterMode.Point && importer.maxTextureSize == maxSize && !importer.mipmapEnabled) continue;

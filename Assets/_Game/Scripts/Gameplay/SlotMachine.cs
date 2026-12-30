@@ -16,7 +16,7 @@ namespace CoOpHorror.Gameplay
     // their breath for the third, a win blinks the pay line's arrows and lights the reels, 7-7-7 sets off the big show.
     // Reel strips (ReelStrip) match tools/blender/make_machines.py: stop k faces the window when the reel is turned
     // k * 18 degrees about its local X (+ turns the next symbol down into the window).
-    public sealed class SlotMachine : Interactable
+    public sealed class SlotMachine : Interactable, IShopPayout
     {
         public const int Price = 3;
         public const int Stops = 20;
@@ -147,16 +147,19 @@ namespace CoOpHorror.Gameplay
             return end + 7f * Mathf.Exp(-9f * after) * Mathf.Sin(after * 30f);
         }
 
+        public void ServerSettle()
+        {
+            if (paidPull == Pulls.Value) return;
+            paidPull = Pulls.Value;
+            ShopFlow.ServerGiveMoney(Payout(Result.Value));
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
             var age = Age;
             var result = Result.Value;
-            if (IsServer && paidPull != Pulls.Value && age >= SpinSeconds)
-            {
-                paidPull = Pulls.Value;
-                ShopFlow.ServerGiveMoney(Payout(result));
-            }
+            if (IsServer && age >= SpinSeconds) ServerSettle();
             if (startedPull != Pulls.Value && age >= 0f && age < SpinSeconds)
             {
                 startedPull = Pulls.Value;

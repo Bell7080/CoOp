@@ -12,7 +12,7 @@ namespace CoOpHorror.Gameplay
     // Board layout (machine-local metres, front +Z) matches tools/blender/make_machines.py.
     // The ball hops from pin to pin and bounces in its pocket; the windmills whirl while it falls, the pocket it lands in
     // lights up, and the two ends set off the big show.
-    public sealed class PachinkoMachine : Interactable
+    public sealed class PachinkoMachine : Interactable, IShopPayout
     {
         public const int Price = 2;
         public static readonly int[] Payout = { 50, 6, 2, 0, 1, 0, 2, 6, 50 };
@@ -160,16 +160,19 @@ namespace CoOpHorror.Gameplay
             return new Vector3(p.x * Mirror, p.y, BallZ);
         }
 
+        public void ServerSettle()
+        {
+            if (paidShot == Shots.Value) return;
+            paidShot = Shots.Value;
+            ShopFlow.ServerGiveMoney(Payout[Slot(Path.Value)]);
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
             var age = Age;
             var path = Path.Value;
-            if (IsServer && paidShot != Shots.Value && age >= FlightSeconds)
-            {
-                paidShot = Shots.Value;
-                ShopFlow.ServerGiveMoney(Payout[Slot(path)]);
-            }
+            if (IsServer && age >= FlightSeconds) ServerSettle();
             if (startedShot != Shots.Value && age >= 0f && age < LaunchSeconds)
             {
                 startedShot = Shots.Value;

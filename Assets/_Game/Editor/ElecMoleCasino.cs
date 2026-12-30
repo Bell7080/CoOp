@@ -105,14 +105,14 @@ namespace CoOpHorror.Editor
             // --- the gambling machines ---
             var machines = new List<GameObject>
             {
-                BuildRoulette(new Vector3(-5.78f, 0f, 6.5f), 90f, "Roulette"),
-                BuildPusher(new Vector3(-3.4f, 0f, CasinoZ + 0.55f), 0f, "Pusher"),
-                BuildGacha(new Vector3(-5.72f, 0f, 4.4f), 90f, "Gacha1"),
-                BuildGacha(new Vector3(-5.72f, 0f, 5.4f), 90f, "Gacha2"),
-                BuildGacha(new Vector3(5.72f, 0f, 4.9f), -90f, "Gacha3"),
+                BuildRoulette(new Vector3(-5.78f, 0f, 5.4f), 90f, "Roulette"),
+                BuildPusher(new Vector3(-3.55f, 0f, CasinoZ + 0.55f), 0f, "Pusher"),
+                BuildGacha(new Vector3(2.65f, 0f, CasinoZ + 0.48f), 0f, "Gacha1"),
+                BuildGacha(new Vector3(3.5f, 0f, CasinoZ + 0.48f), 0f, "Gacha2"),
+                BuildGacha(new Vector3(4.35f, 0f, CasinoZ + 0.48f), 0f, "Gacha3"),
             };
             for (var i = 0; i < 3; i++) machines.Add(BuildPachinko(new Vector3(-1.05f + i * 1.05f, 0f, ShopHalfZ - 0.27f), 180f, "Pachinko" + (i + 1)));
-            for (var i = 0; i < 3; i++) machines.Add(BuildSlot(new Vector3(5.65f, 0f, 5.75f + i * 0.85f), -90f, "Slot" + (i + 1)));
+            for (var i = 0; i < 3; i++) machines.Add(BuildSlot(new Vector3(5.65f, 0f, 4.85f + i * 0.9f), -90f, "Slot" + (i + 1)));
             foreach (var m in machines)
             {
                 foreach (var r in m.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
@@ -124,9 +124,10 @@ namespace CoOpHorror.Editor
 
             // lights over the new machines
             var lights = Group(group, "Lights", Vector3.zero, 0f);
-            PointLight(lights, "RouletteLight", new Vector3(-4.7f, 2.6f, 6.5f), new Color(1f, 0.7f, 0.45f), 1.4f, 4f);
-            PointLight(lights, "SlotLight", new Vector3(4.7f, 2.6f, 6.6f), new Color(1f, 0.55f, 0.8f), 1.3f, 4.5f);
-            PointLight(lights, "PusherLight", new Vector3(-3.4f, 2.5f, 4.3f), new Color(0.6f, 0.9f, 1f), 1f, 3.5f);
+            PointLight(lights, "RouletteLight", new Vector3(-4.7f, 2.6f, 5.4f), new Color(1f, 0.74f, 0.5f), 1.4f, 4f);
+            PointLight(lights, "SlotLight", new Vector3(4.7f, 2.6f, 5.75f), new Color(1f, 0.66f, 0.55f), 1.2f, 4f);
+            PointLight(lights, "PusherLight", new Vector3(-3.55f, 2.5f, 4.4f), new Color(1f, 0.85f, 0.66f), 1f, 3.2f);
+            PointLight(lights, "GachaLight", new Vector3(3.5f, 2.5f, 4.4f), new Color(1f, 0.85f, 0.66f), 1f, 3.2f);
         }
 
         // ---------------- machines ----------------

@@ -11,7 +11,7 @@ namespace CoOpHorror.Gameplay
     // How many spill is drawn by the host (Table: mostly none, rarely a landslide of 15); expected back is about
     // 60 % of the price. Every peer animates the same drop and spill: the plate nudges the pile, the cell that is
     // dropped bounces on it, and the ones that spill tip over the edge and tumble. The cells further back are one model.
-    public sealed class CoinPusher : Interactable
+    public sealed class CoinPusher : Interactable, IShopPayout
     {
         public const int Price = 1, CellDollars = 1;
         public const float DropSeconds = 0.55f, SpillAt = 1.1f, RowDelay = 0.2f, FallSeconds = 0.55f, RefillSeconds = 0.5f;
@@ -36,6 +36,7 @@ namespace CoOpHorror.Gameplay
         public readonly NetworkVariable<ulong> Player = new(ulong.MaxValue);
 
         private int paidPlay = -1, shownPlay = -1, startedPlay = -1;
+        private int rattled;             // how many of the front row have been heard landing in the tray
         private Vector3[] home;
         private Vector3 dropHome, pileHome;
         private MaterialPropertyBlock block;
@@ -97,19 +98,23 @@ namespace CoOpHorror.Gameplay
             ShopPopup.Show(transform.position + Vector3.up * 2.2f + transform.forward * 0.3f, GameText.Get("store.noMoney"), new Color(1f, 0.4f, 0.35f));
         }
 
+        public void ServerSettle()
+        {
+            if (paidPlay == Plays.Value) return;
+            paidPlay = Plays.Value;
+            ShopFlow.ServerGiveMoney(Spill.Value * CellDollars);
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
             var age = Age;
             var spill = Mathf.Min(Spill.Value, home.Length);
-            if (IsServer && paidPlay != Plays.Value && age >= PlaySeconds)
-            {
-                paidPlay = Plays.Value;
-                ShopFlow.ServerGiveMoney(Spill.Value * CellDollars);
-            }
+            if (IsServer && age >= PlaySeconds) ServerSettle();
             if (startedPlay != Plays.Value && age >= 0f && age < PlaySeconds)
             {
                 startedPlay = Plays.Value;
+                rattled = 0;
                 ProtoAudio.PlayPitched(ProtoSound.Click, transform.TransformPoint(new Vector3(0.3f, 1.4f, 0.35f)), 0.4f, 1.8f);
             }
             if (shownPlay != Plays.Value && age >= PlaySeconds)
@@ -177,7 +182,11 @@ namespace CoOpHorror.Gameplay
                     if (!cell.gameObject.activeSelf) cell.gameObject.SetActive(true);
                     continue;
                 }
-                if (t < FallSeconds + 0.05f && i < PerRow) ProtoAudio.PlayPitched(ProtoSound.Click, cell.position, 0.25f, 1.5f + 0.1f * i);
+                if (t < FallSeconds + 0.3f && i < PerRow && i >= rattled)
+                {
+                    rattled = i + 1;
+                    ProtoAudio.PlayPitched(ProtoSound.Click, cell.position, 0.25f, 1.5f + 0.1f * i);
+                }
                 // gone into the tray; the gap fills again once the play is over
                 var refill = Mathf.Clamp01((age - PlaySeconds) / RefillSeconds);
                 cell.localPosition = home[i];

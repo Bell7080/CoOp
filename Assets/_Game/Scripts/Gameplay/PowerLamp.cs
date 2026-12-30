@@ -147,6 +147,9 @@ namespace CoOpHorror.Gameplay
                 if (b != null && b.Level > 0f) Lit.Add(Pack(b.LightPosition, DecoyDevice.BulbReach * Mathf.Sqrt(b.Level)));
             foreach (var m in TempMonster.Glowing) // a TV walker's own screen in the blackout
                 if (m != null) Lit.Add(Pack(m.GlowPosition, VisionReach));
+            var shop = ShopFlow.InShop ? ShopArea.Instance : null; // the shop between two stages is lit throughout
+            if (shop != null && shop.Lamps != null)
+                foreach (var lamp in shop.Lamps) if (lamp != null) Lit.Add(Pack(lamp.position, ShopArea.LampReach));
             Lit.Sort((a, b) => ((Vector3)a - eye).sqrMagnitude.CompareTo(((Vector3)b - eye).sqrMagnitude));
             publishedCount = Mathf.Min(Lit.Count, MaxShaderLamps);
             for (var i = 0; i < MaxShaderLamps; i++)

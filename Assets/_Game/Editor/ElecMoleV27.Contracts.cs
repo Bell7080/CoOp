@@ -12,7 +12,7 @@ namespace CoOpHorror.Editor
     // and a fourth for the cursed capsule. Pictures only, no writing.
     public static partial class ElecMolePrototypeSetup
     {
-        private static readonly Vector3 BoardAt = new(2.75f, 1.58f, -ShopHalfZ + 0.02f);
+        private static readonly Vector3 BoardAt = new(3.05f, 1.58f, -ShopHalfZ + 0.02f);
 
         // batch: Unity -batchmode -projectPath . -executeMethod CoOpHorror.Editor.ElecMolePrototypeSetup.BuildContractsBatch
         [MenuItem("CoOp/Setup/Build ElecMole job board")]

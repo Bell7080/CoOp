@@ -12,7 +12,7 @@ namespace CoOpHorror.Gameplay
     // turns, a capsule rolls out into the tray and pops open with the prize: nothing, some money back, a
     // permanent health or stamina upgrade for the one who pulled, or a jackpot. One pull at a time per machine.
     // Host rolls and pays out; every peer animates from the replicated pull (time, prize).
-    public sealed class GachaMachine : Interactable
+    public sealed class GachaMachine : Interactable, IShopPayout
     {
         public const int Price = 5;
         public const float CrankSeconds = 1.1f;   // the crank turns
@@ -184,15 +184,18 @@ namespace CoOpHorror.Gameplay
             _ => new Color(0.45f, 0.45f, 0.45f),
         };
 
+        public void ServerSettle()
+        {
+            if (paidPull == Pulls.Value) return;
+            paidPull = Pulls.Value;
+            ServerPayOut();
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
             var age = Age;
-            if (IsServer && paidPull != Pulls.Value && age >= RevealSeconds)
-            {
-                paidPull = Pulls.Value;
-                ServerPayOut();
-            }
+            if (IsServer && age >= RevealSeconds) ServerSettle();
             if (startedPull != Pulls.Value && age >= 0f && age < CrankSeconds)
             {
                 startedPull = Pulls.Value; // the crank starts turning
@@ -250,7 +253,7 @@ namespace CoOpHorror.Gameplay
         private void Lights(float age)
         {
             var after = age - RevealSeconds;
-            var won = Prize.Value != GachaPrize.Nothing && after >= 0f && after < ShowSeconds;
+            var won = Prize.Value is not (GachaPrize.Nothing or GachaPrize.Curse) && after >= 0f && after < ShowSeconds;
             var mood = won ? Rare(Prize.Value) ? CasinoShow.Mood.Jackpot : CasinoShow.Mood.Win
                 : age >= CrankSeconds + RollSeconds && after < 0f ? CasinoShow.Mood.Tense
                 : age >= 0f && after < 0f ? CasinoShow.Mood.Play : CasinoShow.Mood.Idle;

@@ -10,7 +10,7 @@
 #                      speaker grilles, a tray of balls, launch handle
 #   ShopCase           R.E.P.O.-style display counter: steel body, grate top, glass hood at the back and ends
 #   ShopLongCase       the same counter 3.4 m long: the one the visit's random goods stand on (v0.26)
-#   ShopPriceTag       small LCD price unit that stands in front of a product
+#   (the shop's counter, price tag and shelving: make_store.py)
 #   ShopBattery        the stamina booster: a chunky green battery pack
 #   ShopDepartPodium   the depart console (the dome lamp on top is ShopDepartDome)
 #   ShopDepartDome     its big red push dome
@@ -210,14 +210,6 @@ def display_case(name, CASE_L):
 
 display_case("ShopCase", 1.8)
 display_case("ShopLongCase", 3.4)
-
-reset()                                                                             # LCD price tag
-box((0, 0, 0.035), (0.15, 0.05, 0.07), "Dark", bevel=0.008, segments=2)
-box((0, -0.026, 0.035), (0.12, 0.004, 0.045), "Screen")
-for i, x in enumerate((-0.05, 0.05)):
-    bulb((x, 0.0, 0.075), 0.008, i, socket=False)
-box((0, 0.01, 0.003), (0.13, 0.06, 0.006), "Chrome")
-export("ShopPriceTag")
 
 reset()                                                                             # stamina booster battery
 cyl((0, 0, 0.1), 0.055, 0.17, "Green", verts=20, bevel=0.006)
