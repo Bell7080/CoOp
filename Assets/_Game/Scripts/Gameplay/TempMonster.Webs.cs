@@ -93,14 +93,14 @@ namespace CoOpHorror.Gameplay
         private void SpinWebRpc(int serial, Vector3 position, Vector3 normal, Vector3 along, float size, float seed)
         {
             SpiderWebs.Spawn(WebId(serial), NetworkObjectId, position, normal, along, size, seed);
-            ProtoAudio.PlayPitched(ProtoSound.StingerBreath, position, 0.22f, 1.65f); // a dry hiss of silk
+            ProtoAudio.Play(ProtoSound.WebSpit, position, 0.4f); // a dry hiss of silk
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void TearWebRpc(int id, Vector3 at)
         {
             SpiderWebs.Tear(id);
-            ProtoAudio.PlayPitched(ProtoSound.StingerScrape, at + Vector3.up * 0.2f, 0.25f, 1.7f);
+            ProtoAudio.Play(ProtoSound.WebTear, at + Vector3.up * 0.2f, 0.45f);
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]

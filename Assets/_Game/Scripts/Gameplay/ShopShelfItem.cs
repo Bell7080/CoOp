@@ -517,7 +517,7 @@ namespace CoOpHorror.Gameplay
             var at = transform.position + Vector3.up * 0.35f;
             if (answer == ShopAnswer.Bought)
             {
-                ProtoAudio.PlayPitched(ProtoSound.Charge, at, 0.6f, 1.3f);
+                ProtoAudio.Play(ProtoSound.Purchase, at, 0.6f);
                 ShopPopup.Show(at, GameText.Get(NameKey(Good)), new Color(0.5f, 1f, 0.6f), PopupSize);
             }
             else if (NetworkManager.LocalClientId == buyer)

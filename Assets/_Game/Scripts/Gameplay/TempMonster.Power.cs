@@ -320,13 +320,13 @@ namespace CoOpHorror.Gameplay
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
-        private void StunFxRpc() => ProtoAudio.Play(ProtoSound.Buzz, transform.position + Vector3.up, 0.6f);
+        private void StunFxRpc() => ProtoAudio.Play(ProtoSound.Stun, transform.position + Vector3.up, 0.6f);
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void BountyFxRpc(int dollars)
         {
             var at = transform.position + Vector3.up * 1.2f;
-            ProtoAudio.PlayPitched(ProtoSound.Charge, at, 0.6f, 1.6f);
+            ProtoAudio.Play(ProtoSound.Purchase, at, 0.6f);
             ShopPopup.Show(at, GameText.Format("bounty.paid", dollars), new Color(1f, 0.85f, 0.3f), 0.5f);
             ItemHud.Notice(GameText.Format("bounty.notice", DisplayName, dollars), false);
         }

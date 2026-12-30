@@ -199,7 +199,7 @@ namespace CoOpHorror.Gameplay
             if (startedPull != Pulls.Value && age >= 0f && age < CrankSeconds)
             {
                 startedPull = Pulls.Value; // the crank starts turning
-                ProtoAudio.PlayPitched(ProtoSound.Clunk, transform.position + Vector3.up * 0.6f, 0.5f, 1.3f);
+                ProtoAudio.PlayPitched(ProtoSound.CrankNotch, transform.position + Vector3.up * 0.6f, 0.4f, 0.9f);
                 notch = 0;
             }
             if (shownPull != Pulls.Value && age >= RevealSeconds)
@@ -216,7 +216,7 @@ namespace CoOpHorror.Gameplay
             if (age >= 0f && age < CrankSeconds + 0.1f && click > notch)
             {
                 notch = click;
-                ProtoAudio.PlayPitched(ProtoSound.DoorLatch, transform.position + Vector3.up * 0.6f, 0.4f, 1.2f + 0.12f * click);
+                ProtoAudio.PlayPitched(click < Ratchets ? ProtoSound.CrankNotch : ProtoSound.CapsuleDrop, transform.position + Vector3.up * 0.6f, 0.55f, 1f); // the last notch lets the capsule go
             }
             if (Heap != null && age >= 0f && age < CrankSeconds)
             {
@@ -274,7 +274,7 @@ namespace CoOpHorror.Gameplay
                 CoOpHorror.UI.ItemHud.Notice(GameText.Get("curse.drawn"), false, 5f);
                 return;
             }
-            ProtoAudio.PlayPitched(good ? ProtoSound.TransmitterFull : ProtoSound.Buzz, at, good ? 0.7f : 0.4f, prize is GachaPrize.Jackpot or GachaPrize.Mega or GachaPrize.Transformer ? 1.4f : 1f);
+            if (!Rare(prize)) ProtoAudio.Play(good ? ProtoSound.WinSmall : ProtoSound.LoseBet, at, good ? 0.6f : 0.45f);
             if (Rare(prize)) StartCoroutine(CasinoShow.Fanfare(at));
             else if (prize is GachaPrize.Refund or GachaPrize.Coins or GachaPrize.SlotsFullCash) StartCoroutine(CasinoShow.Coins(at, 6));
             var line = PrizeText(prize);

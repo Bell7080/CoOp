@@ -69,15 +69,11 @@ namespace CoOpHorror.Gameplay
             return -1;
         }
 
-        // The big win: a rising run of chimes, then a rain of coins.
+        // The big win: the old bell on the machine rings, then a rain of coins.
         public static IEnumerator Fanfare(Vector3 at)
         {
-            float[] run = { 1f, 1.26f, 1.5f, 2f, 1.5f, 2f, 2.52f };
-            foreach (var pitch in run)
-            {
-                yield return new WaitForSeconds(0.13f);
-                ProtoAudio.PlayPitched(ProtoSound.Beep, at, 0.4f, pitch);
-            }
+            ProtoAudio.Play(ProtoSound.WinBig, at, 0.8f);
+            yield return new WaitForSeconds(0.9f);
             yield return Coins(at, 26);
         }
 
@@ -86,7 +82,7 @@ namespace CoOpHorror.Gameplay
             for (var i = 0; i < count; i++)
             {
                 yield return new WaitForSeconds(Random.Range(0.05f, 0.14f));
-                ProtoAudio.PlayPitched(ProtoSound.Click, at, 0.35f, Random.Range(1.7f, 2.4f));
+                ProtoAudio.PlayPitched(ProtoSound.CoinDrop, at, 0.45f, Random.Range(0.88f, 1.1f));
             }
         }
     }

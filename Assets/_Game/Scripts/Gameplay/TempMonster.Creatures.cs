@@ -645,7 +645,7 @@ namespace CoOpHorror.Gameplay
             if (Kind == CreatureKind.ClockSpider && !latched && Time.time >= nextTick && Time.time >= silentUntil) // (silent just before it drops from the ceiling)
             {
                 nextTick = Time.time + 0.6f;
-                ProtoAudio.PlayPitched(ProtoSound.Click, transform.position + Vector3.up * 0.8f, 0.12f, 1.6f);
+                ProtoAudio.PlayPitched(ProtoSound.ClockTick, transform.position + Vector3.up * 0.8f, 0.4f, 1f);
             }
             var me = PlayerInteractor.Local;
             if (!latched || me == null || LatchedTo.Value != me.NetworkObjectId || !FirstPersonController.GameplayInputReady) return;
@@ -675,13 +675,12 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void GustFxRpc()
         {
-            ProtoAudio.Play(ProtoSound.StingerBreath, transform.position + Vector3.up, 0.9f);
-            ProtoAudio.PlayPitched(ProtoSound.Rumble, transform.position + Vector3.up, 0.6f, 1.4f);
+            ProtoAudio.Play(ProtoSound.Gust, transform.position + Vector3.up, 0.9f);
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void AlarmFxRpc(bool muffled) =>
-            ProtoAudio.PlayPitched(ProtoSound.Alarm, transform.position + Vector3.up, muffled ? 0.35f : 1f, muffled ? 0.8f : 1.15f);
+            ProtoAudio.PlayPitched(ProtoSound.ClockAlarm, transform.position + Vector3.up, muffled ? 0.35f : 1f, muffled ? 0.9f : 1f);
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void LatchFxRpc(ulong victimClient)
@@ -719,7 +718,7 @@ namespace CoOpHorror.Gameplay
                 alarmLoop = go.AddComponent<AudioSource>();
                 alarmLoop.playOnAwake = false;
                 alarmLoop.loop = true;
-                alarmLoop.clip = ProtoAudio.Clip(ProtoSound.Alarm);
+                alarmLoop.clip = ProtoAudio.Clip(ProtoSound.ClockAlarm);
                 alarmLoop.rolloffMode = AudioRolloffMode.Logarithmic;
                 alarmLoop.minDistance = 3f;
                 alarmLoop.maxDistance = 32f;

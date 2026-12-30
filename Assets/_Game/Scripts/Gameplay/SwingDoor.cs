@@ -40,8 +40,8 @@ namespace CoOpHorror.Gameplay
         [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Everyone, InvokePermission = Unity.Netcode.RpcInvokePermission.Server)]
         private void LockFxRpc(bool locking)
         {
-            ProtoAudio.PlayPitched(ProtoSound.DoorLatch, transform.position + Vector3.up, 0.8f, locking ? 1.3f : 0.9f);
-            ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position + Vector3.up * 1.2f, 0.5f, locking ? 1.4f : 0.9f);
+            ProtoAudio.PlayPitched(ProtoSound.DoorLatch, transform.position + Vector3.up, 0.8f, locking ? 1.05f : 0.9f);
+            ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position + Vector3.up * 1.2f, 0.25f, locking ? 1.1f : 0.9f);
         }
 
         // Host: one open door that nobody is near or holding swings shut by itself, slowly (the building's voltage,
@@ -76,7 +76,7 @@ namespace CoOpHorror.Gameplay
         }
 
         [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Everyone, InvokePermission = Unity.Netcode.RpcInvokePermission.Server)]
-        private void CreakRpc() => ProtoAudio.PlayPitched(ProtoSound.DoorMove, transform.position + Vector3.up, 0.4f, 0.75f);
+        private void CreakRpc() => ProtoAudio.PlayPitched(ProtoSound.DoorCreak, transform.position + Vector3.up, 0.45f, 0.95f);
 
         private bool wasLocked;
 

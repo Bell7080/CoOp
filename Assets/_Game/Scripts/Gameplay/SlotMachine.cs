@@ -164,15 +164,15 @@ namespace CoOpHorror.Gameplay
             {
                 startedPull = Pulls.Value;
                 clunks = 0;
-                ProtoAudio.PlayPitched(ProtoSound.Clunk, transform.position + Vector3.up * 1.2f, 0.5f, 0.9f);
-                ProtoAudio.PlayPitched(ProtoSound.Rumble, transform.position + Vector3.up * 1.2f, 0.3f, 2f);
+                ProtoAudio.PlayPitched(ProtoSound.LeverPull, transform.position + Vector3.up * 1.2f, 0.6f, 1f);
+                ProtoAudio.PlayPitched(ProtoSound.ReelSpin, transform.position + Vector3.up * 1.2f, 0.55f, 0.8f);
             }
             // a clunk as each reel stops
             for (var r = clunks; r < 3 && age < SpinSeconds + 0.5f; r++)
             {
                 if (age < FirstStop + StopGap * r) break;
                 clunks = r + 1;
-                ProtoAudio.PlayPitched(ProtoSound.DoorThud, Reels != null && r < Reels.Length && Reels[r] != null ? Reels[r].position : transform.position, 0.4f, 1.6f);
+                ProtoAudio.PlayPitched(ProtoSound.ReelStop, Reels != null && r < Reels.Length && Reels[r] != null ? Reels[r].position : transform.position, 0.6f, 1f);
             }
             if (shownPull != Pulls.Value && age >= SpinSeconds)
             {
@@ -222,14 +222,13 @@ namespace CoOpHorror.Gameplay
             var sevens = ReelStrip[StopOf(result, 0)] == SlotSymbol.Seven && pay >= Price * 100;
             if (pay > 0)
             {
-                ProtoAudio.PlayPitched(pay >= Price * 10 ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.7f, sevens ? 1.1f : 1.5f);
-                if (pay >= Price * 10) ProtoAudio.PlayPitched(ProtoSound.Alarm, at, 0.35f, 1.6f);
+                if (!sevens) ProtoAudio.Play(pay >= Price * 10 ? ProtoSound.WinBig : ProtoSound.WinSmall, at, 0.65f);
                 StartCoroutine(sevens ? CasinoShow.Fanfare(at) : CasinoShow.Coins(transform.TransformPoint(new Vector3(0f, 0.25f, 0.35f)), Mathf.Min(16, 2 + pay / Price)));
                 ShopPopup.Show(at, GameText.Format(sevens ? "slot.jackpot" : "slot.win", pay), sevens ? new Color(1f, 0.75f, 0.1f) : new Color(0.5f, 1f, 0.6f));
             }
             else
             {
-                ProtoAudio.PlayPitched(ProtoSound.Buzz, at, 0.35f, 0.9f);
+                ProtoAudio.Play(ProtoSound.LoseBet, at, 0.45f);
                 ShopPopup.Show(at, GameText.Get("gacha.nothing"), new Color(0.6f, 0.6f, 0.6f));
             }
         }

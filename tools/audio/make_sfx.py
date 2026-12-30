@@ -1,4 +1,4 @@
-"""The v0.27 sound effects: real CC0 recordings, cut, layered and levelled (no generated tones).
+"""The sound effects: real CC0 recordings, cut, layered and levelled (generated: only the piezo beeps, see tone()).
 
     python -I tools/audio/make_sfx.py --src <folder of downloaded packs> --index <oga.json> [--only Name ...] [--b DIR]
 
@@ -24,6 +24,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 SRC = ''
 RECIPES = {}
 used = []
+AIR = 1.0      # opens the low-passes of a recipe up (see BRIGHT)
 
 
 # ---------------------------------------------------------------- reading and cutting
@@ -78,6 +79,8 @@ def rate(x, speed):
 # ---------------------------------------------------------------- shaping
 
 def lp(x, f, order=2):
+    if f >= 700:
+        f *= AIR
     return sosfilt(butter(order, min(f, SR * 0.49), 'low', fs=SR, output='sos'), x)
 
 
@@ -263,9 +266,12 @@ def foot(i, body=150, weight=1.0, pad=0.4, padtop=1400):
     return mix((unit(a), weight), (unit(b), pad, 0.004))
 
 
+FLOOR_UP = 4      # dB: without it wood, tile and plastic could not be told apart on small speakers
+
+
 def floor(a, layer, db, at=0.004):
     """The floor's own sound under the foot, so many dB quieter to the ear than the foot itself."""
-    return mix((a, 1), (layer, 10 ** ((loudest(a) + db - loudest(layer)) / 20), at))
+    return mix((a, 1), (layer, 10 ** ((loudest(a) + db + FLOOR_UP - loudest(layer)) / 20), at))
 
 
 def takes(name, lufs, n=6, **kw):
@@ -755,6 +761,541 @@ def _():
     return mix((rms1(a), 1), (rms1(np.r_[t, t][:n]), 0.4), (unit(fade(s, 0.4, 0.8)), 1.4, 1.5), length=n / SR)
 
 
+# ---------------------------------------------------------------- v0.34: what was still generated or played by a stand-in
+#
+# Until v0.33 a third of the game's sounds were single generated clips (some of them bare sine tones), and a win at the
+# slot machine, a sold item and a drained lamp were all the same "charge" tick at another pitch. Everything below has
+# its own recordings, several takes, and a start without a gap.
+
+WS = '68-workshop-sounds/x/workshop/workshop - '
+VAR = 'various-sound-effects/x/'
+MISC = 'misc-sfx-pack/x/SFX/'
+LOCK = 'door-lock-sounds/x/DoorLockSounds/'
+SHUT = '4-door-closes/x/door.%d.ogg'
+PRESS = 'metal-interactions/x/metal_interactions/'
+SQUISH = 'squish-sounds-effects/'
+RAT = 'squeaky-rat/x/qubodupSqueakyRat/qubodupSqueakyRat'
+BOTTLE = 'liquid-bottle-drink-set/x/qubodup-bottle-and-drink-sounds/'
+KEY = MORE + 'Keys, Locks, Door/Key_Lock_Door_%02d.wav'
+CASH = MORE + 'Money/Money_%02d.wav'
+SPARK = 'electricity-sound-effects-0/spark.wav'
+STATIC = 'radio-noise-1/radio_noise_loop.wav'
+GHOST = 'ghost-breath/ghostbreath.flac'
+
+
+def piece(path, at, seconds, speed=1.0):
+    """A stretch out of the middle of a long recording."""
+    return unit(rate(raw(path)[int(at * SR):int((at + seconds * speed) * SR)], speed))
+
+
+def tone(hz, seconds, harmonics=(1, 0, 0.35, 0, 0.18)):
+    """A piezo buzzer, the one thing that really is a generated tone: always goes through speaker()."""
+    t = np.arange(int(seconds * SR)) / SR
+    return fade(sum(a * np.sin(2 * np.pi * hz * (k + 1) * t) for k, a in enumerate(harmonics)), 0.003, 0.012)
+
+
+# --- switches, terminals
+
+@takes('Click', -20, 3, top=9000, low=120)
+def _(i):
+    a = cut((PRESS + 'metal_button_press1.wav', S1 + 'switch_02.ogg', PRESS + 'metal_button_press2.wav')[i], length=0.14, speed=1.15)
+    b = cut((S2 + 'switch_01.ogg', S2 + 'switch_02.ogg', S1 + 'switch_01.ogg')[i], length=0.1)
+    return mix((decay(a, 0.04), 0.7), (b, 0.8, 0.004))
+
+
+@takes('FlashSwitch', -20, 2, top=10000, low=150)
+def _(i):
+    return mix((cut(VAR + ('switch_on.wav', 'switch_off.wav')[i], length=0.12, speed=0.8), 1), (decay(cut(S1 + 'switch_01.ogg', length=0.1), 0.03), 0.5, 0.002))
+
+
+@sfx('Beep', -19, top=6000, low=350)
+def _():
+    y = speaker(np.r_[tone(1050, 0.075), np.zeros(int(0.03 * SR))], 500, 4200, 1.6)
+    return room(mix((y, 1), (cut(S1 + 'switch_01.ogg', length=0.06), 0.25)), 0.12, 0.12, 3000)
+
+
+@sfx('ToyBeep', -20, top=7000, low=400)
+def _():
+    return speaker(tone(740, 0.11, (1, 0, 0.5, 0, 0.35, 0, 0.2)), 600, 5000, 2.2)
+
+
+@takes('Buzz', -19, 2, top=6000, low=90)
+def _(i):
+    b = fade(piece('electric-buzz/buzz_0.ogg', 0.1 + 0.3 * i, 0.24, 0.8), 0.004, 0.05)
+    return mix((lp(b, 3500), 1), (decay(cut(MECH + 'lightclunk1.wav', length=0.12), 0.04), 0.7))
+
+
+@takes('Radio', -19, 2, top=5000, low=300)
+def _(i):
+    n = piece(STATIC, 9 + 7 * i, 0.26)
+    n = n * swell(len(n), [(0, 0), (0.01, 1), (0.07, 0.35), (0.2, 0.3), (0.215, 0.8), (0.26, 0)])
+    return speaker(mix((n, 0.8), (cut(S1 + 'switch_01.ogg', length=0.08), 0.8)), 400, 3800, 2)
+
+
+def hum(i, seconds, dark):
+    """Mains hum out of a real transformer buzz, repeated without a seam."""
+    b = lp(raw('electric-buzz/buzz_0.ogg')[int(0.1 * SR):int(0.95 * SR)], dark)
+    b = np.tile(loop(b, 0.5, 0.15, 0.05), 3)
+    return rate(b, (0.62, 0.66, 0.59, 0.64)[i])[:int(seconds * SR)]
+
+
+@takes('Charge@C', -25, 4, top=6000, low=70)
+def _(i):
+    """Current going over: the hum swells and sinks again, long enough to run into the next one."""
+    a = hum(i, 0.6, 900)
+    a = rms1(a) * swell(len(a), [(0, 0), (0.12, 1), (0.25, 0.85), (0.6, 0)])
+    c = piece(MISC + 'ElectricSpark.ogg', 0.1 + 0.12 * i, 0.4)
+    return mix((a, 1), (rms1(bp(c, 900, 4500)) * swell(len(c), [(0, 0), (0.1, 1), (0.4, 0)]), 0.16, 0.05))
+
+
+@takes('Charge@B', -25, 4, top=7000, low=120)
+def _(i):
+    """An old meter counting: a relay ticks, a breath of buzz behind it."""
+    k = decay(cut((S1 + 'switch_01.ogg', S1 + 'switch_02.ogg', MECH + 'lightclunk1.wav', S1 + 'switch_01.ogg')[i], length=0.09, speed=(0.8, 0.85, 0.95, 0.72)[i]), 0.02)
+    b = hum(i, 0.16, 1500)
+    return mix((lp(k, 4000), 1), (unit(b) * swell(len(b), [(0, 0), (0.02, 1), (0.16, 0)]), 0.4, 0.01))
+
+
+@takes('Charge', -25, 4, top=9000, low=150)
+def _(i):
+    """Static: small dry sparks only."""
+    c = piece(MISC + 'ElectricSpark.ogg', 0.15 * i, 0.3, 0.85)
+    return lp(c * swell(len(c), [(0, 1), (0.12, 0.6), (0.3, 0)]), 5000)
+
+
+# --- things that fall, hit and break
+
+@takes('Clunk', -16, 4, top=7000)
+def _(i):
+    a = cut((S1 + 'metal_09.ogg', HIT + 'metal_hit_04.ogg', S1 + 'metal_03.ogg', WS + 'thuds.wav')[i], length=0.4, speed=(0.9, 0.85, 1.0, 1.0)[i])
+    b = cut((S2 + 'hit_01.ogg', HIT + 'hit_08.ogg', S2 + 'hit_02.ogg', S2 + 'hit_01.ogg')[i], length=0.3)
+    return mix((decay(a, 0.12), 1), (decay(b, 0.07), 0.7), (decay(cut(MECH + 'rattle1.wav', at=0.05 * i, length=0.2), 0.06), 0.14, 0.05))
+
+
+@takes('Bang', -10.5, 3, top=8000, low=38)
+def _(i):
+    a = cut((S1 + 'slam_02.ogg', S1 + 'slam_07.ogg', S1 + 'slam_06.ogg')[i], speed=0.75)
+    b = cut(HIT + 'metal_hit_02.ogg', speed=(0.6, 0.7, 0.55)[i])
+    c = cut((HIT + 'metal_falling_01.ogg', HIT + 'metal_falling_02.ogg', HIT + 'falling_05.ogg')[i], speed=0.75)
+    d = lp(cut(MISC + 'HeavyHit.ogg', speed=0.8), 300)
+    return room(mix((a, 1), (b, 0.6), (c, 0.3, 0.09), (d, 0.8)), 0.6, 0.18, 2200, 50 + i)
+
+
+@takes('Zap', -14, 3, top=10000, low=60)
+def _(i):
+    a = piece(MISC + 'ElectricSpark.ogg', (0.0, 0.25, 0.5)[i], 0.7, (0.95, 1.05, 0.85)[i])
+    b = cut(SPARK, length=0.3, speed=(0.6, 0.75, 0.5)[i])
+    c = decay(lp(cut(ELE + 'hit.wav', length=0.6, speed=0.8), 500), 0.12)
+    return dip(mix((a * swell(len(a), [(0, 1), (0.12, 0.8), (0.35, 0.25), (0.7, 0)]), 0.9), (decay(b, 0.08), 0.8), (c, 0.6)), 4000, 0.3)
+
+
+@takes('Shatter', -14, 3, top=11000, low=50)
+def _(i):
+    a = cut(HIT + ('breaking_01.ogg', 'breaking_03.ogg', 'breaking_02.ogg')[i], speed=0.85)
+    b = cut(HIT + ('falling_04.ogg', 'falling_01.ogg', 'falling_05.ogg')[i], speed=0.95)
+    g = cut(HIT + ('glass_breaking_01.ogg', 'glass_breaking_06.ogg', 'glass_breaking_04.ogg')[i], speed=0.75)
+    return dip(mix((a, 1), (lp(g, 7000), 0.35, 0.015), (b, 0.45, 0.11), (decay(lp(cut(S1 + 'slam_02.ogg', length=0.3), 700), 0.09), 0.9)), 4500, 0.3)
+
+
+@takes('Pop', -17, 2, top=9000, low=90)
+def _(i):
+    return mix((cut(S1 + ('plop_01.ogg', 'plop_02.ogg')[i], length=0.12, speed=0.9), 1), (decay(cut(BOTTLE + 'bottle-open-02.flac', length=0.15), 0.05), 0.5))
+
+
+@takes('BulbDie', -19, 2, top=11000, low=100)
+def _(i):
+    """A lamp goes: the filament, the glass, and what is left in the wire."""
+    a = decay(cut(S1 + ('glass_02.ogg', 'glass_01.ogg')[i], length=0.25, speed=1.2), 0.05)
+    b = decay(cut(SPARK, length=0.2, speed=0.8), 0.05)
+    c = fade(piece('electric-buzz/buzz_0.ogg', 0.2, 0.3, 0.7), 0.01, 0.2)
+    return mix((a, 0.6), (b, 0.8), (decay(cut(MECH + 'lightclunk1.wav', length=0.1, speed=0.8), 0.04), 0.7), (c, 0.2, 0.03))
+
+
+@sfx('Delivery', -14, top=7000, low=40)
+def _():
+    air = piece(S2 + 'air_02.ogg', 0, 0.8, 0.8)
+    return room(mix((cut(S1 + 'slam_01.ogg', speed=0.7), 1), (lp(cut(MISC + 'HeavyHit.ogg', speed=0.7), 250), 0.8), (cut(WS + 'metal clatter.wav', length=0.7, speed=0.8), 0.25, 0.08), (fade(air, 0.05, 0.4), 0.18, 0.25)), 0.5, 0.18, 1800)
+
+
+# --- the ship
+
+@sfx('Alarm', -15.5, top=5000, low=150)
+def _():
+    """The ship's klaxon: one bark, played over and over."""
+    b = piece('electric-buzz/buzz_0.ogg', 0.15, 0.42, 1.9)
+    h = cut('car-sound-effects-pack-low-quality/x/Car_Horn.ogg', speed=0.62, length=0.42)
+    y = mix((unit(h), 1), (lp(b, 2600), 0.4))
+    n = len(y)
+    return room(speaker(y * swell(n, [(0, 0), (0.03, 1), (n / SR - 0.09, 0.85), (n / SR, 0)]), 260, 3600, 2.2), 0.45, 0.22, 2400)
+
+
+@sfx('Rumble', -13.5, top=2500, low=30)
+def _():
+    a = piece('underwater-or-space-engine-rumble/deep_rumble.ogg', 3, 3.2, 1.3)
+    b = piece('underwater-or-space-engine-rumble/underwater_or_space_engine_0.ogg', 5, 3.2, 1.5)
+    r = lp(cut(WS + 'metal clatter.wav', speed=0.45), 1600)
+    y = mix((rms1(a), 0.6), (rms1(b), 1), (rms1(fade(piece(MISC + 'DraggingMetallicObject.ogg', 0.4, 2.6, 0.7), 0.4, 0.8)), 0.25, 0.2), (unit(r), 0.7, 0.25))
+    return y * swell(len(y), [(0, 0), (0.25, 1), (1.4, 0.75), (len(y) / SR, 0)])
+
+
+@sfx('DoorMove', -17, top=7500, low=50)
+def _():
+    """A powered steel door: it lets go, runs on its rail and hits the stop."""
+    motor = piece(WS + 'drill long.wav', 1.0, 0.95, 0.42)
+    slide = piece(WS + 'dragging metal.wav', 2.2, 0.95, 1.1)
+    hiss = piece(S2 + 'air_01.ogg', 0, 0.45, 0.9)
+    return mix((cut(LOCK + 'UnlockDoor.wav', speed=0.75), 0.6), (fade(hiss, 0.01, 0.25), 0.25, 0.03), (fade(lp(motor, 1800), 0.12, 0.1), 0.35, 0.1),
+               (fade(slide, 0.1, 0.08), 0.5, 0.1), (cut(S1 + 'slam_03.ogg', speed=0.85), 1, 1.02))
+
+
+@sfx('ShipHum', -26, True, 1800, 38)
+def _():
+    a = loop(piece('underwater-or-space-engine-rumble/underwater_or_space_engine_0.ogg', 1, 14, 1.0), 12, 1.2)
+    b = home('airconditioner01.wav', 3, 12, 45, 1500, 1.0, 1.2)
+    m = min(len(a), len(b))
+    return rms1(a[:m]) + 0.7 * rms1(b[:m])
+
+
+@sfx('AmbientBed', -27, True, 2600, 36)
+def _():
+    """An empty building at night: ducts, distance, nothing you could name."""
+    a = home('airconditioner02.wav', 1, 20, 40, 700, 0.8, 1.8)
+    b = loop(rate(lp(raw(S2 + 'loop_ambient_04.ogg'), 1500), 0.42), 20, 2.0)
+    w = loop(rate(bp(raw('sound-effect-large-fan-loop/sfx_zonec_largefanloop.wav')[:int(16 * SR)], 90, 1800), 0.62), 20, 2.0)
+    m = min(len(a), len(b), len(w))
+    slow = 0.75 + 0.25 * np.sin(2 * np.pi * np.arange(m) / m * 3)
+    return rms1(a[:m]) + 0.3 * rms1(b[:m]) * slow + 0.45 * rms1(w[:m]) * (1.5 - slow)
+
+
+@sfx('TelekinesisLoop', -25, True, 2600, 60)
+def _():
+    """Something held in the nose: skin under strain, a faint current."""
+    b = np.tile(loop(rate(lp(raw('electric-buzz/buzz_0.ogg')[int(0.15 * SR):int(0.95 * SR)], 1800), 0.5), 1.0, 0.3, 0.1), 5)
+    s = home('hepafilter01.wav', 9, len(b) / SR, 120, 1400, 0.6)
+    m = min(len(b), len(s))
+    return 0.35 * rms1(b[:m]) + rms1(s[:m]) * (0.8 + 0.2 * np.sin(2 * np.pi * np.arange(m) / m * 4))
+
+
+@sfx('TransmitterFull', -14, top=7500, low=60)
+def _():
+    """Full: a breaker goes home, the coils spin up, and the old station bell rings twice."""
+    up = piece(HOME + 'computerfans01.wav', 1, 2.2)
+    up = rate(lp(up, 2500), 0.6 + 1.6 * np.linspace(0, 1, len(up)) ** 1.5)
+    b = cut('bell-dingschimes/bell_ding1.wav', length=1.8, speed=0.9)
+    c = cut('bell-dingschimes/bell_ding4.wav', length=2.1, speed=0.9)
+    y = speaker(mix((b, 1), (c, 0.9, 0.62)), 260, 5200, 1.4)
+    return room(mix((cut('sfx-circuit-breaker/x/switch on.wav', length=0.4, speed=0.8), 0.8), (decay(lp(cut(S1 + 'slam_02.ogg', speed=0.8), 900), 0.15), 0.5),
+                    (fade(up, 0.2, 0.4), 0.22, 0.05), (y, 0.75, 0.32)), 0.9, 0.3, 2600)
+
+
+# --- doors
+
+@takes('DoorLatch', -21, 3, top=9000, low=90)
+def _(i):
+    return cut((LOCK + 'DoorLock.wav', LOCK + 'UnlockDoor.wav', LOCK + 'DoorOpen.wav')[i], length=0.3, speed=(0.85, 0.9, 0.85)[i])
+
+
+@takes('DoorThud', -16, 4, top=7000)
+def _(i):
+    a = cut((SHUT % 1, SHUT % 2, SHUT % 3, VAR + 'door_close.wav')[i], length=0.5, speed=(0.8, 0.85, 0.8, 0.9)[i])
+    b = cut(S1 + ('door_close_03.ogg', 'door_close_04.ogg', 'door_close_01.ogg', 'door_close_03.ogg')[i], length=0.4, speed=0.85)
+    return room(mix((lp(a, 5000), 0.6), (b, 1)), 0.25, 0.12, 1500, 60 + i)
+
+
+@takes('DoorCreak', -19, 3, top=6000, low=110)
+def _(i):
+    a = (cut(VAR + 'door_creak_open.wav', speed=0.72), cut(VAR + 'floor_creak2.wav', speed=0.8), cut(VAR + 'door_creak_close.wav', speed=0.62))[i]
+    return room(fade(a, 0.04, 0.25), 0.5, 0.2, 1800, 70 + i)
+
+
+# --- the mole
+
+@takes('Jump@C', -21, 3, top=5000, low=60)
+def _(i):
+    """Pushing off: feet leave the floor, fur and air. Dry, nothing wet and no spring."""
+    push = foot((0, 3, 5)[i], 170, 0.8, 0.7, 2200)
+    c = bp(cut(STEP + 'step_cloth%d.ogg' % (i + 1), length=0.25, speed=0.65), 250, 3000)
+    air = lp(cut(MISC + 'Swish.ogg', length=0.3, speed=(0.62, 0.68, 0.58)[i]), 1600)
+    return mix((push, 1), (unit(c), 0.55, 0.03), (fade(air, 0.04, 0.15), 0.22, 0.04))
+
+
+@takes('Jump@B', -21, 3, top=4500, low=90)
+def _(i):
+    """The effort: a short puff through the nose over the push."""
+    n = int(0.24 * SR)
+    puff = bp(cut(CR1 + 'breath.ogg', length=0.24, speed=(0.8, 0.88, 0.74)[i]), 300, 2600) * swell(n, [(0, 0), (0.03, 1), (0.24, 0)])[:n]
+    return mix((unit(puff), 0.6, 0.02), (foot((1, 4, 2)[i], 160, 0.8, 0.6, 1600), 1))
+
+
+@takes('Jump', -22, 3, top=3000, low=50)
+def _(i):
+    """Hardly there: just the push."""
+    return foot((2, 0, 4)[i], 150, 1, 0.6, 1300)
+
+
+@takes('Land@B', -17, 3, top=4500)
+def _(i):
+    """Two bare feet and then the weight of a plump body. Dry."""
+    a, b = foot((0, 3, 5)[i], 200, 1, 0.5, 2000), foot((5, 1, 2)[i], 190, 1, 0.5, 1800)
+    body = decay(lp(cut(HIT + 'hit_07.ogg', length=0.3, speed=(0.7, 0.64, 0.76)[i]), 160), 0.09)
+    c = bp(cut(STEP + 'step_cloth%d.ogg' % (3 - i), length=0.25, speed=0.7), 250, 2600)
+    return room(mix((a, 1), (b, 0.8, (0.028, 0.036, 0.022)[i]), (body, 0.8, 0.03), (unit(c), 0.35, 0.05)), 0.15, 0.08, 1500, 40 + i)
+
+
+@takes('Land', -16.5, 3, top=6000)
+def _(i):
+    """Heavier: the floor gives and what is lying about rattles."""
+    a = decay(lp(cut(CR2 + 'stomp_01.ogg', length=0.35, speed=(0.8, 0.86, 0.75)[i]), 260), 0.1)
+    w = decay(bp(cut(MW + ('wood_hit_08.ogg', 'wood_hit_09.ogg', 'wood_hit_08.ogg')[i], length=0.3, speed=(0.6, 0.65, 0.55)[i]), 150, 1500), 0.06)
+    r = decay(cut(MECH + 'rattle1.wav', at=0.06 * i, length=0.22), 0.07)
+    return mix((a, 1), (w, 0.5, 0.004), (lp(r, 3500), 0.12, 0.04))
+
+
+@takes('Land@C', -19, 3, top=2600)
+def _(i):
+    """Soft: one low, padded thump."""
+    return mix((decay(lp(cut(HIT + 'hit_02.ogg', length=0.25, speed=(0.8, 0.85, 0.76)[i]), 220), 0.06), 1), (foot((1, 4, 0)[i], 140, 0.6, 0.6, 1000), 0.7, 0.01))
+
+
+@takes('PlayerHurt', -15.5, 3, top=7000, low=70)
+def _(i):
+    a = cut(RAT + ('Pain.flac', 'Attack.flac', 'Pain.flac')[i], speed=(0.46, 0.42, 0.38)[i])
+    t = decay(lp(cut((HIT + 'hit_08.ogg', S2 + 'hit_01.ogg', HIT + 'hit_03.ogg')[i], length=0.25, speed=0.9), 1800), 0.06)
+    return mix((dip(lp(a, 5000), 2600, 0.35), 0.8, 0.03), (t, 1), (lp(cut(SPLAT % 8, length=0.25), 3000), 0.3, 0.01))
+
+
+@sfx('PlayerDeath', -14, top=6500, low=45)
+def _():
+    a = lp(cut(RAT + 'Death.flac', speed=0.4), 4200)
+    fall = mix((lp(cut(CR2 + 'stomp_01.ogg', speed=0.85), 300), 1), (lp(cut(SPLAT % 4, length=0.7, speed=0.85), 2800), 0.7, 0.02))
+    out = fade(rate(bp(raw(GHOST)[int(1.0 * SR):int(3.2 * SR)], 180, 1400), 1.6), 0.05, 0.7)
+    return room(mix((a, 0.8), (fall, 1, 0.62), (unit(out), 0.22, 1.0)), 0.5, 0.15, 1600)
+
+
+@sfx('Revive', -16, top=7000, low=60)
+def _():
+    """The current, a thump, and the first breath."""
+    z = piece(MISC + 'ElectricSpark.ogg', 0, 0.35)
+    h = lp(rate(raw('heartbeat-single-sound/heartbeat.mp3_.flac')[int(0.1 * SR):int(0.95 * SR)], 1.0), 260)
+    br = rate(bp(raw(GHOST)[int(0.25 * SR):int(1.9 * SR)], 200, 2400), 2.1)
+    br = br * swell(len(br), [(0, 0), (0.12, 0.35), (len(br) / SR * 0.8, 1), (len(br) / SR, 0)])
+    return mix((fade(z, 0.002, 0.2), 0.7), (decay(lp(cut(HIT + 'hit_07.ogg'), 400), 0.08), 1), (unit(h), 0.6, 0.3), (unit(br), 0.5, 0.5))
+
+
+# --- creatures without a voice of their own, and what they do
+
+@takes('MonsterNotice', -14.5, 2, top=6500, low=60)
+def _(i):
+    a = cut(CR2 + ('monster_20.ogg', 'monster_12.ogg')[i], speed=(0.8, 0.65)[i])
+    b = cut(MECH + ('rattle1.wav', 'clank1.wav')[i], speed=0.8)
+    c = piece(MISC + 'ElectricSpark.ogg', 0.3, 0.4, 0.8)
+    return mix((lp(a, 3000), 1), (b, 0.3), (fade(c, 0.02, 0.2), 0.3, 0.05))
+
+
+@takes('MonsterLunge', -13, 2, top=7000, low=50)
+def _(i):
+    a = cut((CR2 + 'roar_04.ogg', CR1 + 'roar_03.ogg')[i], speed=(0.95, 0.7)[i])
+    b = cut(HIT + 'metal_hit_06.ogg', speed=0.7)
+    return mix((lp(a, 3500), 1), (b, 0.35, 0.02), (cut(MISC + 'Swish.ogg', speed=0.7), 0.4))
+
+
+@takes('MonsterHit', -13, 3, top=6500, low=45)
+def _(i):
+    a = lp(cut((S1 + 'slam_03.ogg', S1 + 'slam_04.ogg', HIT + 'hit_06.ogg')[i], speed=0.9), 2500)
+    b = lp(cut(SPLAT % (3, 8, 2)[i], length=0.35), 3800)
+    return mix((a, 1), (b, 0.5, 0.005), (decay(cut(HIT + 'metal_hit_04.ogg'), 0.06), 0.3))
+
+
+@takes('Stun', -16, 2, top=8000, low=60)
+def _(i):
+    """Current running through a machine that cannot move."""
+    b = piece('electric-buzz/buzz_0.ogg', 0.1, 0.8, 0.62 + 0.1 * i)
+    n = len(b)
+    b = b * swell(n, [(0, 1), (0.25, 0.8), (n / SR, 0)]) * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * (13 + 4 * i) * np.arange(n) / SR)))
+    return mix((lp(b, 4000), 0.8), (piece(MISC + 'ElectricSpark.ogg', 0.4 * i, 0.4), 0.6), (cut(MECH + 'rattle1.wav', length=0.5, speed=1.1), 0.35, 0.05))
+
+
+@sfx('ClockAlarm', -14, True, 9000, 300)
+def _():
+    """The two bells of an old alarm clock."""
+    x = raw('doorbell-ring/doorbell-old-tring.ogg')[int(0.35 * SR):int(1.95 * SR)]
+    t = np.tile(loop(rate(x, 0.88), 1.2, 0.25, 0.1), 2)
+    k = np.tile(loop(raw(MECH + 'rattle1.wav')[:int(0.6 * SR)], 0.3, 0.1), 12)[:len(t)]
+    k = np.r_[k, np.zeros(len(t) - len(k))]
+    return dip(rms1(t), 4500, 0.35) + 0.18 * rms1(k)
+
+
+@sfx('ClockTick', -24, top=7000, low=150)
+def _():
+    return mix((cut('tick-and-tock/tick.wav', length=0.1, speed=0.9), 1), (decay(cut(MW + 'wood_hit_05.ogg', length=0.08, speed=1.3), 0.02), 0.4))
+
+
+@takes('BellHit', -17, 2, top=8000, low=200)
+def _(i):
+    """One stroke of the alarm clock's hammer."""
+    return mix((decay(cut(S1 + 'bell_01.ogg', length=0.4, speed=(0.9, 0.93)[i]), 0.12), 1), (cut('tick-and-tock/tick.wav', length=0.1, speed=0.8), 0.7))
+
+
+@takes('Swish', -20, 2, top=6500, low=150)
+def _(i):
+    """Something flat swung hard through the air."""
+    return fade(lp(cut(MISC + 'Swish.ogg', length=0.32, speed=(0.8, 0.9)[i]), 4500), 0.01, 0.1)
+
+
+@takes('SpiderDaze', -18, 2, top=8000, low=200)
+def _(i):
+    """Knocked silly: the bells are touched, the spring runs off."""
+    return mix((decay(cut(S1 + 'bell_01.ogg', length=0.8, speed=(0.85, 0.95)[i]), 0.2), 0.5), (lp(cut('spring-sounds/x/door springs/door spring - Region #5.wav', speed=1.2), 4000), 0.7, 0.03))
+
+
+@sfx('Gust', -13, top=5500, low=60)
+def _():
+    """The fan at full blast."""
+    a = rms1(home('industrialblower01.wav', 3, 1.7, 60, 1600, 1.2)) + 0.8 * rms1(home('kitchenstovefan01.wav', 6, 1.7, 200, 4500, 1.1))
+    return unit(a) * swell(len(a), [(0, 0), (0.12, 1), (0.8, 0.8), (1.7, 0)])
+
+
+@takes('WebSpit', -20, 2, top=8000, low=150)
+def _(i):
+    return mix((lp(cut(MORE + 'Velcro/Velcro_0%d.wav' % (i + 2), length=0.35, speed=0.8), 5000), 0.6), (lp(cut(CR1 + 'spit_0%d.ogg' % (i + 1), speed=0.8), 4000), 0.8))
+
+
+@takes('WebTear', -20, 2, top=7500, low=150)
+def _(i):
+    return lp(cut(MORE + 'Velcro/Velcro_0%d.wav' % (3 - i), length=0.45, speed=0.6), 4500)
+
+
+# --- noises in the dark
+
+@takes('StingerMetal', -16, 2, top=4000, low=50)
+def _(i):
+    a = (piece(MISC + 'DraggingMetallicObject.ogg', 0.6, 1.7, 0.5), piece(WS + 'dragging metal.wav', 5.0, 1.8, 0.45))[i]
+    b = lp(cut(S1 + ('metal_12.ogg', 'metal_08.ogg')[i], speed=0.55), 2200)
+    return room(mix((fade(lp(a, 2200), 0.25, 0.7), 0.6), (b, 1, (0.0, 1.1)[i])), 1.6, 0.6, 1500, 80 + i)
+
+
+@takes('StingerStatic', -17, 2, top=6000, low=200)
+def _(i):
+    n = piece(STATIC, 14 + 9 * i, 1.3, 0.9)
+    m = len(n)
+    gate = np.repeat(np.random.default_rng(90 + i).choice([0.12, 0.5, 1.0], int(m / SR / 0.045) + 1), int(0.045 * SR))[:m]
+    gate = lp(gate, 90)
+    c = piece(MISC + 'ElectricSpark.ogg', 0.2 + 0.3 * i, 0.9, 0.9)
+    return speaker(mix((n * gate * swell(m, [(0, 1), (0.8, 0.8), (m / SR, 0)]), 1), (fade(c, 0.01, 0.4), 0.5)), 300, 4800, 1.8)
+
+
+@takes('StingerScrape', -17, 2, top=5000, low=80)
+def _(i):
+    a = (piece(WS + 'quiet scrape.wav', 0.6, 1.8, 0.7), cut(VAR + 'grind_stone.wav', speed=0.6))[i]
+    return room(fade(lp(a, 3200), 0.15, 0.6), 1.3, 0.5, 1700, 84 + i)
+
+
+@takes('StingerBreath', -17, 2, top=3800, low=90)
+def _(i):
+    a = rate(bp(raw(GHOST)[int(0.1 * SR):], 120, 2200), (1.0, 0.82)[i])[:int(2.6 * SR)]
+    return room(fade(a, 0.12, 1.1), 1.1, 0.45, 1400, 87 + i)[:int(3.6 * SR)]
+
+
+# --- money and the gambling machines: brass, springs and bells
+
+@takes('CoinDrop', -20, 5, top=11000, low=250)
+def _(i):
+    return dip(cut(CASH % (8, 20, 28, 30, 17)[i], length=0.3, speed=(0.62, 0.7, 0.58, 0.66, 0.55)[i]), 5500, 0.35, 1.4)
+
+
+@sfx('Purchase', -17, top=10000, low=90)
+def _():
+    """The till: a key, the bell, the drawer, change."""
+    return mix((cut(MECH + 'typewriter.wav', speed=0.8), 0.6), (decay(cut(VAR + 'bell.wav', length=0.9, speed=0.85), 0.22), 0.4, 0.07), (cut(VAR + 'drawer_open.wav', length=0.6, speed=1.2), 0.7, 0.1),
+               (dip(cut(CASH % 18, length=0.7, speed=0.7), 5000, 0.4), 0.45, 0.32))
+
+
+@sfx('LeverPull', -16, top=8000, low=60)
+def _():
+    r = piece(WS + 'ratchet2.wav', 0.3, 0.32, 0.5)
+    return mix((cut(MECH + 'mechanical2.wav', speed=0.8), 0.8), (lp(r, 5000), 0.25, 0.04), (decay(cut(S1 + 'slam_05.ogg', speed=0.9), 0.1), 0.8, 0.3), (lp(cut('spring-sounds/x/door springs/door spring - Region #5.wav', speed=1.0), 3500), 0.3, 0.36))
+
+
+@sfx('ReelSpin', -21, top=7000, low=90)
+def _():
+    """Three drums on one shaft, running down."""
+    k = decay(lp(cut(MECH + 'typewriter.wav', length=0.06, speed=0.8), 5000), 0.015)
+    parts, t, j = [], 0.0, 0
+    while t < 1.9:
+        parts.append((k, 0.5 + 0.2 * ((j * 7) % 3), t))
+        t += 0.028 + 0.012 * t
+        j += 1
+    m = lp(piece(MISC + 'Motor.ogg', 2, 1.9, 1.2), 1500)
+    return mix(*parts, (fade(m, 0.08, 0.7), 0.35))
+
+
+@takes('ReelStop', -16.5, 3, top=7500, low=70)
+def _(i):
+    return mix((decay(cut((WS + 'wood clap.wav', WS + 'wood clap 2.wav', WS + 'wood clatter.wav')[i], speed=0.85), 0.07), 0.7), (decay(cut(MECH + 'lightclunk%d.wav' % (1 + i % 2), speed=0.8), 0.06), 0.7, 0.004), (decay(lp(cut(S1 + 'slam_04.ogg'), 500), 0.06), 0.6))
+
+
+@takes('WheelTick', -21, 3, top=8000, low=200)
+def _(i):
+    """A leather flap against a brass pin."""
+    return mix((decay(cut(MW + 'wood_misc_0%d.ogg' % (6, 7, 8)[i], length=0.08, speed=1.1), 0.02), 1), (decay(cut(MW + 'metal_hit_01.ogg', length=0.08, speed=1.1), 0.015), 0.3, 0.001))
+
+
+@takes('PinTick', -22, 4, top=11000, low=400)
+def _(i):
+    """A steel ball on a nail."""
+    return dip(decay(cut(HIT + ('metal_hit_01.ogg', 'metal_falling_04.ogg', 'metal_hit_01.ogg', 'metal_falling_05.ogg')[i], length=0.12, speed=(0.8, 0.75, 0.7, 0.85)[i]), 0.03), 5000, 0.3)
+
+
+@sfx('CapsuleDrop', -17, top=7500, low=80)
+def _():
+    p = [cut(MORE + 'Plastic/Plastic_%02d.wav' % k, length=0.12, speed=0.75) for k in (2, 7, 11)]
+    return mix((decay(cut(MECH + 'mechanical1.wav', length=0.25, speed=0.85), 0.08), 0.6), *[(decay(q, 0.04), g, t) for q, g, t in zip(p, (1, 0.7, 0.45), (0.1, 0.26, 0.36))])
+
+
+@takes('CrankNotch', -18, 3, top=7500, low=90)
+def _(i):
+    return mix((decay(cut(MECH + ('lightclunk1.wav', 'lightclunk2.wav', 'mechanical2.wav')[i], length=0.16, speed=0.75), 0.05), 1), (decay(cut(PRESS + 'metal_button_press1.wav', speed=0.8), 0.05), 0.6))
+
+
+@sfx('WinSmall', -17, top=9000, low=150)
+def _():
+    b = cut(VAR + 'bell.wav', length=0.8, speed=0.8)
+    return mix((decay(b, 0.2), 0.5), (decay(b, 0.25), 0.5, 0.16), (dip(cut(CASH % 18, length=0.8, speed=0.7), 5000, 0.4), 0.5, 0.2))
+
+
+@sfx('WinBig', -14, top=9000, low=80)
+def _():
+    """The bell on top of the machine, hammered for three seconds."""
+    x = raw('doorbell-ring/doorbell-old-tring.ogg')[int(0.35 * SR):int(1.95 * SR)]
+    r = np.tile(loop(rate(x, 0.7), 1.2, 0.25, 0.1), 3)[:int(3.2 * SR)]
+    coins = [(dip(cut(CASH % (18, 31, 36, 20)[k % 4], length=0.7, speed=0.62 + 0.05 * (k % 3)), 5000, 0.4), 0.45, 0.35 + 0.27 * k) for k in range(10)]
+    return dip(mix((unit(r) * swell(len(r), [(0, 0), (0.02, 1), (2.3, 0.8), (3.2, 0)]), 0.45), (cut('bell-dingschimes/bell_ding1.wav', length=2, speed=1.2), 0.7), *coins), 4500, 0.3)
+
+
+@sfx('LoseBet', -19, top=5000, low=60)
+def _():
+    """Nothing: the works fall back and stop."""
+    return mix((decay(lp(cut(WS + 'wood clatter.wav', speed=0.65), 2500), 0.12), 0.8), (decay(lp(cut(S1 + 'slam_04.ogg', speed=0.75), 700), 0.1), 1, 0.12))
+
+
+@sfx('DecoySong', -18, True, 4200, 200)
+def _():
+    """A music box on a worn cassette."""
+    y = wow(loop(raw('4-music-box-tracks/x/musicbox1_spooky_waltz.ogg')[:int(30 * SR)], 14, 0.25, 3), 0.006, 0.55, 0.002)
+    y = speaker(y, 260, 3600, 1.7)
+    h = loop(bp(raw(STATIC)[int(4 * SR):int(22 * SR)], 900, 4000), len(y) / SR, 0.4)
+    m = min(len(y), len(h))
+    y = rms1(y[:m]) + 0.05 * rms1(h[:m])
+    return loop(np.r_[y, y[:int(0.3 * SR)]], m / SR - 0.02, 0.2)
+
+
+# What was cut at 2 to 4 kHz in v0.27 sounded as if it came from under a blanket: these are opened up when they are made.
+BRIGHT = {'FootstepConcrete', 'FootstepMetal', 'StepJangpan', 'StepTatami', 'StepTile', 'StepWood', 'StepCarpet', 'StepTv', 'StepFan', 'StepSpider', 'StepStrip',
+          'StepKettle', 'NoticeTv', 'NoticeFan', 'NoticeSpider', 'NoticeBlanket', 'AttackTv', 'AttackFan', 'AttackSpider', 'HitTv', 'HitFan', 'HitSpider', 'Slosh', 'Gulp', 'NosePop',
+          'NoseGrip', 'Splat', 'Spark', 'KettleBoil', 'MicrowaveHum', 'MicrowaveDing', 'WasherRumble', 'FanWhirr', 'DryerBlow', 'VacuumRoar', 'ToiletFlush', 'CarAlarm', 'GateMotor',
+          'BreakerThrow', 'VoltageRise', 'Coins', 'Paper', 'PuddleBuzz', 'PlugIn', 'StripDrain'}
+
+
 # ---------------------------------------------------------------- measuring and writing
 
 def measure(x, looped):
@@ -777,17 +1318,25 @@ def start(src, out, b, index):
     SRC, OUT = src, (out, b, index)
 
 
+def cutoff(x, f):
+    return sosfilt(butter(2, f, 'low', fs=SR, output='sos'), x)
+
+
 def make(name):
+    global AIR
     fn, lufs, looped, top, low = RECIPES[name]
+    AIR = 1.0
+    if re.split('[_@]', name)[0] in BRIGHT:
+        top, AIR = min(top * 1.8, 12000), 1.8
     out, other_out, index = OUT
     b = '@' in name
     used.clear()
     try:
         x = fn()
         if looped:   # filtered over the seam: two rounds, the second is kept
-            x = level(hp(lp(np.tile(x, 2), top), low)[len(x):], lufs)
+            x = level(hp(cutoff(np.tile(x, 2), top), low)[len(x):], lufs)
         else:
-            x = level(fade(hp(lp(np.r_[x, np.zeros(200)], top), low), 0.002, 0.03), lufs)
+            x = level(fade(hp(cutoff(np.r_[x, np.zeros(200)], top), low), 0.002, 0.03), lufs)
     except Exception as e:
         return f'FAILED {name}: {e!r}', None
     m = measure(x, looped)

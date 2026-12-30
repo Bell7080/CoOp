@@ -63,14 +63,14 @@ namespace CoOpHorror.Gameplay
             for(var i=0;i<VoiceCount;i++)if(!voices[i].isPlaying){slot=i;break;}
             if(slot<0)
             {
-                if(IsStep(sound)||sound==ProtoSound.Pop)return;
+                if(IsSmall(sound))return;
                 slot=0;for(var i=1;i<VoiceCount;i++)if(ends[i]<ends[slot])slot=i;
             }
             var source=voices[slot];source.Stop();source.transform.position=position;
             var stinger=index>=(int)ProtoSound.StingerMetal&&index<=(int)ProtoSound.StingerBreath;
             var creature=index>=(int)ProtoSound.MonsterNotice&&index<=(int)ProtoSound.MonsterHit;
             source.minDistance=stinger?6f:creature?3.5f:1.5f;
-            source.clip=clip;source.pitch=Mathf.Clamp(pitch,0.55f,1.7f);var global=Everywhere(sound); // the quest-complete chime is heard by everyone, everywhere
+            source.clip=clip;source.pitch=Mathf.Clamp(IsTuned(sound)?pitch:pitch*Random.Range(0.96f,1.04f),0.55f,1.7f);var global=Everywhere(sound); // the quest-complete chime is heard by everyone, everywhere
             source.spatialBlend=global||distance<0.65f?0f:1f;
             source.volume=Mathf.Clamp01(volume)*0.68f;
             filters[slot].cutoffFrequency=22000f;
@@ -83,6 +83,11 @@ namespace CoOpHorror.Gameplay
         }
         private static bool IsStep(ProtoSound s)=>s is ProtoSound.FootstepConcrete or ProtoSound.FootstepMetal or ProtoSound.StepJangpan or ProtoSound.StepTatami
             or ProtoSound.StepTile or ProtoSound.StepWood or ProtoSound.StepCarpet;
+        // The first to go when every voice is taken.
+        private static bool IsSmall(ProtoSound s)=>IsStep(s)||s is ProtoSound.Pop or ProtoSound.ClockTick or ProtoSound.CoinDrop or ProtoSound.PinTick or ProtoSound.WheelTick;
+        // A note that would sound wrong a shade higher or lower. Everything else never sounds quite the same twice.
+        private static bool IsTuned(ProtoSound s)=>s is ProtoSound.Beep or ProtoSound.ToyBeep or ProtoSound.BellHit or ProtoSound.Alarm or ProtoSound.ClockAlarm
+            or ProtoSound.TransmitterFull or ProtoSound.TransmitterBoom or ProtoSound.WinSmall or ProtoSound.WinBig or ProtoSound.MicrowaveDing or ProtoSound.KettleWhistle;
         private void Loop(int index,float level,Vector3 position)
         {
             var source=loops[index]; source.transform.position=position;

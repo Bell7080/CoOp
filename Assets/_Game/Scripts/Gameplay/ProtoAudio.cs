@@ -19,7 +19,11 @@ namespace CoOpHorror.Gameplay
         AttackTv, AttackFan, AttackSpider, HitTv, HitFan, HitSpider, DoorKnock, BreathIn, BreathOut, PlugIn, StripDrain, BlanketHum,
         StepJangpan, StepTatami, StepTile, StepWood, StepCarpet, Pant, Splat, NoseGrip, CctvSpeaker,
         ToiletFlush, CarAlarm, GateMotor, BreakerThrow, OfficeBroadcast, Coins, Paper,
-        LayerPulse, LayerDread, LayerSurge, TransmitterBoom, HeartBeat
+        LayerPulse, LayerDread, LayerSurge, TransmitterBoom, HeartBeat,
+        // v0.34 (what used to borrow another sound at an odd pitch now has its own)
+        ToyBeep, BulbDie, DoorCreak, Stun, ClockAlarm, ClockTick, BellHit, SpiderDaze, Gust, WebSpit, WebTear, Swish,
+        CoinDrop, Purchase, LeverPull, ReelSpin, ReelStop, WheelTick, PinTick, CapsuleDrop, CrankNotch,
+        WinSmall, WinBig, LoseBet, DecoySong
     }
 
     // Resources/Audio/Sfx holds the v0.27 clips (Docs/Audio/SFX_SOURCES.tsv), one file or takes numbered _1, _2 ...;

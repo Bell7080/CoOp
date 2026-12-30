@@ -188,7 +188,7 @@ namespace CoOpHorror.UI
                 if (clock >= nextTick)
                 {
                     nextTick = clock + Mathf.Lerp(0.34f, 0.07f, t / Stop);
-                    ProtoAudio.PlayPitched(ProtoSound.Beep, cam.transform.position, 1f, Mathf.Lerp(1f, 1.5f, t / Stop));
+                    ProtoAudio.PlayPitched(ProtoSound.BellHit, cam.transform.position, 1f, Mathf.Lerp(0.95f, 1.12f, t / Stop));
                 }
                 var pulse = Mathf.Clamp01((nextTick - clock) / Mathf.Lerp(0.34f, 0.07f, t / Stop));
                 tint.color = new Color(0.8f, 0.05f, 0.02f, 0.3f * pulse);
