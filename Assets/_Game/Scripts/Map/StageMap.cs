@@ -147,6 +147,7 @@ namespace CoOpHorror.Map
             NextNeedsLamps = NextExtra = false;
             BuildLocal();
             ServerSpawnAll();
+            if (Built != null) later.AddRange(Built.Later);
             Required.Value = Built != null ? Built.RequiredWatts : 2500;
             ApplyRequired();
             Generation.Value++;
@@ -259,8 +260,8 @@ namespace CoOpHorror.Map
             return first;
         }
 
-        // again: one the players killed before (StageMap.Respawn).
-        private void SpawnCreature(NetSpawn s, bool again = false)
+        // again: one the players killed before; power: what it had left when it went away (0: all of it).
+        private void SpawnCreature(NetSpawn s, bool again = false, float power = 0f)
         {
             var position = s.Position;
             if (s.Kind == SpawnKind.Creature) position = WalkableStart(position);
@@ -299,6 +300,7 @@ namespace CoOpHorror.Map
                 monster.PoseItem.Value = s.Pose;
                 if (s.Kind == SpawnKind.Creature) monster.StartsDisguised = false;   // (one that hid comes back walking when its spot is taken)
                 monster.CameBack = again;
+                monster.RestFor = s.Rest;
                 creatures.Add((s.Id, monster, s));
                 if (Library.BatteryPrefab != null)
                 {
@@ -310,6 +312,7 @@ namespace CoOpHorror.Map
             if (no == null) { Destroy(go); return; }
             no.Spawn(true);
             spawned.Add(no);
+            if (power > 0f && monster != null) monster.Power.Value = Mathf.Min(power, monster.Power.Value);
         }
 
         // One more creature in the middle of a stage (the building's voltage): somewhere it can walk to the ship from, at
@@ -379,12 +382,15 @@ namespace CoOpHorror.Map
             return (SpecialStage)(1 + random.Next(4));
         }
 
-        private static bool HiddenFromPlayers(Vector3 at, float away)
+        public static bool HiddenFromPlayers(Vector3 at, float away)
         {
             foreach (var p in Player.PlayerHealth.All)
             {
                 if (p == null || !p.IsSpawned || p.IsDead.Value) continue;
                 if ((p.transform.position - at).sqrMagnitude < away * away) return false;
+                var camera = CctvCamera.ServerWatching(p.OwnerClientId);   // (nor on the screen of whoever sits at the cameras)
+                if (camera != null && (camera.transform.position - at).sqrMagnitude < 20f * 20f
+                    && !SkinnedHitboxes.Linecast(camera.transform.position + camera.transform.forward * 0.3f, at + Vector3.up * 1.2f, null, p.transform, out _)) return false;
                 if (!p.TryGetComponent<Player.PlayerInteractor>(out var who)) continue;
                 for (var h = 0.4f; h < 2.1f; h += 0.8f)   // feet, middle, head
                     if (!SkinnedHitboxes.Linecast(who.EyePosition, at + Vector3.up * h, null, p.transform, out _)) return false;
@@ -402,6 +408,9 @@ namespace CoOpHorror.Map
             serverOnly.Clear();
             creatures.Clear();
             fallen.Clear();
+            coming.Clear();
+            leaving.Clear();
+            later.Clear();
         }
 
         // ---------- every peer ----------

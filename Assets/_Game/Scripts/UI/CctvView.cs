@@ -294,6 +294,7 @@ namespace CoOpHorror.UI
                 || (me != null && monitorScreen != null && Vector3.Distance(me.transform.position, monitorScreen.bounds.center) > 4.5f)
                 || (stage != null && stage.IsSpawned && stage.Phase.Value >= StagePhase.Escaped);
             if (me != null) lastHealth = me.Health.Value;
+            if (!forced && !minimapPage && index >= 0 && index < cams.Count) cams[index].LocalWatch(Mathf.Tan(SourceHalfFovH / Mathf.Max(1f, zoom) * Mathf.Deg2Rad));
             var k = Keyboard.current;
             var m = Mouse.current;
             var input = Time.frameCount > enteredFrame + 1 && Application.isFocused;

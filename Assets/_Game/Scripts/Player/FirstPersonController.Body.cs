@@ -123,6 +123,33 @@ namespace CoOpHorror.Player
 
         private static MapPlan CurrentPlan => StageMap.Instance != null ? StageMap.Instance.Plan : null;
 
+        // Owner, every frame while alive. True: locked up in the clock man's case (TempMonster.V36), crouched and held where
+        // its cell is. The capsule is off meanwhile, or it would fight the case it stands in.
+        private bool jailed;
+        private bool UpdateJailed(float dt)
+        {
+            var clock = TempMonster.JailerOf(NetworkObjectId);
+            if (clock == null)
+            {
+                if (jailed) { jailed = false; controller.enabled = true; fallTop = transform.position.y; }
+                return false;
+            }
+            jailed = true;
+            if (Hanging.Value || Climbing) LetGo();
+            if (!Crouched.Value) Crouched.Value = true;
+            if (Flat.Value) Flat.Value = false;
+            if (Lean.Value != 0f) Lean.Value = 0f;
+            if (Panting.Value) Panting.Value = false;
+            ResetJumpGrace();
+            verticalVelocity = 0f;
+            impulse = Vector3.zero;
+            Wish = Vector3.zero;
+            ApplyStance();
+            controller.enabled = false;
+            transform.position = clock.CellPoint;
+            return true;
+        }
+
         // Owner, every frame while alive. True: the body is the ledge's, no walking or falling this frame.
         private bool UpdateLedge(bool push, float dt)
         {

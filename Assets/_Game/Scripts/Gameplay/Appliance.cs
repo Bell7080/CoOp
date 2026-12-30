@@ -170,6 +170,17 @@ namespace CoOpHorror.Gameplay
             return true;
         }
 
+        // Host: the vacuum creature drinks from it (TempMonster.V36): it flares as under a nose, but calls nobody over.
+        public float ServerSuckedDry(float watts)
+        {
+            if (!IsServer || !IsSpawned || IsEmpty || watts <= 0f) return 0f;
+            var taken = Mathf.Min(watts, Power.Value);
+            Power.Value -= taken;
+            lastDrainTime = Time.time;
+            if (!Draining.Value) Draining.Value = true;
+            return taken;
+        }
+
         // Host: the drink is loud and bright. Emits right away when a drink starts, then every NoisePeriod.
         private void ServerDrainSignal()
         {

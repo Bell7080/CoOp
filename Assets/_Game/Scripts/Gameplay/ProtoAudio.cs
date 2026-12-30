@@ -23,7 +23,9 @@ namespace CoOpHorror.Gameplay
         // v0.34 (what used to borrow another sound at an odd pitch now has its own)
         ToyBeep, BulbDie, DoorCreak, Stun, ClockAlarm, ClockTick, BellHit, SpiderDaze, Gust, WebSpit, WebTear, Swish,
         CoinDrop, Purchase, LeverPull, ReelSpin, ReelStop, WheelTick, PinTick, CapsuleDrop, CrankNotch,
-        WinSmall, WinBig, LoseBet, DecoySong
+        WinSmall, WinBig, LoseBet, DecoySong,
+        // v0.36 (synthesised: tools/audio/synth_v36.py)
+        CameraCharge, CameraFlash, ClockChime, ClockManTick
     }
 
     // Resources/Audio/Sfx holds the v0.27 clips (Docs/Audio/SFX_SOURCES.tsv), one file or takes numbered _1, _2 ...;

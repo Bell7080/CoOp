@@ -13,6 +13,10 @@ namespace CoOpHorror.Gameplay
     // living player is in, otherwise any room on the map: it wanders over, it does not know where you are. For
     // the first 45 s of a stage it keeps away from the players. Until the next draw it strolls about its room.
     //
+    // Rest: one that is there from the start stays in its room for a while (CreatureGrades.RestSeconds), until somebody
+    // comes near or something catches its attention. Going away: after three to four minutes up and about, one that has
+    // had nobody near it for half a minute leaves the map and comes in elsewhere later (StageMap.Respawn).
+    //
     // Blackout (the transmitter has fired, until the shop): the TV's screen lights its own way and it sees far in
     // the dark, the fan runs for the ship and searches around its door, the clock spider rings at once and
     // every few seconds after that.
@@ -50,8 +54,40 @@ namespace CoOpHorror.Gameplay
             PatrolDraws = 0;
         }
 
+        public const float RestWakes = 12f, LonelyAt = 20f;    // metres
+        public float RestFor { get; set; }                     // host, set before it spawns
+        public bool Resting => !Blackout && Time.time < restUntil && Time.time - lastPatrol < 0.5f;
+        private float restUntil = -1f, lastPatrol = -10f, leaveAfter = -1f, lonely, lonelyFor;
+
+        // True: it does not go anywhere now (or it is about to be gone).
+        private bool ServerRestOrLeave()
+        {
+            var calledAway = Time.time - lastPatrol > 0.5f;    // it was after something, or stunned
+            lastPatrol = Time.time;
+            if (restUntil < 0f) restUntil = Time.time + RestFor;
+            else if (calledAway) restUntil = 0f;
+            var near = float.MaxValue;
+            foreach (var p in PlayerHealth.All)
+                if (p != null && p.IsSpawned && !p.IsDead.Value) near = Mathf.Min(near, (p.transform.position - transform.position).sqrMagnitude);
+            if (near < RestWakes * RestWakes) restUntil = 0f;
+            if (Resting)
+            {
+                if (agent.hasPath) agent.ResetPath();
+                return true;
+            }
+            if (leaveAfter < 0f)
+            {
+                leaveAfter = Time.time + Random.Range(180f, 240f);
+                lonelyFor = Random.Range(20f, 40f);
+            }
+            lonely = near > LonelyAt * LonelyAt ? lonely + Time.deltaTime : 0f;
+            if (Time.time < leaveAfter || lonely < lonelyFor || Blackout || Loot.Value > 0f) return false;
+            return StageMap.Instance != null && StageMap.HiddenFromPlayers(transform.position, LonelyAt) && StageMap.Instance.ServerLetGo(this);
+        }
+
         private void ServerPatrol()
         {
+            if (ServerRestOrLeave()) return;
             agent.speed = PatrolSpeed * SurgeHaste;
             if (Time.time >= patrolUntil)
             {

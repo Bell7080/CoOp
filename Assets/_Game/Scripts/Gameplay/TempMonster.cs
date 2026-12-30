@@ -8,7 +8,7 @@ using UnityEngine.AI;
 
 namespace CoOpHorror.Gameplay
 {
-    public enum CreatureKind : byte { Generic, TvWalker, FanCrawler, ClockSpider, PowerStrip, BlanketGhost, KettleWalker }
+    public enum CreatureKind : byte { Generic, TvWalker, FanCrawler, ClockSpider, PowerStrip, BlanketGhost, KettleWalker, SnapCamera, MicrowaveWalker, VacuumBeast, ClockMan }
 
     // Active: the usual brain. Stunned: stopped for a moment (TV after a wall hit, fan after its gust, spider
     // after being torn off). Dead: its power (health) drained to nothing. Disguised: the fan sitting on a side
@@ -142,6 +142,7 @@ namespace CoOpHorror.Gameplay
 
         public override void OnDestroy()
         {
+            ShowShaft(false); // (TempMonster.V36)
             All.Remove(this);
             Glowing.Remove(this);
             Noise.Server -= OnNoise;
@@ -212,6 +213,7 @@ namespace CoOpHorror.Gameplay
             // the door it has just pushed open itself: not a sound to look into (it would stand there listening to
             // the leaf swing back against it, and never get through)
             if (kind == NoiseKind.Door && Flat(position - transform.position).sqrMagnitude < OwnDoor * OwnDoor) return;
+            if (kind == NoiseKind.Drain) ServerHearDrain(position); // (vacuum, TempMonster.V36)
             if (siegeUntil > 0f || NewKind) return; // (at the ship's door; the later three follow their own senses)
             ServerEndSearch();
             if (target != null)
@@ -502,11 +504,11 @@ namespace CoOpHorror.Gameplay
             }
         }
 
-        private void Slam(PlayerHealth p, Vector3 offset) => Slam(p, offset, Knockback, KnockUp);
-        private void Slam(PlayerHealth p, Vector3 offset, float away, float up)
+        private void Slam(PlayerHealth p, Vector3 offset, int damage = -1) => Slam(p, offset, Knockback, KnockUp, damage);
+        private void Slam(PlayerHealth p, Vector3 offset, float away, float up, int damage = -1)
         {
             var push = Flat(offset).normalized * away + Vector3.up * up;
-            p.ServerApplyDamage(AttackDamage, push, this);
+            p.ServerApplyDamage(damage >= 0 ? damage : AttackDamage, push, this);
             HitFxRpc(p.OwnerClientId);
             // The hit spills part of the victim's energy tank (less with insulating fur).
             if (p.TryGetComponent<PlayerNose>(out var tank)) tank.ServerLeak(tank.LeakShare);

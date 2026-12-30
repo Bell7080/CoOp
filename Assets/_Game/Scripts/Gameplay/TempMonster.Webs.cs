@@ -34,7 +34,7 @@ namespace CoOpHorror.Gameplay
         {
             if (Kind != CreatureKind.ClockSpider || !IsSpawned) return;
             ServerCheckWebTouches();
-            if (Mode.Value != CreatureMode.Active || Time.time < nextWebAt || ringUntil > 0f) return;
+            if (Mode.Value != CreatureMode.Active || Time.time < nextWebAt || ringUntil > 0f || Resting) return;
             if (surface != Surface.Floor && surface != Surface.Ceiling) return; // (walls: halfway up a climb)
             if (Lunging) return;
             nextWebAt = Time.time + Random.Range(WebEveryMin, WebEveryMax) * (target != null ? 1.6f : 1f);

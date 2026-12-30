@@ -23,6 +23,7 @@ namespace CoOpHorror.Player
 
         // Hidden under furniture the body is pressed flatter, but it keeps its shape.
         private static readonly Vector3 Crouched = new(1.12f, 0.64f, 1.1f);
+        private static readonly Vector3 Boxed = new(0.44f, 0.62f, 0.3f);         // locked up in the clock man's case
         private static readonly Vector3 Flattened = new(1.3f, 0.34f, 1.25f);   // squeezed under a bed (FirstPersonController.Flat)
 
         // Player colours, like the concept art: teal, purple, magenta, orange, sky, lime, yellow, coral.
@@ -180,7 +181,8 @@ namespace CoOpHorror.Player
             smoothedAccel = Vector3.Lerp(smoothedAccel, Vector3.ClampMagnitude(accel, 40f), 1f - Mathf.Exp(-12f * dt));
             var flat = new Vector2(velocity.x, velocity.z).magnitude;
             Vector3 target;
-            if (motor != null && motor.IsSpawned && motor.Crouched.Value) target = motor.Flat.Value ? Flattened : Crouched;
+            if (motor != null && motor.IsSpawned && CoOpHorror.Gameplay.TempMonster.JailerOf(motor.NetworkObjectId) != null) target = Boxed;
+            else if (motor != null && motor.IsSpawned && motor.Crouched.Value) target = motor.Flat.Value ? Flattened : Crouched;
             else
             {
                 // firm jelly: it keeps its shape, only a hint of give

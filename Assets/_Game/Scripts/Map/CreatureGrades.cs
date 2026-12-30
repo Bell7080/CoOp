@@ -3,32 +3,87 @@ using System.Collections.Generic;
 namespace CoOpHorror.Map
 {
     // Creatures come in three grades by size and power: 1 small (1000-1500 W), 2 medium (3000 W), 3 large (5000 W).
-    // The strong ones stay few however many creatures a stage has, and what the voltage lets in later is weaker than
-    // what the stage began with (2026-12-24, 우성: three TV walkers at once made a stage unplayable).
+    // The strong ones stay few however many creatures a stage has (2026-12-24, 우성: three TV walkers at once made a stage unplayable).
     public static class CreatureGrades
     {
         public const string TvId = "tvwalker", FanId = "fancrawler", StripId = "powerstrip";
+        public const string CameraId = "snapcamera", MicrowaveId = "microwavewalker", VacuumId = "vacuumbeast", ClockManId = "clockman";
 
         public static int Of(string id) => id switch
         {
-            TvId => 3,
-            FanId or StripId => 2,
+            TvId or ClockManId => 3,
+            FanId or StripId or MicrowaveId or VacuumId => 2,
             _ => 1,
         };
+
+        // The creatures of a stage, by grade, and how many of them are there from the start (2026-12-30, 우성: so many of
+        // each grade for every stage, the kinds drawn anew every time; spawning after R.E.P.O. and Lethal Company).
+        // As in R.E.P.O. a stage has a fixed set by grade that is decided when it is built, and what is there at the
+        // start rests at first (RestSeconds). As in Lethal Company the others come in one by one while the crew is at
+        // work, on the building's voltage (ArrivesAt), and are heard before they are there (StageMap.Respawn).
+        private static readonly (int small, int medium, int large, int first)[] Stages =
+        {
+            (1, 0, 0, 1),
+            (1, 1, 1, 1),
+            (2, 1, 1, 2),
+            (2, 2, 1, 2),
+            (2, 3, 1, 3),
+            (2, 3, 2, 3),
+            (2, 4, 2, 4),
+        };
+        private static (int small, int medium, int large, int first) Row(int stage) => Stages[UnityEngine.Mathf.Clamp(stage, 1, Stages.Length) - 1];
+        public static (int small, int medium, int large) CountOf(int stage) { var r = Row(stage); return (r.small, r.medium, r.large); }
+        public static int FirstOf(int stage) => Row(stage).first;
+
+        // The grades in the order they come in. Up to stage 4 the large one is the last; later it may be there at once.
+        public static List<int> Order(int stage, System.Random random)
+        {
+            var count = CountOf(stage);
+            var order = new List<int>();
+            for (var g = 0; g < count.small; g++) order.Add(1);
+            for (var g = 0; g < count.medium; g++) order.Add(2);
+            if (stage < LargeAtOnce) MapGenerator.Shuffle(order, random);
+            for (var g = 0; g < count.large; g++) order.Add(3);
+            if (stage >= LargeAtOnce) MapGenerator.Shuffle(order, random);
+            return order;
+        }
+        public const int LargeAtOnce = 5;
+
+        // The voltage at which the index-th of `later` creatures comes in: evenly from 15 to 60, a single one at 30.
+        public static float ArrivesAt(int index, int later) => later <= 1 ? 30f : 15f + 45f * index / (later - 1);
+
+        // How long those there from the start stay where they are, unless somebody comes near or makes a noise. One in
+        // five is up at once.
+        public static float RestSeconds(int stage, System.Random random)
+        {
+            if (random.NextDouble() < 0.2) return 0f;
+            var least = stage switch { <= 1 => 120f, 2 => 100f, 3 => 70f, 4 => 45f, 5 => 30f, 6 => 15f, _ => 0f };
+            return least * (1f + 0.5f * (float)random.NextDouble());
+        }
+
+        // Seconds one that found nobody for a long time stays away before it comes in somewhere else.
+        public static float AwaySeconds(int tier, float roll) => (tier >= 4 ? 30f : tier == 3 ? 45f : 60f) * (1f + 0.5f * roll);
+
+        private static int StrongestOf(int stage) => CountOf(stage) switch { { large: > 0 } => 3, { medium: > 0 } => 2, _ => 1 };
 
         // How many of one kind may be up and about at once.
         public static int Most(string id) => Of(id) switch { 3 => 1, 2 => 2, _ => int.MaxValue };
 
-        // How many extra creatures the voltage may have let in by now. Stage 1 keeps the one it began with, stage 2 gets
-        // one in the surge, stages 3 and 4 one at tier 3, and only from stage 5 on there is one for each of the two steps
-        // (2026-12-28, 우성: too many creatures from stage 1 on; it should get harder stage by stage).
-        public static int ExtrasBy(int stage, int tier) => stage switch
+        // One of a grade at random. `had` counts one kind among those drawn already: a kind that is not there yet comes
+        // before one that is, so a stage shows as many different ones as it can. Null: none left.
+        public static CreatureEntry Draw(IEnumerable<CreatureEntry> kinds, int grade, System.Random random, System.Func<string, int> had)
         {
-            <= 1 => 0,
-            2 => tier >= 4 ? 1 : 0,
-            3 or 4 => tier >= 3 ? 1 : 0,
-            _ => tier >= 4 ? 2 : tier >= 3 ? 1 : 0,
-        };
+            var fit = new List<CreatureEntry>();
+            var fewest = int.MaxValue;
+            foreach (var c in kinds)
+            {
+                if (c?.Prefab == null || Of(c.Id) != grade || had(c.Id) >= Most(c.Id) || had(c.Id) > fewest) continue;
+                if (had(c.Id) < fewest) { fewest = had(c.Id); fit.Clear(); }
+                fit.Add(c);
+            }
+            if (fit.Count == 0) return null;
+            return fit[MapGenerator.Pick(fit.ConvertAll(c => c.Weight), random)];
+        }
 
         // Seconds until a killed creature is back: the bigger, the later. The voltage it died at shortens the wait, on
         // stage 1 never. roll: 0..1, up to 15 % either way.
@@ -39,23 +94,16 @@ namespace CoOpHorror.Map
             return wait * (0.85f + 0.3f * roll);
         }
 
-        // The strongest grade an extra creature may have: the first of a stage is small, later ones up to medium.
-        public static int ExtraGrade(int extrasSoFar) => extrasSoFar <= 0 ? 1 : 2;
-
         // The walking kinds that may still join. `alive` counts one kind.
         public static List<CreatureEntry> Joining(IEnumerable<CreatureEntry> kinds, int stage, int maxGrade, bool spidersOnly, System.Func<string, int> alive)
         {
             var fit = new List<CreatureEntry>();
-            CreatureEntry spider = null;
             foreach (var c in kinds)
             {
                 if (c == null || c.Disguised) continue;
-                if (c.Id == MapBuilder.SpiderId) spider = c;
-                if (spidersOnly ? c.Id != MapBuilder.SpiderId : c.MinLevel > stage) continue;
-                if (Of(c.Id) <= maxGrade && alive(c.Id) < Most(c.Id)) fit.Add(c);
+                if (spidersOnly && c.Id != MapBuilder.SpiderId) continue;
+                if (Of(c.Id) <= UnityEngine.Mathf.Min(maxGrade, StrongestOf(stage)) && alive(c.Id) < Most(c.Id)) fit.Add(c);
             }
-            // The first stage has the TV and nothing smaller of its own (cursed capsule, checks): the clock spider comes in early there.
-            if (fit.Count == 0 && spider != null) fit.Add(spider);
             return fit;
         }
     }

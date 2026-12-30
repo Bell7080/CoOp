@@ -26,6 +26,8 @@ namespace CoOpHorror.Map
         public float SideYaw;         // ...and which way it faces
         public int Zone;              // breaker panels: the part of the map they light
         public bool Bolted;           // swing doors: shut from the +Z side until opened from the other
+        public float Voltage;         // creatures that come in later: from this voltage on
+        public float Rest;            // creatures there from the start: seconds they rest at first
         public int Pose = -1;         // disguised creatures: the item (index in MapLibrary.Items) it poses as, -1 = its own desk fan
     }
 
@@ -36,6 +38,7 @@ namespace CoOpHorror.Map
         public Transform Ceilings;     // kept out of the NavMesh
         public readonly List<Light> Emergency = new();
         public readonly List<NetSpawn> Spawns = new();
+        public readonly List<NetSpawn> Later = new();    // creatures that come in during the stage (host)
         public int TotalWatts;         // what can be reached without opening a power gate
         public int RequiredWatts;
         // each room's floor and wall faces sit under a root of its own ("Room_<index>_<Area>", under Root)
@@ -2158,15 +2161,6 @@ namespace CoOpHorror.Map
         private static void Creatures(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed)
         {
             var random = new System.Random(MapGenerator.Hash(plan.Seed, 0, 81, plan.Level));
-            var walkers = new List<CreatureEntry>();
-            var disguised = new List<CreatureEntry>();
-            foreach (var c in library.Creatures)
-            {
-                if (c?.Prefab == null || c.MinLevel > plan.Level) continue;
-                if (plan.Special == SpecialStage.Spiders && c.Id != SpiderId) continue;
-                (c.Disguised ? disguised : walkers).Add(c);
-            }
-            var strange = plan.Special == SpecialStage.Kettles ? KettleId : null;   // the first one belongs to the stage
             // walkers start in the rooms farthest from the ship and patrol a random walk through the doorways
             var starts = new List<PlanRoom>();
             foreach (var r in plan.Rooms) if (!r.IsSide && !r.Powered && r.Depth >= 2 && r.Depth != int.MaxValue) starts.Add(r);
@@ -2175,15 +2169,38 @@ namespace CoOpHorror.Map
             // (a drawn map has one deepest room: anywhere in its deep half, or everybody knew where to look)
             if (plan.Drawn) starts.RemoveAll(r => r.Depth < 4);
             else starts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
-            for (var i = 0; i < plan.Def.Creatures && walkers.Count > 0 && starts.Count > 0; i++)
+            // so many of each grade, the kinds at random (CreatureGrades)
+            var drawn = new List<string>();
+            int Had(string id) => drawn.FindAll(d => d == id).Count;
+            var grades = CreatureGrades.Order(plan.Stage, random);
+            var kettle = plan.Special == SpecialStage.Kettles;      // one of them belongs to the stage
+            if (kettle && grades.Remove(1)) grades.Insert(0, 1);
+            var first = CreatureGrades.FirstOf(plan.Stage);
+            var walking = 0;
+            for (var turn = 0; turn < grades.Count; turn++)
             {
-                // no more of the strong kinds than a crew can play around (CreatureGrades)
-                bool Full(CreatureEntry w) => build.Spawns.FindAll(s => s.Kind == SpawnKind.Creature && s.Id == w.Id).Count >= CreatureGrades.Most(w.Id);
-                if (walkers.TrueForAll(Full)) break;
-                var weights = new List<float>();
-                foreach (var w in walkers) weights.Add(strange != null && i == 0 ? (w.Id == strange ? 1f : 0f) : Full(w) ? 0f : w.Weight);
-                var entry = walkers[MapGenerator.Pick(weights, random)];
-                var start = starts[i % starts.Count];
+                var grade = grades[turn];
+                CreatureEntry entry = null;
+                if (plan.Special == SpecialStage.Spiders) entry = System.Array.Find(library.Creatures, c => c?.Prefab != null && c.Id == SpiderId);
+                else if (kettle && grade == CreatureGrades.Of(KettleId)) { kettle = false; entry = System.Array.Find(library.Creatures, c => c?.Prefab != null && c.Id == KettleId); }
+                entry ??= CreatureGrades.Draw(library.Creatures, grade, random, Had);
+                if (turn >= first)
+                {
+                    // not there yet: it comes in at its voltage (StageMap.Respawn), on foot whatever it is
+                    if (entry == null) continue;
+                    drawn.Add(entry.Id);
+                    build.Later.Add(new NetSpawn { Kind = SpawnKind.Creature, Prefab = entry.Prefab, Id = entry.Id, Voltage = CreatureGrades.ArrivesAt(turn - first, grades.Count - first) });
+                    continue;
+                }
+                if (entry != null && entry.Disguised)
+                {
+                    if (Hides(library, plan, build, placed, starts, entry, random)) { drawn.Add(entry.Id); continue; }
+                    // (nowhere to wait: another of its grade instead)
+                    entry = CreatureGrades.Draw(System.Array.FindAll(library.Creatures, c => c != null && !c.Disguised), grade, random, Had);
+                }
+                if (entry == null || starts.Count == 0) continue;
+                drawn.Add(entry.Id);
+                var start = starts[walking++ % starts.Count];
                 var route = new List<int> { start.Index };
                 var at = start;
                 for (var step = 0; step < 6; step++)
@@ -2200,32 +2217,26 @@ namespace CoOpHorror.Map
                     at = plan.Rooms[next[random.Next(next.Count)]];
                     route.Add(at.Index);
                 }
-                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Creature, Prefab = entry.Prefab, Position = Anchor(plan, start), Room = start.Index, Route = route, Id = entry.Id });
+                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Creature, Prefab = entry.Prefab, Position = Anchor(plan, start), Room = start.Index, Route = route, Id = entry.Id, Rest = CreatureGrades.RestSeconds(plan.Stage, random) });
             }
-            // disguised ones wait on furniture like one more appliance
-            for (var i = 0; i < plan.Def.DisguisedCreatures && disguised.Count > 0; i++)
+        }
+
+        // A disguised one waits on furniture like one more appliance. False: no room for it anywhere.
+        private static bool Hides(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed, List<PlanRoom> rooms, CreatureEntry entry, System.Random random)
+        {
+            if (random.NextDouble() < PoseShare && PosesAsBig(library, plan, build, placed, rooms, entry, random)) return true;
+            foreach (var room in rooms)
             {
-                var entry = disguised[random.Next(disguised.Count)];
-                if (random.NextDouble() < PoseShare && PosesAsBig(library, plan, build, placed, starts, entry, random)) continue;
-                var done = false;
-                foreach (var room in starts)
-                {
-                    if (done) break;
-                    if ((room.Area & entry.Areas) == 0) continue;
-                    foreach (var piece in placed[room.Index])
+                if ((room.Area & entry.Areas) == 0) continue;
+                foreach (var piece in placed[room.Index])
+                    foreach (var zone in piece.Zones)
                     {
-                        foreach (var zone in piece.Zones)
-                        {
-                            if (zone.Kind != ZoneKind.Top) continue;
-                            if (!zone.TryPlace(entry.Footprint, entry.Height, random, out var p, out var rot)) continue;
-                            build.Spawns.Add(new NetSpawn { Kind = SpawnKind.DisguisedCreature, Prefab = entry.Prefab, Position = p, Rotation = rot, Room = room.Index, Id = entry.Id, Route = new List<int> { room.Index } });
-                            done = true;
-                            break;
-                        }
-                        if (done) break;
+                        if (zone.Kind != ZoneKind.Top || !zone.TryPlace(entry.Footprint, entry.Height, random, out var p, out var rot)) continue;
+                        build.Spawns.Add(new NetSpawn { Kind = SpawnKind.DisguisedCreature, Prefab = entry.Prefab, Position = p, Rotation = rot, Room = room.Index, Id = entry.Id, Route = new List<int> { room.Index } });
+                        return true;
                     }
-                }
             }
+            return false;
         }
 
         // Half of the disguised pose as one of the big appliances instead of the desk fan, standing where that one could.

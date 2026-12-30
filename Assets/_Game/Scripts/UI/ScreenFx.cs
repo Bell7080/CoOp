@@ -26,6 +26,8 @@ namespace CoOpHorror.UI
         private Canvas canvas;
         private EdgeBolts sparks;
         private Hem hem;
+        private Image wash;     // the snap camera's flash, the microwave's heat
+        private float blindFrom, blindUntil;
         private float over;      // seconds of overload as this owner has felt it
         public float Shown { get; private set; }
 
@@ -53,7 +55,35 @@ namespace CoOpHorror.UI
             hem.rectTransform.offsetMin = hem.rectTransform.offsetMax = Vector2.zero;
             hem.rectTransform.SetAsFirstSibling();
             hem.raycastTarget = false;
+            wash = new GameObject("Wash", typeof(RectTransform)).AddComponent<Image>();
+            wash.rectTransform.SetParent(go.transform, false);
+            wash.rectTransform.anchorMin = Vector2.zero;
+            wash.rectTransform.anchorMax = Vector2.one;
+            wash.rectTransform.offsetMin = wash.rectTransform.offsetMax = Vector2.zero;
+            wash.raycastTarget = false;
+            wash.enabled = false;
             canvas.enabled = false;
+        }
+
+        // White-out, clearing over the last two thirds of it (TempMonster.V36, the snap camera).
+        public static void Blind(float seconds)
+        {
+            Ensure();
+            instance.blindFrom = Time.time;
+            instance.blindUntil = Mathf.Max(instance.blindUntil, Time.time + seconds);
+        }
+
+        // True while there is something to show.
+        private bool Wash()
+        {
+            var white = 0f;
+            if (Time.time < blindUntil) white = Mathf.Clamp01((blindUntil - Time.time) / Mathf.Max(0.05f, (blindUntil - blindFrom) * 0.66f));
+            var heat = Gameplay.TempMonster.LocalHeat;
+            wash.enabled = white > 0f || heat > 0.01f;
+            if (!wash.enabled) return false;
+            wash.color = white > 0f ? new Color(1f, 1f, 0.98f, white * 0.97f)
+                : new Color(1f, 0.42f, 0.1f, heat * (0.2f + 0.1f * Mathf.Sin(Time.time * Mathf.Lerp(6f, 22f, heat))));
+            return true;
         }
 
         private void OnDestroy()
@@ -72,7 +102,7 @@ namespace CoOpHorror.UI
             if (wrapper != null) hem.Cloth = wrapper.ClothTexture;
             hem.Tick(wrapper != null);
             sparks.enabled = Shown > 0f;
-            canvas.enabled = Shown > 0f || hem.Drawn > 0f;
+            canvas.enabled = Wash() | (Shown > 0f || hem.Drawn > 0f);
             if (Shown <= 0f) return;
             var burn = Mathf.Clamp01((over - Gameplay.Suction.OverloadSafe + 1f) / 1.5f);   // (warns a second early)
             sparks.color = Color.Lerp(new Color(0.8f, 1f, 1f, 0.9f), new Color(1f, 0.45f, 0.25f, 0.95f), burn);

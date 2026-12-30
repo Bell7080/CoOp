@@ -87,7 +87,7 @@ namespace CoOpHorror.Gameplay
         private static bool IsSmall(ProtoSound s)=>IsStep(s)||s is ProtoSound.Pop or ProtoSound.ClockTick or ProtoSound.CoinDrop or ProtoSound.PinTick or ProtoSound.WheelTick;
         // A note that would sound wrong a shade higher or lower. Everything else never sounds quite the same twice.
         private static bool IsTuned(ProtoSound s)=>s is ProtoSound.Beep or ProtoSound.ToyBeep or ProtoSound.BellHit or ProtoSound.Alarm or ProtoSound.ClockAlarm
-            or ProtoSound.TransmitterFull or ProtoSound.TransmitterBoom or ProtoSound.WinSmall or ProtoSound.WinBig or ProtoSound.MicrowaveDing or ProtoSound.KettleWhistle;
+            or ProtoSound.TransmitterFull or ProtoSound.TransmitterBoom or ProtoSound.WinSmall or ProtoSound.WinBig or ProtoSound.MicrowaveDing or ProtoSound.KettleWhistle or ProtoSound.ClockChime;
         private void Loop(int index,float level,Vector3 position)
         {
             var source=loops[index]; source.transform.position=position;

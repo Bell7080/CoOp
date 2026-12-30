@@ -44,6 +44,9 @@ namespace CoOpHorror.UI
             CreatureKind.PowerStrip => 1.8f,
             CreatureKind.BlanketGhost => 2.15f,
             CreatureKind.KettleWalker => 2.1f,
+            CreatureKind.MicrowaveWalker => 2.2f,
+            CreatureKind.VacuumBeast => 1.9f,
+            CreatureKind.ClockMan => 2.3f,
             _ => 1.5f,
         };
 
@@ -85,6 +88,8 @@ namespace CoOpHorror.UI
             else if (what == CreatureKind.PowerStrip) ProtoAudio.Play(ProtoSound.StripDrain, from, 0.9f);
             else if (what == CreatureKind.KettleWalker) ProtoAudio.Play(ProtoSound.KettleWhistle, from, 0.9f);
             else if (what == CreatureKind.BlanketGhost) ProtoAudio.Play(ProtoSound.BlanketHum, from, 0.9f);
+            else if (what == CreatureKind.MicrowaveWalker) ProtoAudio.Play(ProtoSound.MicrowaveHum, from, 0.9f);
+            else if (what == CreatureKind.VacuumBeast) ProtoAudio.Play(ProtoSound.VacuumRoar, from, 0.9f);
             else if (what == CreatureKind.TvWalker) ProtoAudio.Play(ProtoSound.StingerStatic, from, 0.8f);
         }
 
@@ -126,6 +131,9 @@ namespace CoOpHorror.UI
                 case CreatureKind.PowerStrip: Strip(t); break;
                 case CreatureKind.BlanketGhost: Blanket(t); break;
                 case CreatureKind.KettleWalker: Kettle(t); break;
+                case CreatureKind.MicrowaveWalker: Microwave(t); break;
+                case CreatureKind.VacuumBeast: Vacuum(t); break;
+                case CreatureKind.ClockMan: ClockCase(t); break;
                 default: tint.color = new Color(0f, 0f, 0f, t); break;
             }
             if (gone <= 0f) return;
@@ -240,6 +248,51 @@ namespace CoOpHorror.UI
             var dark = Mathf.InverseLerp(0.72f, 1f, t);
             tint.color = Color.Lerp(new Color(0.93f, 0.95f, 0.96f, white), Color.black, dark);
             vignette.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t * 3f) * (1f - dark));
+        }
+
+        // On the turntable: round and round in the yellow light, until it says ding.
+        private void Microwave(float t)
+        {
+            const float Ding = 0.84f;
+            roll += Mathf.Lerp(60f, 210f, t) * Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            cam.transform.SetPositionAndRotation(from + Random.insideUnitSphere * (0.012f * t), Quaternion.Euler(8f * Mathf.Sin(clock * 2f), start.eulerAngles.y + roll, 0f));
+            if (t >= Ding)
+            {
+                if (!cut) { cut = true; ProtoAudio.Play(ProtoSound.MicrowaveDing, cam.transform.position, 1f); }
+                tint.color = Color.black;
+                return;
+            }
+            var heat = t / Ding;
+            tint.color = new Color(1f, Mathf.Lerp(0.75f, 0.35f, heat), 0.12f, Mathf.Lerp(0.15f, 0.8f, heat * heat));
+            vignette.color = new Color(0.25f, 0.08f, 0f, Mathf.Clamp01(t * 2f));
+        }
+
+        // Up the hose: the walls rush past and it gets narrower.
+        private void Vacuum(float t)
+        {
+            var into = killer != null ? killer.transform.position + killer.transform.up * killer.EyeHeight : at + Vector3.up;
+            var pull = t * t;
+            var look = Quaternion.LookRotation(into - from + Vector3.forward * 0.001f);
+            cam.transform.SetPositionAndRotation(Vector3.Lerp(from, into, pull * 0.9f) + Random.insideUnitSphere * (0.04f * t), Quaternion.Slerp(start, look, Mathf.Clamp01(t * 6f)) * Quaternion.Euler(0f, 0f, Mathf.Sin(clock * 9f) * 14f * t));
+            cam.fieldOfView = Mathf.Lerp(fov, 140f, pull);
+            vignette.color = new Color(0.03f, 0.02f, 0.02f, Mathf.Clamp01(t * 2.5f));
+            vignette.rectTransform.sizeDelta = Full * Mathf.Lerp(2f, 0.6f, t);
+            tint.color = new Color(0.03f, 0.02f, 0.02f, Mathf.InverseLerp(0.6f, 0.95f, t));
+        }
+
+        // Behind the glass: it ticks slower and slower, and the hour strikes.
+        private void ClockCase(float t)
+        {
+            cam.transform.SetPositionAndRotation(from + Vector3.down * (0.12f * t), start * Quaternion.Euler(10f * t, 0f, 7f * Mathf.Sin(clock * 3.2f) * (1f - t)));
+            if (clock >= nextTick && t < 0.7f)
+            {
+                nextTick = clock + Mathf.Lerp(0.22f, 0.7f, t / 0.7f);
+                cut = !cut;
+                ProtoAudio.PlayPitched(ProtoSound.ClockManTick, cam.transform.position, 1f, (cut ? 1f : 0.84f) * Mathf.Lerp(1f, 0.6f, t));
+            }
+            if (t >= 0.7f && !muted && roll <= 0f) { roll = 1f; ProtoAudio.PlayPitched(ProtoSound.ClockChime, cam.transform.position, 1f, 0.8f); }
+            vignette.color = new Color(0.05f, 0.025f, 0.01f, Mathf.Clamp01(t * 2f));
+            tint.color = new Color(0.03f, 0.015f, 0.005f, Mathf.SmoothStep(0f, 1f, t / 0.8f));
         }
 
         // The whole screen, in the canvas' own units.

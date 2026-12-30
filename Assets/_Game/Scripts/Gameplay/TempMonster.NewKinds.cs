@@ -24,11 +24,12 @@ namespace CoOpHorror.Gameplay
     // takes it off the boil; it changes over to anybody who is closer.
     public sealed partial class TempMonster
     {
-        private bool NewKind => Kind is CreatureKind.PowerStrip or CreatureKind.BlanketGhost or CreatureKind.KettleWalker;
+        private bool NewKind => Kind is CreatureKind.PowerStrip or CreatureKind.BlanketGhost or CreatureKind.KettleWalker || V36Kind;
 
         // Every peer: a clip held as long as this lasts (RigAnimator), or null.
         public string HeldClip => !IsSpawned ? null
             : IsTv ? TvClip   // (TempMonster.Tv)
+            : V36Kind ? V36Clip   // (TempMonster.V36)
             : Kind == CreatureKind.PowerStrip && PluggedIn.Value ? "Plug"
             : Kind == CreatureKind.BlanketGhost && Mode.Value == CreatureMode.Latched ? "Wrap"
             : Kind == CreatureKind.KettleWalker && Whistling.Value ? "Boil" : null;
@@ -40,6 +41,7 @@ namespace CoOpHorror.Gameplay
                 case CreatureKind.PowerStrip: ServerThinkStrip(); break;
                 case CreatureKind.BlanketGhost: ServerThinkBlanket(); break;
                 case CreatureKind.KettleWalker: ServerThinkKettle(); break;
+                default: ServerThinkV36(); break;
             }
         }
 
@@ -55,6 +57,7 @@ namespace CoOpHorror.Gameplay
             slipTarget = null;
             if (Slipping.Value) Slipping.Value = false;
             follow = null;
+            ServerResetV36();
         }
 
         // Walks somewhere, or strolls when there is nowhere to go.
@@ -69,7 +72,7 @@ namespace CoOpHorror.Gameplay
         public const float StealRate = 40f, StealStart = 0.5f, StealStop = 0.3f;
         public const float StripWait = 5f, StripLampRange = 16f, StripReach = 2.1f;
         public const float ShoveRange = 1.35f, ShoveCooldown = 2f;
-        public const int ShoveDamage = 5;
+        public const int ShoveDamage = 15;
 
         public readonly NetworkVariable<bool> PluggedIn = new(false);
         public readonly NetworkVariable<Vector3> PlugPoint = new(Vector3.zero);
@@ -513,6 +516,7 @@ namespace CoOpHorror.Gameplay
         private void UpdateNewFx()
         {
             if (!NewKind) return;
+            if (V36Kind) { UpdateV36Fx(); return; }
             var alive = IsSpawned && !PoweredDown;
             switch (Kind)
             {

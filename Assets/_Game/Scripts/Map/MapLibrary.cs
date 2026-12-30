@@ -178,8 +178,7 @@ namespace CoOpHorror.Map
     {
         public string Id;
         public GameObject Prefab;
-        public int MinLevel = 1;
-        public float Weight = 1f;
+        public float Weight = 1f;         // against the others of its grade (CreatureGrades)
         public bool Disguised;            // starts as an appliance standing on furniture (the fan crawler)
         public MapArea Areas = MapArea.Any;   // where a disguised one waits
         public Vector2 Footprint = new(0.5f, 0.4f);
@@ -197,8 +196,6 @@ namespace CoOpHorror.Map
         public int PitRooms;                     // rooms with holes in the floor (fall = death)
         public int CorridorGaps;                 // corridors with a broken floor and a narrow bridge
         public int Structures;                   // tall 2x2 halls with decks, stairs, catwalks over a pit
-        public int Creatures = 1;
-        public int DisguisedCreatures;
         public int Cameras = 6;
         public float LampsPerCell = 1.5f;
         public float DoorChance = 0.35f;         // doorways that get a swing door

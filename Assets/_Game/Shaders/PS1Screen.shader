@@ -117,6 +117,7 @@ Shader "CoOp/PS1Screen"
                 float fogNoise = (Hash(floor(input.positionCS.xy / 2.0) + floor(_Time.y * 8.0)) - 0.5) * 0.004;
                 float3 fogColour = float3(0.006,0.008,0.009) + fogNoise * treatment;
                 colour = lerp(fogColour, colour, visibility);
+                if (_ElecBeamCount > 0.5) colour += ElecBeams(world) * (0.85 + 0.15 * threshold * treatment);
                 return half4(max(colour, 0.0), 1.0);
             }
             ENDHLSL

@@ -19,6 +19,8 @@ namespace CoOpHorror.Gameplay
     // in between. Under furniture its foot is allowed a little more (TvKickReach).
     public sealed partial class TempMonster
     {
+        // (its butt and its kick: CreatureSenses.Tune) at full speed, and thrown off the furniture it runs into
+        public const int TvRamDamage = 90, TvShakeDamage = 45;
         public const float TvButtSeconds = 0.8f, TvButtFrom = 0.36f, TvButtTo = 0.56f, TvButtAim = 0.25f;
         public const float TvButtRange = 1.4f, TvButtStep = 1.6f;      // starts this close; metres a second into the blow
         public const float TvTouch = 0.16f;                            // slack for a player who is a few frames further on
@@ -401,7 +403,7 @@ namespace CoOpHorror.Gameplay
                 if (p == null || !p.IsSpawned || p.IsDead.Value || chargeHits.Contains(p) || !TvTouches(p, false, TvChargeTouch)) continue;
                 chargeHits.Add(p);
                 TvHits++;
-                Slam(p, Flat(p.transform.position - transform.position).normalized + chargeDirection);
+                Slam(p, Flat(p.transform.position - transform.position).normalized + chargeDirection, TvRamDamage);
             }
         }
 
@@ -591,7 +593,7 @@ namespace CoOpHorror.Gameplay
                     if (p == null || !p.IsSpawned || p.IsDead.Value || chargeHits.Contains(p) || !TvTouches(p, t > leapRise * 0.7f)) continue;
                     chargeHits.Add(p);
                     TvHits++;
-                    Slam(p, Flat(p.transform.position - transform.position).normalized * 0.5f + tvWay);
+                    Slam(p, Flat(p.transform.position - transform.position).normalized * 0.5f + tvWay, TvRamDamage);
                 }
             }
             if (t < leapRise + leapFall) return true;
@@ -644,7 +646,7 @@ namespace CoOpHorror.Gameplay
                     || stands.collider.GetComponentInParent<FurniturePiece>() != piece) continue;
                 chargeHits.Add(p);
                 TvHits++;
-                Slam(p, tvWay, Knockback * 0.6f, KnockUp * 0.6f);
+                Slam(p, tvWay, Knockback * 0.6f, KnockUp * 0.6f, TvShakeDamage);
                 any = true;
             }
             return any;
