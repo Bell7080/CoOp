@@ -2,6 +2,7 @@
 # small texture per model: their own colours, contact shadows, blotchy dirt that gathers low down and in corners, and
 # worn edges. Objects stay separate (doors keep working).
 # usage: blender --background --python grime_bake.py -- <in dir> <out dir> [name,name,...] ; in/<name>/<name>.fbx
+# A name may say what it is made of ("pg_piano:wood"): wood gets a grain, stone a rough mottle, cloth a weave, metal chips and rust.
 import bpy, math, os, sys
 from mathutils import Vector
 
@@ -9,6 +10,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT = args[0], args[1]
 names = args[2].split(",") if len(args) > 2 else sorted(os.listdir(SRC))
 for name in names:
+    name, _, kind = name.partition(":")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=f"{SRC}/{name}/{name}.fbx")
     sc = bpy.context.scene
@@ -67,6 +69,17 @@ for name in names:
                 L.new(geo.outputs["Position"], n.inputs["Vector"]); return n.outputs[0]
             ao = node("ShaderNodeAmbientOcclusion", samples=16); ao.inputs["Distance"].default_value = size * 0.12
             shade = math_("MULTIPLY_ADD", ao.outputs["AO"], 0.62); shade.node.inputs[2].default_value = 0.38
+            if kind:
+                def rough(scale, detail, a, b, stretch=(1, 1, 1)):
+                    v = node("ShaderNodeVectorMath", operation="MULTIPLY"); L.new(geo.outputs["Position"], v.inputs[0]); v.inputs[1].default_value = stretch
+                    n = node("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = scale; n.inputs["Detail"].default_value = detail; L.new(v.outputs[0], n.inputs["Vector"])
+                    return math_("DIVIDE", math_("SUBTRACT", n.outputs[0], a, False), b - a)
+                def times(f, a, k): n = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L.new(f, n.inputs[0]); [L.new(a, n.inputs[6]) if hasattr(a, "links") else setattr(n.inputs[6], "default_value", (*a, 1))]; n.inputs[7].default_value = (k, k * .96, k * .9, 1); return n.outputs[2]
+                span = hi - lo; far = max(range(3), key=lambda k: span[k]); along = tuple(.07 if k == far else 1.0 for k in range(3))
+                if kind == "wood": base = times(rough(30 / size, 5, .38, .62, along), base, .42); base = times(rough(85 / size, 2, .50, .66, along), base, .60)
+                elif kind == "stone": base = times(rough(24 / size, 6, .40, .62), base, .50); base = times(rough(110 / size, 2, .52, .62), base, .62)
+                elif kind == "cloth": base = times(rough(12 / size, 3, .40, .68), base, .52); base = times(rough(190 / size, 1, .42, .60), base, .74)
+                elif kind == "metal": base = times(rough(7 / size, 4, .42, .70), base, .58); base = mix(rough(30 / size, 6, .60, .65), base, (.115, .045, .018))
             # dirt: blotches + low down + in corners
             sep = node("ShaderNodeSeparateXYZ"); L.new(geo.outputs["Position"], sep.inputs[0])
             low = math_("SUBTRACT", 1.0, math_("DIVIDE", math_("SUBTRACT", sep.outputs[2], lo.z, False), max(0.02, min(tall, size) * 0.45)))

@@ -2,7 +2,8 @@
 # leaves: Wardrobe_KR / JP / CN / US.fbx, each with the objects Body, LeafA and LeafB. China and the USA use the doors
 # of CC0 Poly Haven cabinets (chinese_cabinet, GothicCabinet_01); the rest is built here around the same sizes as the
 # colliders. Origin = middle of the floor, front = Blender -Y (Unity +Z). LeafA hangs on Blender -X = Unity +X.
-# usage: blender --background --python make_wardrobes.py -- <folder with the Poly Haven glTF> <wardrobe textures> <out dir>
+# Wardrobe_KS is the steel locker of Korean offices, workshops and stores (SwingDoor.SteelLook).
+# usage: [WARDROBE_ONLY=KS] blender --background --python make_wardrobes.py -- <folder with the Poly Haven glTF> <wardrobe textures> <out dir>
 import bpy, bmesh, math, os, sys
 from mathutils import Matrix, Vector
 
@@ -283,14 +284,35 @@ def usa(b, leaves):
         s.box(x0 + 0.004, x1 - 0.004, -D / 2 + T - 0.012, -D / 2 + T, Z0 + 0.004, Z1 - 0.004)
 
 
-for CC, make in (("KR", korea), ("JP", japan), ("CN", china), ("US", usa)):
+def korea_steel(b, leaves):
+    """A two-door steel locker: folded edges, louvres, a turning handle, card holders."""
+    carcass(b, (), ("paper", "steel", "paper"))
+    b.box(-W / 2 - 0.01, W / 2 + 0.01, -D / 2 - 0.004, -D / 2 + 0.02, 0.0, Z0 - 0.006, "iron")
+    b.box(-W / 2 - 0.04, W / 2 + 0.04, -D / 2 - 0.02, D / 2, H - 0.11, H, chamfer=0.01)
+    for s, x0, x1, side in leaves:
+        left = x0 < -0.1
+        s.box(x0, x1, -D / 2 + 0.006, -D / 2 + T, Z0, Z1, chamfer=0.004)
+        for q in ((x0, x0 + 0.03, Z0, Z1), (x1 - 0.03, x1, Z0, Z1), (x0 + 0.03, x1 - 0.03, Z0, Z0 + 0.03), (x0 + 0.03, x1 - 0.03, Z1 - 0.03, Z1)): s.box(q[0], q[1], -D / 2, -D / 2 + 0.008, q[2], q[3])
+        mid = (x0 + x1) / 2
+        for z in (0.24, 1.74):
+            for k in range(5): s.box(mid - 0.15, mid + 0.15, -D / 2 - 0.004, -D / 2 + 0.008, z + k * 0.032, z + k * 0.032 + 0.012, "dark"); s.box(mid - 0.155, mid + 0.155, -D / 2 - 0.010, -D / 2 + 0.008, z + k * 0.032 + 0.012, z + k * 0.032 + 0.018)
+        s.box(mid - 0.075, mid + 0.075, -D / 2 - 0.004, -D / 2 + 0.008, 1.50, 1.58, "steel"); s.box(mid - 0.062, mid + 0.062, -D / 2 - 0.006, -D / 2, 1.512, 1.568, "paper")
+        edge, inner = (x1, -1) if left else (x0, 1)
+        s.box(*sorted((edge + inner * 0.05, edge + inner * 0.11)), -D / 2 - 0.006, -D / 2 + 0.008, 0.98, 1.16, "iron", chamfer=0.003)
+        s.box(*sorted((edge + inner * 0.065, edge + inner * 0.095)), -D / 2 - 0.034, -D / 2 - 0.005, 1.00, 1.12, "steel", chamfer=0.006)
+        hinge, hi = (x0, 1) if left else (x1, -1)
+        for z in (0.30, 1.03, 1.76): s.box(*sorted((hinge, hinge + hi * 0.022)), -D / 2 - 0.006, -D / 2 + 0.004, z - 0.05, z + 0.05, "iron")
+
+
+for CC, make in (("KS", korea_steel), ("KR", korea), ("JP", japan), ("CN", china), ("US", usa)):
+    if os.environ.get("WARDROBE_ONLY", CC) != CC: continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     pal = bpy.data.images.new("wardrobe_flat", 4, 4)
     px = [0.0, 0.0, 0.0, 1.0] * 16
     for i, c in enumerate(COLORS.values()): px[i * 4:i * 4 + 3] = c
     pal.pixels = px; pal.filepath_raw = f"{OUT}/wardrobe_flat.png"; pal.file_format = "PNG"; pal.save()
     import shutil
-    for f in (f"wardrobe_{CC.lower()}_wood.png", "wardrobe_kr_door.png"): shutil.copy(f"{TEX}/{f}", OUT)
+    for f in (f"wardrobe_{CC.lower()}_wood.png", *(("wardrobe_kr_door.png",) if CC != "KS" else ())): shutil.copy(f"{TEX}/{f}", OUT)
     PAL = material("wardrobe_flat", f"{OUT}/wardrobe_flat.png")
     WOOD = material(f"wardrobe_{CC.lower()}_wood", f"{OUT}/wardrobe_{CC.lower()}_wood.png")
     body, a, b2 = Shape("Body"), Shape("LeafA"), Shape("LeafB")

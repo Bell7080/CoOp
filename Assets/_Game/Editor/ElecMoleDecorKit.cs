@@ -40,6 +40,7 @@ namespace CoOpHorror.Editor
             Vector2 V(float x, float y) => new(x, y);
             void Add(DecorKind kind, string id, MapArea areas, int countries, float weight, int max, float y0, float y1, params DecorPart[] parts)
             {
+                if (KeepDecor(library, list, id)) return;
                 var prefab = DecorPrefab(kind, id, parts, out var size);
                 if (prefab != null) list.Add(new DecorEntry { Id = id, Prefab = prefab, Kind = kind, Areas = areas, Countries = countries, Weight = weight, MaxPerRoom = max, YMin = y0, YMax = y1, Size = size });
             }
@@ -48,8 +49,10 @@ namespace CoOpHorror.Editor
 
             // homes
             OnWall("frame_1", Rooms | Hall | Off, All, 1f, 1.45f, 1.75f, new DecorPart(PH("hanging_picture_frame_01"), 0.55f));
-            OnWall("frame_2", Rooms | Hall, All, 1f, 1.45f, 1.75f, new DecorPart(PH("hanging_picture_frame_02"), 0.55f));
-            OnWall("frame_3", Rooms | Off, All, 1f, 1.45f, 1.75f, new DecorPart(PH("hanging_picture_frame_03"), 0.5f));
+            OnWall("frame_2", Rooms | Hall, J | C | U, 1f, 1.45f, 1.75f, new DecorPart(PH("hanging_picture_frame_02"), 0.55f));
+            OnWall("frame_3", Rooms | Off, J | C | U, 1f, 1.45f, 1.75f, new DecorPart(PH("hanging_picture_frame_03"), 0.5f));
+            OnWall("family_photo", Liv | Bed | Din, K, 1.6f, 1.45f, 1.75f, new DecorPart(FN("family_photo")));
+            OnWall("calendar", Rooms | Kit | Off | Shop | Wor, K, 1.6f, 1.45f, 1.7f, new DecorPart(FN("calendar")));
             OnWall("gilt_1", Rooms | Hall | Off, U, 2.4f, 1.55f, 1.8f, new DecorPart(PH("fancy_picture_frame_01"), 0.85f));
             OnWall("gilt_2", Rooms | Hall | Off, U, 2.4f, 1.55f, 1.8f, new DecorPart(PH("fancy_picture_frame_02"), 0.95f));
             OnWall("postcards", Liv | Bed | Off, All, 0.7f, 1.4f, 1.6f, new DecorPart(PH("postcards")));
@@ -59,10 +62,11 @@ namespace CoOpHorror.Editor
             OnWall("swords", Liv | Bed | Hall, J, 1.2f, 1.6f, 1.8f,
                 new DecorPart(PH("antique_katana_01"), euler: E(0f, 0f, 90f), at: V(0f, 0.12f)),
                 new DecorPart(PH("antique_katana_01"), euler: E(0f, 0f, 90f), at: V(0f, -0.12f), scale: 0.75f));
-            OnWall("first_aid", Off | Wor | Bath | Kit | Hall | Shop, All, 0.8f, 1.5f, 1.65f, new DecorPart(IT("psx_firstaid"), euler: E(90f, 0f, 0f)));
+            OnWall("first_aid_kr", Off | Wor | Bath | Kit | Hall | Shop, K, 0.8f, 1.5f, 1.65f, new DecorPart(FN("first_aid")));
+            OnWall("first_aid", Off | Wor | Bath | Kit | Hall | Shop, J | C | U, 0.8f, 1.5f, 1.65f, new DecorPart(IT("psx_firstaid"), euler: E(90f, 0f, 0f)));
             OnWall("clipboard", Off | Sto | Wor | Shop, All, 0.7f, 1.4f, 1.55f, new DecorPart(PH("clipboard"), euler: E(90f, 0f, 0f)));
-            OnWall("roman_clock", Liv | Din | Hall | Off | Shop, U | K, 1f, 1.8f, 2.1f, new DecorPart(PG("roman_clock")));
-            OnWall("mirror", Bed | Hall | Liv | Bath, U | C | K, 1f, 1.45f, 1.65f, new DecorPart(PG("ornate_mirror")));
+            OnWall("roman_clock", Liv | Din | Hall | Off | Shop, U, 1f, 1.8f, 2.1f, new DecorPart(PG("roman_clock")));
+            OnWall("mirror", Bed | Hall | Liv | Bath, U | C | K, 1f, 1.45f, 1.65f, new DecorPart(FN("mirror")));
             OnWall("hook_shelf", Hall | Kit | Wor | Bed, U | K | J, 0.9f, 1.6f, 1.75f, new DecorPart(PG("hook_shelf"), scale: 1.2f));
             OnWall("hook_rail", Hall | Bath | Bed | Wor, All, 0.8f, 1.55f, 1.7f, new DecorPart(PG("hook_rail")));
             OnWall("oni_mask", Liv | Hall | Bed | Shop | Din, J, 1.3f, 1.7f, 1.95f, new DecorPart(PG("oni_mask")));
@@ -78,7 +82,8 @@ namespace CoOpHorror.Editor
             OnWall("utility_box_1", Work | Hall, All, 1f, 1.3f, 1.6f, new DecorPart(PH("utility_box_01"), 0.6f));
             OnWall("utility_box_2", Work | Hall, All, 1f, 1.3f, 1.6f, new DecorPart(PH("utility_box_02"), 0.6f));
             OnWall("old_switch", Work | Hall | Kit, All, 1f, 1.3f, 1.6f, new DecorPart(PH("cable_switch"), scale: 1.3f));
-            OnWall("fire_alarm", Hall | Off | Shop | Sto, All, 0.8f, 1.6f, 1.8f, new DecorPart(PH("fire_alarm"), 0.2f));
+            OnWall("fire_alarm_kr", Hall | Off | Shop | Sto, K, 1f, 1.5f, 1.7f, new DecorPart(FN("fire_alarm")));
+            OnWall("fire_alarm", Hall | Off | Shop | Sto, J | C | U, 0.8f, 1.6f, 1.8f, new DecorPart(PH("fire_alarm"), 0.2f));
             OnWall("extinguisher", Hall | Off | Shop | Work | Kit, All, 1.2f, 0.95f, 1.1f, new DecorPart(IT("cc_extinguisher")));
             OnWall("hose", Uti | Wor | Hall, K | U | J, 0.9f, 1.2f, 1.4f, new DecorPart(PH("garden_hose_wall_mounted_01")));
             // tools on nails
@@ -104,6 +109,52 @@ namespace CoOpHorror.Editor
             OnFloor("bottles", Din | Kit | Liv | Shop, All, 1f, new DecorPart(PG("wine_bottles")));
             OnFloor("broom", Hall | Kit | Work, All, 0.8f, new DecorPart(PG("wooden_broom"), euler: E(0f, 25f, 90f)));
             OnFloor("brass_vase", Liv | Hall | Din, C | U, 0.8f, new DecorPart(PG("brass_vase")));
+            // 2026-12-29: more free models
+            OnWall("cork_board_kr", Off | Shop | Hall | Kit, All, 1f, 1.45f, 1.6f, new DecorPart(PG("cork_board")));
+            OnWall("pans_kr", Kit | Din, All, 1.6f, 1.5f, 1.65f, new DecorPart(PG("pan_red"), euler: E(0f, 90f, 90f), at: V(-0.2f, 0f)), new DecorPart(PG("pan_grey"), euler: E(0f, 90f, 90f), at: V(0.18f, -0.03f)));
+            OnWall("tools_kr", Work, All, 1.4f, 1.4f, 1.6f, new DecorPart(PG("bolt_cutters"), at: V(-0.42f, -0.05f)), new DecorPart(PG("hammer"), at: V(-0.12f, 0.1f), scale: 1.2f), new DecorPart(PG("handsaw"), euler: E(0f, 90f, 0f), at: V(0.35f, 0.08f)));
+            OnWall("spade_kr", Uti | Sto, All, 0.8f, 1.1f, 1.25f, new DecorPart(PG("spade")));
+            // what hangs in the corridors and shops of a Korean building (tools/blender/make_korean_signs.py)
+            OnWall("mailbox_kr", Hall, K, 2.4f, 1.35f, 1.45f, new DecorPart(KR("mailbox")));
+            OnWall("meters_kr", Hall | Uti, K, 2.2f, 1.6f, 1.75f, new DecorPart(KR("meters")));
+            OnWall("menu_kr", Din | Kit, K, 4f, 1.7f, 1.8f, new DecorPart(KR("menu")));
+            OnWall("flyers_kr", Hall | Off | Sto, K, 2f, 1.45f, 1.6f, new DecorPart(KR("flyers")));
+            OnWall("notice_kr", Hall | Uti | Off, K, 1.6f, 1.45f, 1.6f, new DecorPart(KR("notice")));
+            OnWall("nocredit_kr", Shop | Din, K, 2.4f, 1.55f, 1.7f, new DecorPart(KR("nocredit")));
+            // Japan, China and the USA (tools/blender/country_signs.py)
+            OnWall("jp_menu", Din | Kit, J, 4f, 1.7f, 1.8f, new DecorPart(KR("jp_menu")));
+            OnWall("jp_keys", Hall | Off, J, 2.2f, 1.45f, 1.6f, new DecorPart(KR("jp_keys")));
+            OnWall("jp_fire", Hall | Kit | Uti, J, 2f, 1.45f, 1.6f, new DecorPart(KR("jp_fire")));
+            OnWall("jp_notice", Hall | Uti | Off, J, 1.8f, 1.45f, 1.6f, new DecorPart(KR("jp_notice")));
+            OnWall("jp_exit", Hall, J, 1.8f, 1.95f, 2.05f, new DecorPart(KR("jp_exit")));
+            OnWall("jp_sake", Shop | Din | Hall, J, 2f, 1.5f, 1.7f, new DecorPart(KR("jp_sake")));
+            OnWall("jp_yu", Uti | Bath, J, 2.6f, 1.6f, 1.75f, new DecorPart(KR("jp_yu")));
+            OnWall("cn_fu", Hall | Liv | Kit | Din, C, 2.4f, 1.6f, 1.75f, new DecorPart(KR("cn_fu")));
+            OnWall("cn_verses", Hall | Liv | Shop, C, 2f, 1.5f, 1.6f, new DecorPart(KR("cn_verses")));
+            OnWall("cn_menu", Din | Kit, C, 4f, 1.7f, 1.8f, new DecorPart(KR("cn_menu")));
+            OnWall("cn_bills", Hall | Sto | Uti, C, 2.2f, 1.45f, 1.6f, new DecorPart(KR("cn_bills")));
+            OnWall("cn_pawn", Shop | Hall, C, 1.4f, 1.6f, 1.7f, new DecorPart(KR("cn_pawn")));
+            OnWall("cn_nosmoke", Hall | Wor | Off | Uti, C, 1.8f, 1.6f, 1.75f, new DecorPart(KR("cn_nosmoke")));
+            OnWall("cn_mailbox", Hall, C, 2.2f, 1.35f, 1.45f, new DecorPart(KR("cn_mailbox")));
+            OnWall("us_menu", Din | Kit, U, 4f, 1.65f, 1.75f, new DecorPart(KR("us_menu")));
+            OnWall("us_exit", Hall | Uti | Sto, U, 1.8f, 1.95f, 2.05f, new DecorPart(KR("us_exit")));
+            OnWall("us_soda", Shop | Din | Hall, U, 2f, 1.55f, 1.7f, new DecorPart(KR("us_soda")));
+            OnWall("us_road", Wor | Sto | Hall, U, 1.3f, 1.55f, 1.7f, new DecorPart(KR("us_road")));
+            OnWall("us_lost", Hall | Off | Shop, U, 1.8f, 1.45f, 1.6f, new DecorPart(KR("us_lost")));
+            OnWall("us_plates", Wor | Din | Hall, U, 1.8f, 1.5f, 1.65f, new DecorPart(KR("us_plates")));
+            OnWall("us_danger", Uti | Wor, U, 2.2f, 1.5f, 1.65f, new DecorPart(KR("us_danger")));
+            OnFloor("cleaners_kr", Kit | Bath | Uti, All, 1.3f, new DecorPart(PG("bleach"), at: V(-0.2f, 0f), scale: 1.15f), new DecorPart(PG("cleaner_pink"), at: V(-0.03f, 0.03f), scale: 1.15f), new DecorPart(PG("cleaner_5l"), at: V(0.2f, 0f), scale: 1.15f));
+            OnFloor("plunger_kr", Bath, All, 1.2f, new DecorPart(PG("plunger")));
+            OnFloor("bucket_kr", Kit | Bath | Uti | Hall, All, 1f, new DecorPart(PG("bucket_grey"), at: V(-0.18f, 0f)), new DecorPart(PG("dustpan"), at: V(0.22f, 0.02f)));
+            OnFloor("pail_kr", Kit | Bath | Uti | Shop, All, 1f, new DecorPart(PG("pail_red"), scale: 1.5f));
+            OnFloor("toolbox_kr", Wor | Uti | Sto, All, 1.3f, new DecorPart(PG("toolbox"), at: V(-0.18f, 0f)), new DecorPart(PG("hard_hat"), at: V(0.28f, 0.03f)));
+            OnFloor("spray_kr", Wor | Hall | Sto, All, 0.8f, new DecorPart(PG("spray_cans"), scale: 1.2f));
+            OnFloor("fuel_kr", Wor | Uti, All, 1f, new DecorPart(PG("jerrycan"), at: V(-0.15f, 0f)), new DecorPart(PG("oil_can"), at: V(0.2f, 0.03f)));
+            OnFloor("mousetrap_kr", Kit | Sto | Uti, K, 0.7f, new DecorPart(PG("mousetrap"), scale: 1.5f));
+            OnFloor("parcels_kr", Hall | Off | Sto | Shop | Liv, K, 1.2f, new DecorPart(PG("parcel"), at: V(-0.25f, 0f)), new DecorPart(PG("parcel"), euler: E(0f, 70f, 0f), at: V(0.2f, 0.02f), scale: 0.8f));
+            OnFloor("magazines_kr", Liv | Bed | Off, K, 1f, new DecorPart(PG("magazines"), scale: 1.2f));
+            OnFloor("pots_kr", Hall | Liv | Kit, K, 0.9f, new DecorPart(PG("clay_pot"), at: V(-0.2f, 0f)), new DecorPart(PG("plant_aloe"), at: V(0.1f, 0f), scale: 1.2f), new DecorPart(PG("watering_can"), at: V(0.4f, 0.03f), euler: E(0f, 40f, 0f)));
+            OnFloor("stool_kr", Kit | Uti | Hall, K, 0.8f, new DecorPart(PG("stool_painted")));
             // pipes and ducts (along X)
             Add(DecorKind.Run, "duct", Shop | Off | Sto | Wor | Hall | Din, All, 1.1f, 99, 0f, 0f, new DecorPart(PH("duct_straight"), euler: E(0f, 90f, 0f)));
             Add(DecorKind.Run, "pipe_fat", Work | Hall, All, 1.2f, 99, 0f, 0f, new DecorPart(PH("ipipe_long"), euler: E(0f, 0f, 90f)));
@@ -112,6 +163,12 @@ namespace CoOpHorror.Editor
             Add(DecorKind.Riser, "riser_fat", Work | Hall, All, 1f, 1, 0f, 0f, new DecorPart(PH("ipipe_long")));
             Add(DecorKind.Riser, "riser_pair", Work | Hall | Shop | Off, All, 1f, 1, 0f, 0f, new DecorPart(PH("pipe_straight")), new DecorPart(PH("pipe_straight"), at: V(0.17f, 0f)));
             // rugs
+            if (onlyKit != null)
+            {
+                foreach (var d in library.Decor) if (d.Kind == DecorKind.Rug) list.Add(d);
+                library.Decor = list.ToArray();
+                return;
+            }
             Rug(list, "rug_red", U, "RugRed", V(3f, 2.1f), 1f, Liv | Bed);
             Rug(list, "rug_green", U, "RugGreen", V(2.7f, 1.9f), 0.7f, Liv | Bed);
             Rug(list, "rug_medallion", C, "RugMedallion", V(2.7f, 2.1f), 1f, Liv | Bed);
@@ -121,6 +178,14 @@ namespace CoOpHorror.Editor
             library.LampLooks = LampLooks();
             library.Decals = DecalKit();
             Debug.Log($"[ElecMole] Dressing: {library.Decor.Length} pieces, {library.Decals.Length} decals, {library.LampLooks.Length} lamp looks");
+        }
+
+        // RebuildPieces: a piece that is not asked for stays exactly what it was.
+        private static bool KeepDecor(MapLibrary library, List<DecorEntry> list, string id)
+        {
+            var old = Kept(id) && library.Decor != null ? System.Array.Find(library.Decor, d => d.Id == id && d.Prefab != null) : null;
+            if (old != null) list.Add(old);
+            return old != null;
         }
 
         private static Vector3 NativeSize(string model)

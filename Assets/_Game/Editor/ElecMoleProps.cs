@@ -37,7 +37,7 @@ namespace CoOpHorror.Editor
         }
 
         // grime_bake.py writes one texture named after its model (the converter adds _0, _flat...).
-        private static bool Baked(string path) => path.Contains("PatchGG") && Path.GetFileNameWithoutExtension(path) == Path.GetFileName(Path.GetDirectoryName(path));
+        private static bool Baked(string path) => path.Contains("PatchGG") && Path.GetFileNameWithoutExtension(path).Replace(Open, "") == Path.GetFileName(Path.GetDirectoryName(path));
 
         // Low-res, point-filtered imports for every third-party texture.
         private static void PreparePropTextures()
@@ -46,7 +46,7 @@ namespace CoOpHorror.Editor
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (AssetImporter.GetAtPath(path) is not TextureImporter importer) continue;
-                var maxSize = path.Contains("/Wardrobes/") || path.Contains("/Appliances/") || path.Contains("PolyPizza") || Baked(path) ? 256 : path.Contains("Quaternius") || path.Contains("PolyHaven") || path.Contains("ItchCC0") || path.Contains("PatchGG") || path.Contains("/Art/Props/") ? 128 : 64;
+                var maxSize = path.Contains("/KoreanDoors/") ? 512 : path.Contains("/Wardrobes/") || path.Contains("/Appliances/") || path.Contains("/Furniture/") || path.Contains("PolyPizza") || Baked(path) ? 256 : path.Contains("Quaternius") || path.Contains("PolyHaven") || path.Contains("ItchCC0") || path.Contains("PatchGG") || path.Contains("/Art/Props/") ? 128 : 64;
                 if (importer.filterMode == FilterMode.Point && importer.maxTextureSize == maxSize && !importer.mipmapEnabled) continue;
                 importer.filterMode = FilterMode.Point;
                 importer.maxTextureSize = maxSize;

@@ -124,12 +124,27 @@ namespace CoOpHorror.Map
             public bool East;                      // runs along Z, east of that cell; else along X, north of it
             public int A, B, Wear;
             public Vector3 From, Along;
+            public float Length;
+            public bool Whole;                     // drawn maps: a step in the floor or a railing; stays as it is
         }
 
         // Every wall between two rooms, and the building's outer walls but the ship's side.
         private static List<Tile> Tiles(MapPlan plan, bool outer)
         {
             var list = new List<Tile>();
+            if (plan.Drawn)
+            {
+                for (var i = 0; i < plan.Segments.Count; i++)
+                {
+                    var s = plan.Segments[i];
+                    if (!outer && (s.A < 0 || s.B < 0)) continue;
+                    var mid = s.From + s.Along * (s.Length / 2f);
+                    var cx = Mathf.Clamp(Mathf.FloorToInt((mid.x - plan.X0) / MapPlan.Cell), 0, plan.Columns - 1);
+                    var cz = Mathf.Clamp(Mathf.FloorToInt((mid.z - plan.Z0) / MapPlan.Cell), 0, plan.Rows - 1);
+                    list.Add(new Tile { X = i, Z = 0, East = s.Along.z > 0.5f, A = s.A, B = s.B, Wear = plan.Wear[cx, cz], From = s.From, Along = s.Along, Length = s.Length, Whole = !s.Level });
+                }
+                return list;
+            }
             void Add(int x, int z, bool east)
             {
                 var ox = east ? x + 1 : x;
@@ -146,6 +161,7 @@ namespace CoOpHorror.Map
                     Wear = Mathf.Max(inA ? plan.Wear[x, z] : 0, inB ? plan.Wear[ox, oz] : 0),
                     From = east ? new Vector3(plan.X0 + (x + 1) * MapPlan.Cell, 0f, plan.Z0 + z * MapPlan.Cell) : new Vector3(plan.X0 + x * MapPlan.Cell, 0f, plan.Z0 + (z + 1) * MapPlan.Cell),
                     Along = east ? Vector3.forward : Vector3.right,
+                    Length = MapPlan.Cell,
                 });
             }
             for (var x = 0; x < plan.Columns; x++)
@@ -159,15 +175,26 @@ namespace CoOpHorror.Map
 
         private static PlanDoor DoorOf(MapPlan plan, Tile t)
         {
+            if (plan.Drawn)
+            {
+                foreach (var d in plan.Doors)
+                {
+                    var v = d.Mid - t.From;
+                    v.y = 0f;
+                    var along = Vector3.Dot(v, t.Along);
+                    if (along > 0f && along < t.Length && (v - t.Along * along).sqrMagnitude < 0.09f) return d;
+                }
+                return null;
+            }
             var mid = t.From + t.Along * (MapPlan.Cell / 2f);
             foreach (var d in plan.Doors) if (!d.Inner && (d.Mid - mid).sqrMagnitude < 0.25f) return d;
             return null;
         }
 
-        private static bool Touch(Vector3 from, Vector3 along, PlanBreak b)
+        private static bool Touch(Vector3 from, Vector3 along, float length, PlanBreak b)
         {
-            var end = from + along * MapPlan.Cell;
-            var other = b.From + b.Along * MapPlan.Cell;
+            var end = from + along * length;
+            var other = b.From + b.Along * b.Length;
             return Near(from, b.From) || Near(from, other) || Near(end, b.From) || Near(end, other);
         }
 
@@ -176,7 +203,7 @@ namespace CoOpHorror.Map
         // No two holes at one corner of the building.
         private static bool HoleBeside(MapPlan plan, Tile t)
         {
-            foreach (var b in plan.Breaks) if (b.Solid < 0 && b.Through && Touch(t.From, t.Along, b)) return true;
+            foreach (var b in plan.Breaks) if (b.Solid < 0 && b.Through && Touch(t.From, t.Along, t.Length, b)) return true;
             return false;
         }
 
@@ -230,7 +257,8 @@ namespace CoOpHorror.Map
             var worst = new List<Tile>(tiles);
             worst.Sort((a, b) => a.Wear != b.Wear ? b.Wear.CompareTo(a.Wear) : Order(plan, a).CompareTo(Order(plan, b)));
             var taken = new HashSet<(int, int, bool)>();
-            foreach (var kind in new[] { WallTile.Crawl, WallTile.Peephole })
+            if (plan.Drawn) foreach (var t in tiles) if (t.Whole || plan.Breaks.Exists(b => Near(b.From, t.From) && b.Along == t.Along)) taken.Add((t.X, t.Z, t.East));   // (the drawing says where the holes are)
+            if (!plan.Drawn) foreach (var kind in new[] { WallTile.Crawl, WallTile.Peephole })
             {
                 var want = 1 + random.Next(Cap(kind, plan.Level));
                 foreach (var t in worst)
@@ -260,24 +288,37 @@ namespace CoOpHorror.Map
             // nothing spotless right beside a hole
             foreach (var t in whole)
                 if (HoleBeside(plan, t) && Make(plan, t, null, WallTile.Cracked, random) is { } crack) plan.Breaks.Add(crack);
-            Mass(plan, random);
+            if (!plan.Drawn) Mass(plan, random);
         }
 
         private static float Range(System.Random random, float a, float b) => a + (float)random.NextDouble() * (b - a);
 
         private static PlanBreak Make(MapPlan plan, Tile t, PlanDoor door, WallTile tile, System.Random random)
         {
+            // where on the tile: beside its doorway, or anywhere 1.25 m clear of its ends
+            var gapFrom = 0f;
+            var gapTo = t.Length;
+            if (door != null)
+            {
+                var at = Vector3.Dot(door.Mid - t.From, t.Along);
+                (gapFrom, gapTo) = (at - door.Width / 2f, at + door.Width / 2f);
+            }
+            else if (t.Length < 2.5f) return null;
+            var spots = 1 + Mathf.FloorToInt((t.Length - 2.5f) / 0.25f + 0.001f);
             for (var attempt = 0; attempt < 8; attempt++)
             {
-                var b = new PlanBreak { Tile = tile, A = t.A, B = t.B, From = t.From, Along = t.Along, Length = MapPlan.Cell, Wear = t.Wear, Seed = random.Next() };
+                var b = new PlanBreak { Tile = tile, A = t.A, B = t.B, From = t.From, Along = t.Along, Length = t.Length, Wear = t.Wear, Seed = random.Next() };
                 Shape(b, random);
                 if (door != null)
                 {
                     // the 1.5 m of wall on either side of a doorway
-                    b.HalfWidth = Mathf.Min(b.HalfWidth, 0.42f);
-                    b.At = random.Next(2) == 0 ? 0.75f : MapPlan.Cell - 0.75f;
+                    var near = random.Next(2) == 0;
+                    var room = near ? gapFrom : t.Length - gapTo;
+                    if (room < 1.2f) continue;
+                    b.HalfWidth = Mathf.Min(b.HalfWidth, room / 2f - 0.33f);
+                    b.At = near ? room / 2f : t.Length - room / 2f;
                 }
-                else b.At = 1.25f + 0.25f * random.Next(11);
+                else b.At = 1.25f + 0.25f * random.Next(spots);
                 if (b.Through) { b.Sides = 3; if (Opens(plan, b)) return b; continue; }
                 for (var side = 1; side <= 2; side++) if (Shows(plan, b, side == 1 ? 1f : -1f)) b.Sides |= side;
                 // one face, or (the worse the likelier) both
@@ -321,7 +362,7 @@ namespace CoOpHorror.Map
             for (var k = -1; k <= 1; k++)
             {
                 var r = plan.RoomAt(b.Point + b.Along * (k * (b.HalfWidth + 0.45f)) + b.Normal * (side * 0.6f));
-                if (r == null || r.Corridor || room != null && r != room) return false;
+                if (r == null || (r.Corridor && !plan.Drawn) || room != null && r != room) return false;
                 room = r;
             }
             // (nor a partition right along the edge of a strip that is walled off)

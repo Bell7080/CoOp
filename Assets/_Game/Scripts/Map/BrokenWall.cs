@@ -40,7 +40,7 @@ namespace CoOpHorror.Map
             return go;
         }
 
-        private static GameObject Piece(Transform parent, string name, string meshName, MeshLists lists, Material material)
+        internal static GameObject Piece(Transform parent, string name, string meshName, MeshLists lists, Material material)
         {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(BuiltMesh));
             go.transform.SetParent(parent, false);

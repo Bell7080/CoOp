@@ -90,7 +90,7 @@ namespace CoOpHorror.UI
             if (camera != mapCamera) return;
             if (roofs.Count == 0)
                 foreach (var renderer in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                    if (renderer.name.StartsWith("Ceiling_") || renderer.name == "HullRoof" || renderer.name == "RibTop")
+                    if (renderer.name.StartsWith("Ceiling_") || renderer.name == "HullRoof" || renderer.name.StartsWith("Shell_"))
                         roofs.Add((renderer, renderer.enabled));
             foreach (var (renderer, enabled) in roofs) if (renderer != null) renderer.enabled = false;
             fog = RenderSettings.fog; ambient = RenderSettings.ambientLight; ambientMode = RenderSettings.ambientMode;

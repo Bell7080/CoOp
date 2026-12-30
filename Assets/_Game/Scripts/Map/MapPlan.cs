@@ -58,9 +58,22 @@ namespace CoOpHorror.Map
         public Rect CellRect(int cx, int cz) => new(X0 + cx * Cell, Z0 + cz * Cell, Cell, Cell);
         public Rect Bounds => new(X0, Z0, Columns * Cell, Rows * Cell);
 
+        // (2026-12-29) A drawn map (DrawnMap): rooms of any size on several levels instead of 5 m cells. Its walls are
+        // the Segments; Columns x Rows still cover it with 5 m cells, but only for the wear. RoomOfCell is null.
+        public bool Drawn;
+        public readonly List<PlanSegment> Segments = new();
+
+        // The floor under a world point (the lobby's is 0).
+        public float FloorAt(Vector3 p) => RoomAt(p)?.FloorAt(p) ?? 0f;
+
         // The room a world point is in (side rooms first), or null outside the map.
         public PlanRoom RoomAt(Vector3 p)
         {
+            if (Drawn)
+            {
+                foreach (var r in Rooms) if (r.Rect.Contains(new Vector2(p.x, p.z))) return r;
+                return null;
+            }
             foreach (var r in Rooms) if (r.Parent >= 0 && r.Rect.Contains(new Vector2(p.x, p.z))) return r;
             var cx = Mathf.FloorToInt((p.x - X0) / Cell);
             var cz = Mathf.FloorToInt((p.z - Z0) / Cell);
@@ -100,8 +113,26 @@ namespace CoOpHorror.Map
         public readonly List<Rect> Bridges = new();    // narrow walkways over holes (floor level)
         public readonly List<PlanWall> Partitions = new();
         public bool IsSide => Parent >= 0;
-        public Vector3 Center => new(Rect.center.x, 0f, Rect.center.y);
+        public Vector3 Center => new(Rect.center.x, FloorAt(new Vector3(Rect.center.x, 0f, Rect.center.y)), Rect.center.y);
         public int CellCount => Cells.width * Cells.height;
+
+        // Drawn maps only.
+        public string Key;                         // which room of the drawing it is
+        public float Floor;                        // floor level (a sloping corridor: of its low end)
+        public PlanRamp? Slope;                    // the floor itself climbs here (Bottom.y = Floor)
+        public readonly List<Rect> Cores = new();  // solid from floor to ceiling: a pillar, a stub of wall, a filled-in corner
+        public int Loot = -1;                      // appliances to put out (-1: the recipe's own number)
+        public string[] Layout;                    // the furniture, by hand (MapBuilder.Drawn)
+        public readonly List<PlanLamp> Lamps = new();
+        public MapArea FloorLike, WallLike;        // the floor and the walls of another kind of room (None: its own)
+        public bool Sky;                           // a rooftop: the night sky on its lid and over its parapet
+        public Color? LampTint;                    // a light of its own, to know the place by
+
+        public float FloorAt(Vector3 p)
+        {
+            if (Slope is not { } s) return Floor;
+            return Floor + s.Rise * Mathf.Clamp01(Vector3.Dot(p - new Vector3(s.Bottom.x, p.y, s.Bottom.z), s.Direction) / s.Length);
+        }
     }
 
     public sealed class PlanDoor
@@ -115,6 +146,8 @@ namespace CoOpHorror.Map
         public bool Swing, Double;
         public bool Broken;                        // no doorway: the wall came down here (MapDamage.Breaches)
         public bool Powered;                       // shut until a gate is fed (never a swing door as well)
+        public bool Open;                          // no wall there at all: the head of a ramp
+        public int BoltedFrom = -1;                // a back door: bolted on this room's side until somebody opens it from there
 
         // Direction into room `room` through this doorway.
         public Vector3 Into(PlanRoom room)
@@ -124,6 +157,23 @@ namespace CoOpHorror.Map
             var side = AlongZ ? Mathf.Sign(c.x - Mid.x) : Mathf.Sign(c.z - Mid.z);
             return axis * (side == 0f ? 1f : side);
         }
+    }
+
+    // Drawn maps: a straight stretch of wall between rooms A and B (-1: outside) with one doorway at most.
+    // Along +Z: A is west of it, B east. Along +X: A is south of it, B north.
+    public sealed class PlanSegment
+    {
+        public int A, B;
+        public Vector3 From, Along;                // From.y: the lower of the two floors
+        public float Length;
+        public bool Overlook;                      // the higher room looks down into the lower one over a railing
+        public bool Level;                         // both floors flat and at one height
+    }
+
+    public struct PlanLamp
+    {
+        public Vector2 At;
+        public bool On;
     }
 
     public struct PlanDeck

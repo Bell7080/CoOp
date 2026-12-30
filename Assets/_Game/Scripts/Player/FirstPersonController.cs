@@ -181,6 +181,11 @@ namespace CoOpHorror.Player
         private bool automationJump;
         public void RequestJump() => automationJump = true;
 
+        // Owner: where the feet want to go (m/s), whatever stops them. Doors give way to it (SwingDoor.Bodies).
+        public Vector3 Wish { get; private set; }
+        private Vector3 doorSlide;
+        public void SlideAlongDoor(Vector3 velocity) => doorSlide = velocity;
+
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -479,6 +484,9 @@ namespace CoOpHorror.Player
 
             var move = (transform.right * input.x + transform.forward * input.y);
             move = Vector3.ClampMagnitude(move, 1f) * (flat ? FlatSpeed : crouch ? CrouchSpeed : running ? RunSpeed * (PlayerItems.Level(this, Perk.SprintLegs) > 0 ? SprintLegsScale : 1f) : WalkSpeed) * (Slowed ? slowFactor : 1f) * (Limping ? LimpSpeed : 1f);
+            Wish = move;
+            move += doorSlide; // (round the end of a door leaf that is open as far as it goes)
+            doorSlide = Vector3.zero;
             var grounded = controller.isGrounded;
             if (grounded && verticalVelocity <= 0f)
             {

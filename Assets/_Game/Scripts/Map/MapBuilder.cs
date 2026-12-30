@@ -25,6 +25,7 @@ namespace CoOpHorror.Map
         public Vector3 Side;          // power gates: where the terminal hangs (in the gate's space)
         public float SideYaw;         // ...and which way it faces
         public int Zone;              // breaker panels: the part of the map they light
+        public bool Bolted;           // swing doors: shut from the +Z side until opened from the other
         public int Pose = -1;         // disguised creatures: the item (index in MapLibrary.Items) it poses as, -1 = its own desk fan
     }
 
@@ -47,6 +48,7 @@ namespace CoOpHorror.Map
         // the host spawns the networked one (SpawnKind.Furniture) on the same spot, so the door angles sync
         public readonly List<GameObject> LocalOpenables = new();
         public readonly List<WaterPuddle> Water = new();
+        public readonly List<SteamVent> Vents = new();  // burst heating pipes (drawn maps)
         public readonly List<LeakSpot> Leaks = new();   // China: where a wall gives shocks
     }
 
@@ -55,7 +57,7 @@ namespace CoOpHorror.Map
     // and works out where every networked thing goes: appliances on the item spawn zones of the furniture (only
     // things that belong to that room), lamps, CCTV, swing doors, wardrobes, the supply station and
     // the creatures. Same plan, same result everywhere: every random draw comes from the plan's seed.
-    public static class MapBuilder
+    public static partial class MapBuilder
     {
         private const float Grid = 0.25f;     // furniture occupancy grid
         private const float LampDrop = 1.75f; // lamp root below the ceiling (its cord reaches up to it)
@@ -72,9 +74,13 @@ namespace CoOpHorror.Map
             build.Ceilings.SetParent(ceilingParent, false);
             var theme = plan.Theme;
 
-            Floors(library, plan, build);
-            Walls(library, plan, build);
-            Corridors(library, plan, build);
+            if (plan.Drawn) Shell(library, plan, build);
+            else
+            {
+                Floors(library, plan, build);
+                Walls(library, plan, build);
+                Corridors(library, plan, build);
+            }
             Pits(library, plan, build);
             Structures(library, plan, build);
 
@@ -145,6 +151,7 @@ namespace CoOpHorror.Map
         private static Material FloorOf(MapPlan plan, PlanRoom room)
         {
             var theme = plan.Theme;
+            if (room.FloorLike != MapArea.None && theme.Look(room.FloorLike) is { } ground && ground.Floor != null) return ground.Floor;
             if (room.Corridor || room.Entrance) return theme.HallFloor;
             var look = theme.Look(room.Area);
             return look != null && look.Floor != null ? look.Floor : theme.HallFloor;
@@ -154,6 +161,7 @@ namespace CoOpHorror.Map
         {
             var theme = plan.Theme;
             if (room == null) return theme.WallOuter;
+            if (room.WallLike != MapArea.None && theme.Look(room.WallLike) is { } dress && dress.Wall != null) return dress.Wall;
             if (room.Corridor) return theme.WallOuter;
             var look = theme.Look(room.Area);
             return look != null && look.Wall != null ? look.Wall : theme.Wall;
@@ -347,7 +355,7 @@ namespace CoOpHorror.Map
                 foreach (var piece in list)
                     if (piece != null) stands.Add(Footprint(piece.transform.position, piece.transform.rotation, piece.Footprint));
             foreach (var s in build.Spawns)
-                if (s.Position.y < 1f && s.Kind is not (SpawnKind.Lamp or SpawnKind.Cctv or SpawnKind.Creature))
+                if (s.Position.y - plan.FloorAt(s.Position) < 1f && s.Kind is not (SpawnKind.Lamp or SpawnKind.Cctv or SpawnKind.Creature))
                     stands.Add(Footprint(s.Position, s.Rotation, s.Kind is SpawnKind.Wardrobe or SpawnKind.Supply ? new Vector2(1.7f, 1.3f) : new Vector2(0.9f, 0.9f)));
             foreach (var hurt in plan.Breaks)
             {
@@ -549,13 +557,13 @@ namespace CoOpHorror.Map
                             if (ClipShaftRun(shaftRuns, ref pa, ref pb))
                             {
                                 shaftRuns.Add((pa, pb));
-                                WallPiece(build.Root, pa, pb, -MapPlan.PitDepth, -0.5f, 0.2f, library.PitWall);
+                                WallPiece(build.Root, pa, pb, -MapPlan.PitDepth, room.Floor - 0.5f, 0.2f, library.PitWall);
                             }
                             var len = Vector3.Distance(pa, pb);
                             if (library.Hazard != null && random.NextDouble() < 0.75)
                             {
                                 var mid = (pa + pb) / 2f + outward * 0.05f;
-                                var rim = Box(build.Root, "PitRim", new Vector3(mid.x, 0.006f, mid.z), new Vector3(0.18f, 0.012f, len), library.Hazard, true, Quaternion.LookRotation(dir));
+                                var rim = Box(build.Root, "PitRim", new Vector3(mid.x, room.Floor + 0.006f, mid.z), new Vector3(0.18f, 0.012f, len), library.Hazard, true, Quaternion.LookRotation(dir));
                                 // stripes repeat along the rim at their own width, not squashed to the box
                                 var block = new MaterialPropertyBlock();
                                 block.SetVector("_BaseMap_ST", new Vector4(1f, Mathf.Max(1f, Mathf.Round(len / 0.18f)), 0f, 0f));
@@ -565,14 +573,14 @@ namespace CoOpHorror.Map
                             if (library.Railing != null && random.NextDouble() < 0.35 && len > 1.5f)
                             {
                                 var railLength = len * (0.3f + 0.4f * (float)random.NextDouble());
-                                Rail(build.Root, pa + outward * 0.02f, pa + outward * 0.02f + dir * railLength, 0f, library.Railing);   // (right at the edge: the walkway behind it stays whole)
+                                Rail(build.Root, pa + outward * 0.02f, pa + outward * 0.02f + dir * railLength, room.Floor, library.Railing);   // (right at the edge: the walkway behind it stays whole)
                             }
                         }
                     }
                 }
                 foreach (var b in room.Bridges)
                 {
-                    Box(build.Root, "Bridge", new Vector3(b.center.x, -0.13f, b.center.y), new Vector3(b.width, 0.3f, b.height), library.Grating != null ? library.Grating : library.Metal);
+                    Box(build.Root, "Bridge", new Vector3(b.center.x, room.Floor - 0.13f, b.center.y), new Vector3(b.width, 0.3f, b.height), library.Grating != null ? library.Grating : library.Metal);
                 }
             }
         }
@@ -671,7 +679,7 @@ namespace CoOpHorror.Map
                     Railing(2, new Vector3(r.xMin, 0f, r.yMin), new Vector3(r.xMax, 0f, r.yMin), Vector3.forward);
                     Railing(3, new Vector3(r.xMin, 0f, r.yMax), new Vector3(r.xMax, 0f, r.yMax), Vector3.back);
                 }
-                foreach (var ramp in room.Ramps) Ramp(library, build, ramp);
+                if (!plan.Drawn) foreach (var ramp in room.Ramps) Ramp(library, build, ramp);   // (Shell: Wedge)
             }
         }
 
@@ -1103,7 +1111,8 @@ namespace CoOpHorror.Map
         {
             var inset = MapPlan.WallThickness / 2f;
             var area = Rect.MinMaxRect(room.Rect.xMin + inset, room.Rect.yMin + inset, room.Rect.xMax - inset, room.Rect.yMax - inset);
-            var s = new Surface(area, 0f);
+            var s = new Surface(area, room.Floor);
+            foreach (var core in room.Cores) s.Mark(core, 2);
             foreach (var h in room.Holes) s.Mark(new Rect(h.xMin - HoleClear, h.yMin - HoleClear, h.width + HoleClear * 2f, h.height + HoleClear * 2f), 2);
             foreach (var b in room.Bridges) s.Mark(new Rect(b.xMin - 0.5f, b.yMin - 0.5f, b.width + 1f, b.height + 1f), 2);
             foreach (var so in room.Solids) s.Mark(so, 2);
@@ -1234,6 +1243,7 @@ namespace CoOpHorror.Map
                 var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 21, plan.Level));
                 var surface = RoomSurface(plan, room);
                 surfaces[room.Index] = surface;
+                if (room.Layout != null) { Arrange(library, plan, build, room, surface, random, list, tall, ref wardrobes, ref supplyPlaced); continue; }
                 if (room.Corridor) continue;
                 var recipe = room.Recipe;
                 if (recipe == null) continue;
@@ -1428,10 +1438,11 @@ namespace CoOpHorror.Map
             // gets a lamp one time in three (two in three next to the lobby, so the way back to the ship and
             // the transmitter is never all dark); a merged room 1-2, a tall hall 2-3; corridor lamps at least
             // 9 m apart since the 5 m cells, so most corridor cells have none.)
+            if (plan.Drawn) DrawnLamps(library, plan, build);
             var corridorLamps = new List<Vector2>();
             var lampOrder = new List<PlanRoom>(plan.Rooms);
             lampOrder.Sort((a, b) => a.Depth.CompareTo(b.Depth) != 0 ? a.Depth.CompareTo(b.Depth) : a.Index.CompareTo(b.Index));
-            if (library.LampPrefab != null && plan.Special != SpecialStage.NoLamps)
+            if (!plan.Drawn && library.LampPrefab != null && plan.Special != SpecialStage.NoLamps)
                 foreach (var room in lampOrder)
                 {
                     var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 31, 0));
@@ -1520,7 +1531,7 @@ namespace CoOpHorror.Map
             {
                 var random = new System.Random(MapGenerator.Hash(plan.Seed, 0, 41, plan.Level));
                 var rooms = new List<PlanRoom>();
-                foreach (var r in plan.Rooms) if (!r.IsSide) rooms.Add(r);
+                foreach (var r in plan.Rooms) if (!r.IsSide && r.Slope == null) rooms.Add(r);
                 MapGenerator.Shuffle(rooms, random);
                 // rooms come before corridors; the lobby always gets one (the first view out of the ship)
                 rooms.Sort((a, b) => (a.Entrance ? 0 : a.Corridor ? 2 : 1).CompareTo(b.Entrance ? 0 : b.Corridor ? 2 : 1));
@@ -1568,7 +1579,7 @@ namespace CoOpHorror.Map
                 if (!d.Swing || d.Inner || d.B < 0) continue;
                 var prefab = d.Double ? library.SwingDoorDouble : library.SwingDoorSingle;
                 if (prefab == null) continue;
-                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.SwingDoor, Prefab = prefab, Position = d.Mid, Rotation = Quaternion.Euler(0f, d.AlongZ ? 90f : 0f, 0f), Room = d.A, Id = d.Double ? "door2" : "door1" });
+                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.SwingDoor, Prefab = prefab, Position = d.Mid, Rotation = d.BoltedFrom >= 0 ? Quaternion.LookRotation(-d.Into(plan.Rooms[d.BoltedFrom])) : Quaternion.Euler(0f, d.AlongZ ? 90f : 0f, 0f), Bolted = d.BoltedFrom >= 0, Room = d.A, Id = d.Double ? "door2" : "door1" });
             }
             Gates(library, plan, build);
             Breakers(library, plan, build, tall, placed);
@@ -1635,7 +1646,7 @@ namespace CoOpHorror.Map
             {
                 var random = new System.Random(MapGenerator.Hash(plan.Seed, zone, 103, plan.Level));
                 var rooms = new List<PlanRoom>();
-                foreach (var r in plan.Rooms) if (r.Zone == zone && !r.IsSide && !r.Powered) rooms.Add(r);
+                foreach (var r in plan.Rooms) if (r.Zone == zone && !r.IsSide && !r.Powered && r.Slope == null) rooms.Add(r);
                 MapGenerator.Shuffle(rooms, random);
                 rooms.Sort((a, b) => (a.Corridor ? 0 : a.Entrance ? 2 : 1).CompareTo(b.Corridor ? 0 : b.Entrance ? 2 : 1));
                 // a roomy stretch first, then any bit of wall one can stand at
@@ -1645,7 +1656,7 @@ namespace CoOpHorror.Map
                     foreach (var room in rooms)
                     {
                         if (tight == 0 ? !CameraSpot(plan, room, random, blockers, out var p, out var rot, out _, 1.9f) : !CameraSpot(plan, room, random, blockers, out p, out rot, out _, 1.6f, 1f, 0.9f)) continue;
-                        p.y = 0f;
+                        p.y = room.Floor;
                         build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Breaker, Prefab = library.BreakerPrefab, Position = p + Vector3.up * BreakerHeight, Rotation = rot, Room = room.Index, Zone = zone, Id = "breaker" });
                         blockers.Add(Footprint(p, rot, new Vector2(1.6f, 1.4f)));
                         found = true;
@@ -1699,6 +1710,7 @@ namespace CoOpHorror.Map
             MapGenerator.Shuffle(sides, random);
             foreach (var side in sides)
             {
+                if (plan.Drawn && Overlooks(plan, room, side)) continue;   // (a railing is no wall)
                 Vector3 a, b, inward;
                 switch (side)
                 {
@@ -1707,6 +1719,7 @@ namespace CoOpHorror.Map
                     case 2: a = new Vector3(r.xMin, 0f, r.yMin); b = new Vector3(r.xMax, 0f, r.yMin); inward = Vector3.forward; break;
                     default: a = new Vector3(r.xMin, 0f, r.yMax); b = new Vector3(r.xMax, 0f, r.yMax); inward = Vector3.back; break;
                 }
+                a.y = b.y = room.Floor;
                 var length = Vector3.Distance(a, b);
                 var dir = (b - a).normalized;
                 for (var attempt = 0; attempt < 12; attempt++)
@@ -1769,17 +1782,21 @@ namespace CoOpHorror.Map
                 var recipe = room.Recipe;
                 if (room.Corridor || recipe == null) { cap[room.Index] = 0; continue; }
                 // big appliances in place of the furniture they stand for (a real fridge in the kitchen run)
-                var swaps = Swaps(library, plan, build, room, placed[room.Index], random, perMap);
+                // (drawn maps: only away from the ship, a fridge by the door is half of what the stage asks for)
+                var swaps = plan.Drawn && room.Depth < 4 ? 0 : Swaps(library, plan, build, room, placed[room.Index], random, perMap);
                 // a room that kept its fridge (washer, stove) gets no second one standing on the floor
                 var except = new List<string>();
                 foreach (var piece in placed[room.Index])
                     if (piece != null && StandsFor.TryGetValue(piece.Id, out var twins)) except.AddRange(twins);
+                // (drawn maps: nothing big within two doors of the ship)
+                if (plan.Drawn && room.Depth <= 2) foreach (var item in library.Items) if (item.Watts > NearShipWatts) except.Add(item.Id);
                 var zones = new List<ItemSpawnZone>();
                 foreach (var piece in placed[room.Index])
                     foreach (var zone in piece.Zones)
                         if (zone.Kind != ZoneKind.Inside || piece.Openable) zones.Add(zone);
                 surfaces.TryGetValue(room.Index, out var surface);
-                zones.AddRange(FloorZones(build, room, surface, random));
+                if (plan.Drawn) { if (drawnSpots.TryGetValue(room.Index, out var drawn)) zones.AddRange(drawn); }
+                else zones.AddRange(FloorZones(build, room, surface, random));
                 MapGenerator.Shuffle(zones, random);
                 // (8 m cells: 0-1 in a small room; a big room by the square root of its cells, 2-3 in a merged
                 // pair, 3-6 in a 3x3 hall, so the map total stays about what it was with fewer, bigger rooms)
@@ -1788,6 +1805,7 @@ namespace CoOpHorror.Map
                 if (room.CellCount > 1 && !room.IsSide) budget = Mathf.RoundToInt(Mathf.Max(1, budget) * scale * 0.8f);
                 else if (budget > 0 && random.NextDouble() < 0.45) budget = 0; // twice the rooms of the 12 m grid
                 if (room.IsSide) budget = Mathf.Min(budget, 1);
+                if (room.Loot >= 0) budget = room.Loot;
                 cap[room.Index] = Mathf.Max(budget, room.IsSide ? 1 : Mathf.CeilToInt(2f * scale));
                 budget -= swaps;
                 count[room.Index] = swaps;
@@ -1821,6 +1839,7 @@ namespace CoOpHorror.Map
             var need = StageCurve.MinOnMap(plan.Stage, plan.Def);
             var top = new System.Random(MapGenerator.Hash(plan.Seed, 0, 71, 0));
             MapGenerator.Shuffle(leftovers, top);
+            if (plan.Drawn) Deepest(leftovers);   // what is still missing lies deep in the building, not by the ship
             // the shop's job (D10): three of the appliance it asks for, before the top-up takes the places that are
             // left (big things have few)
             if (plan.Wanted != null)
@@ -1983,6 +2002,7 @@ namespace CoOpHorror.Map
 
         // ---------------- water on the floor ----------------
 
+        private const int NearShipWatts = 180;
         public const float PuddleRadius = 0.85f;
         private const int PuddlesLeast = 3;
         private static readonly (MapArea area, double chance)[] Wet =
@@ -2002,7 +2022,7 @@ namespace CoOpHorror.Map
                 foreach (var room in rooms)
                 {
                     if (build.Water.Count >= enough) break;
-                    if (room.Corridor || room.Entrance || !lastSurfaces.TryGetValue(room.Index, out var s)) continue;
+                    if (room.Corridor || room.Entrance || room.Slope != null || !lastSurfaces.TryGetValue(room.Index, out var s)) continue;
                     var chance = 0d;
                     foreach (var (area, c) in Wet) if ((room.Area & area) != 0) chance = System.Math.Max(chance, c);
                     if (pass == 0 ? order.NextDouble() >= chance : pass == 1 && chance <= 0d) continue;
@@ -2016,7 +2036,7 @@ namespace CoOpHorror.Map
                         var box = new Rect(p.x - radius, p.y - radius, radius * 2f, radius * 2f);
                         if (!s.Clear(box) || plan.InHole(p, radius + 0.2f)) continue;   // never across a doorway or under furniture
                         if (plan.RoomAt(new Vector3(p.x, 0f, p.y)) != room) continue;
-                        build.Water.Add(WaterPuddle.Lay(RoomRoot(build, room), library.Water, new Vector3(p.x, 0f, p.y), radius, (float)order.NextDouble() * 360f));
+                        build.Water.Add(WaterPuddle.Lay(RoomRoot(build, room), library.Water, new Vector3(p.x, room.Floor, p.y), radius, (float)order.NextDouble() * 360f));
                         break;
                     }
                 }
@@ -2164,7 +2184,9 @@ namespace CoOpHorror.Map
             foreach (var r in plan.Rooms) if (!r.IsSide && !r.Powered && r.Depth >= 2 && r.Depth != int.MaxValue) starts.Add(r);
             if (starts.Count == 0) foreach (var r in plan.Rooms) if (!r.Entrance && !r.IsSide && !r.Powered) starts.Add(r);
             MapGenerator.Shuffle(starts, random);
-            starts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
+            // (a drawn map has one deepest room: anywhere in its deep half, or everybody knew where to look)
+            if (plan.Drawn) starts.RemoveAll(r => r.Depth < 4);
+            else starts.Sort((a, b) => b.Depth.CompareTo(a.Depth));
             for (var i = 0; i < plan.Def.Creatures && walkers.Count > 0 && starts.Count > 0; i++)
             {
                 // no more of the strong kinds than a crew can play around (CreatureGrades)
@@ -2253,6 +2275,7 @@ namespace CoOpHorror.Map
             var p = new Vector2(c.x, c.z);
             var blocked = plan.InHole(p, 0.8f);
             foreach (var s in room.Solids) if (s.Contains(p)) blocked = true;
+            foreach (var core in room.Cores) if (core.Contains(p)) blocked = true;
             if (!blocked) return c;
             foreach (var id in room.DoorIds)
             {

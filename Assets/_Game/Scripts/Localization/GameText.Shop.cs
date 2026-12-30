@@ -107,6 +107,7 @@ namespace CoOpHorror.Localization
             ["items.needDoor"] = "여닫이문을 보고 쓰세요",
             ["items.breakerDone"] = "근처 전등 {0}개가 꺼졌습니다",
             ["items.beaconCount"] = "귀환 비콘 — {0}초 뒤 우주선으로",
+            ["door.bolted"] = "반대쪽에서 빗장이 걸려 있음",
             ["door.locked"] = "전자 도어락으로 잠김 ({0}초)",
             ["gadget.kettle"] = "전기 주전자",
             ["gadget.matArmed"] = "대기 중 — 괴물이 밟으면 작동",

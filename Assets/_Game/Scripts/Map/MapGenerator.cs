@@ -31,6 +31,7 @@ namespace CoOpHorror.Map
                 Def = library.Level(level),
                 Theme = library.Theme(country),
             };
+            if (DrawnMap.Of(plan) is { } drawing) return DrawnMap.Lay(plan, drawing);
             var random = new System.Random(Hash(seed, (int)country, level, 1));
             plan.Columns = Mathf.Max(2, plan.Def.Columns);
             plan.Rows = Mathf.Max(1, plan.Def.Rows);
@@ -102,7 +103,7 @@ namespace CoOpHorror.Map
         }
 
         // The map in two or three parts of about as many rooms, west to east.
-        private static void Zones(MapPlan plan)
+        internal static void Zones(MapPlan plan)
         {
             var rooms = new List<PlanRoom>();
             foreach (var r in plan.Rooms) if (!r.IsSide) rooms.Add(r);
@@ -326,7 +327,19 @@ namespace CoOpHorror.Map
                 extra--;
             }
             MapDamage.Breaches(plan);
-            // depth from the lobby (breadth first)
+            Depths(plan);
+            // swing doors in some doorways (never the ship's)
+            foreach (var d in plan.Doors)
+            {
+                if (d.B < 0) continue;
+                d.Swing = random.NextDouble() < plan.Def.DoorChance && !d.Broken;
+                d.Double = random.Next(2) == 0;
+            }
+        }
+
+        // Depth from the lobby (breadth first).
+        internal static void Depths(MapPlan plan)
+        {
             foreach (var r in plan.Rooms) r.Depth = int.MaxValue;
             var queue = new Queue<int>();
             plan.Rooms[plan.EntranceRoom].Depth = 0;
@@ -342,13 +355,6 @@ namespace CoOpHorror.Map
                     plan.Rooms[other].Depth = r.Depth + 1;
                     queue.Enqueue(other);
                 }
-            }
-            // swing doors in some doorways (never the ship's)
-            foreach (var d in plan.Doors)
-            {
-                if (d.B < 0) continue;
-                d.Swing = random.NextDouble() < plan.Def.DoorChance && !d.Broken;
-                d.Double = random.Next(2) == 0;
             }
         }
 

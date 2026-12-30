@@ -130,7 +130,7 @@ namespace CoOpHorror.UI
                 foreach (var mark in stage.TeamMarks)
                 {
                     var kind = Mathf.Clamp((int)mark.Kind - 1, 0, 2);
-                    var floor = mark.Position.y > UpperFloorFeet - 0.6f ? 1 : 0;
+                    var floor = OnUpper(mark.Position + Vector3.up * 0.6f) ? 1 : 0;
                     while (teamMarks.Count <= drawn)
                     {
                         var made = MakeImage("TeamMark", floors[0], circle);

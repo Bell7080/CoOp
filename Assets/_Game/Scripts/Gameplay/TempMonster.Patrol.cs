@@ -185,9 +185,10 @@ namespace CoOpHorror.Gameplay
             var plan = StageMap.Instance != null ? StageMap.Instance.Plan : null;
             if (plan == null || index < 0 || index >= plan.Rooms.Count) return false;
             var r = plan.Rooms[index].Rect;
+            var floor = plan.Rooms[index].Center.y;
             for (var i = 0; i < 5; i++)
             {
-                var at = new Vector3(Random.Range(r.xMin + 0.8f, r.xMax - 0.8f), 0f, Random.Range(r.yMin + 0.8f, r.yMax - 0.8f));
+                var at = new Vector3(Random.Range(r.xMin + 0.8f, r.xMax - 0.8f), floor, Random.Range(r.yMin + 0.8f, r.yMax - 0.8f));
                 if (Reachable(at, out point)) return true;
             }
             return false;

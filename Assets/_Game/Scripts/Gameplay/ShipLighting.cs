@@ -7,12 +7,16 @@ namespace CoOpHorror.Gameplay
     public sealed class ShipLighting : MonoBehaviour
     {
         public Light[] Lights;
+        public Renderer[] Tubes;       // the glass in the lamps: glows as brightly as the lights are
+        public ReflectionProbe Mirror; // what the metal walls reflect: the lit cabin, so it fades with the lamps
         public float FadeSpeed = 0.8f; // brightness per second
 
         private float[] full;
         private float level;
         private float lastStep = -1f;
         private float flickerUntil;
+        private MaterialPropertyBlock block;
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private void Awake()
         {
@@ -46,7 +50,14 @@ namespace CoOpHorror.Gameplay
 
         private void Apply(float value, bool flicker)
         {
+            if (Mirror != null) Mirror.intensity = 1.7f * value;
             if (Lights == null) return;
+            if (Tubes != null)
+            {
+                block ??= new MaterialPropertyBlock();
+                block.SetColor(BaseColor, Color.Lerp(new Color(0.10f, 0.11f, 0.11f), new Color(0.95f, 1f, 0.98f), value));
+                foreach (var tube in Tubes) if (tube != null) tube.SetPropertyBlock(block);
+            }
             // (no flicker: lights change smoothly)
             for (var i = 0; i < Lights.Length; i++)
             {
