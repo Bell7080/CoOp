@@ -48,7 +48,7 @@ namespace CoOpHorror.Gameplay
         public readonly NetworkVariable<int> Level = new(1);
         // The team's money: power pumped into the transmitter beyond its cap, and whatever is left in the tanks
         // of the players aboard when the ship leaves, exchanged at WattsPerDollar. Spent in the shop.
-        public const int WattsPerDollar = 6;
+        public const int WattsPerDollar = 5;   // (6 until 2026-12-30, 우성: staying for more than the goal has to pay)
         public readonly NetworkVariable<int> Money = new(0);
 
         public void ServerAddMoney(int dollars)
@@ -74,16 +74,16 @@ namespace CoOpHorror.Gameplay
         public static byte CarryShip;   // the ship upgrades, handed over the same way
 
         // Ship upgrades bought for the team, and their cooldowns.
-        public const int ExchangerWattsPerDollar = 5;
+        public const int ExchangerWattsPerDollar = 4;
         public const float RescueCooldown = 45f;
         public const float HornRadius = 80f;    // a noise as good as the whole map hears
         public readonly NetworkVariable<byte> Ship = new(0);
         public readonly NetworkVariable<double> RescueReadyAt = new(0d);
         public bool HasUpgrade(ShipUpgrade upgrade) => IsSpawned && (Ship.Value & (byte)upgrade) != 0;
         public static bool Has(ShipUpgrade upgrade) => Instance != null && Instance.HasUpgrade(upgrade);
-        // Watts per dollar at the transmitter and at take-off (the efficient exchanger: 5 instead of 6).
+        // Watts per dollar at the transmitter and at take-off (the efficient exchanger: 4 instead of 5).
         // On a cursed stage (the shop's capsule) half as many buy the same dollar.
-        public static int Rate => (Has(ShipUpgrade.Exchanger) ? ExchangerWattsPerDollar : WattsPerDollar) / (Instance != null && Instance.IsSpawned && Instance.Cursed.Value ? 2 : 1);
+        public static float Rate => (Has(ShipUpgrade.Exchanger) ? ExchangerWattsPerDollar : WattsPerDollar) / (Instance != null && Instance.IsSpawned && Instance.Cursed.Value ? 2f : 1f);
 
         public void ServerAddUpgrade(ShipUpgrade upgrade)
         {
@@ -353,7 +353,7 @@ namespace CoOpHorror.Gameplay
                 // the power still in the body is cashed in like the tanks below
                 var held = Mathf.FloorToInt(body.ServerTakePower());
                 bodies += held;
-                ServerAddMoney(held / Rate);
+                ServerAddMoney(Mathf.FloorToInt(held / Rate));
                 player.ServerRevive(body.transform.position + Vector3.up * 1.05f, LaunchReviveHealth, true);
                 Aboard.Add(player.OwnerClientId);
                 aliveAboard++;

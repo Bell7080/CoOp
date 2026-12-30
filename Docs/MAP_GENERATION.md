@@ -19,8 +19,8 @@ is the only fixed part of the scene.
    Lamps and cameras carry `MapPlaced`, so each peer configures them (lamp colour, camera number, name, room
    bounds, default yaw) from its own plan.
 4. The transmitter requirement (`Required`) is worked back from the map: 60 % of the watts of every appliance on it
-   (`LevelDef.RequiredShare`, `StageCurve.Settle`). A map that holds too little for `MinRequired` (1500 / 1800 / 2100 /
-   2500 / 2900 W, then +15 % a stage) is topped up with more appliances first. What stands behind a power gate and the
+   (`LevelDef.RequiredShare`, `StageCurve.Settle`). A map that holds too little for `MinRequired` (1500 / 2100 / 2700 /
+   3200 / 3700 W, then +12 % a stage) is topped up with more appliances first. What stands behind a power gate and the
    extra of the overcharged appliance are not counted.
 
 Dev tools: restart = same level, new map; "next level" = level + 1; "other country" / "reroll" redraw.
@@ -77,7 +77,7 @@ Korea's stage 2 is drawn as well; the other later stages still use the grid. Add
 - `PlanRoom.Cores` are solid blocks inside a room (stub walls, pillars, filled corners): they make L-shaped and split rooms.
 - Steam (`SteamVent`, on the `steam_pipe` piece): every 13 s it hisses for 1.8 s, then blows for 3.6 s, 2.4 m far, 4 HP
   per half second. Creatures cannot see through it. It runs on the host's clock, no RPC.
-- Within two rooms of the ship no appliance is over 180 W (`MapBuilder.NearShipWatts`): the good loot lies deep.
+- Within two rooms of the ship no appliance is over 200 W (`MapBuilder.NearShipWatts`): the good loot lies deep.
 - 4 or 5 wardrobes a run. In an office, a workshop or a store it is a steel locker (`SwingDoor.SteelLook`): the same prefab and
   hiding place, the look picked on every peer from the room it stands in. New looks: `CoOp/Maps/Refit wardrobe looks`.
 - The basement corridor has a double door halfway, and the gallery has one to the home, so that nobody sees 18 m at once.
@@ -205,7 +205,7 @@ and the games room in the USA. `SinglePieces` / `SinglePatchPieces` list what a 
 
 ### What else is placed
 
-- `Vaults`: from level 2, 1 or 2 rooms behind a `PowerGate` (100 W opens it), with a big appliance inside. Never on the way
+- `Vaults`: from level 2, 1 or 2 rooms behind a `PowerGate` (100 W opens it), with an appliance of 150 W or more inside. Never on the way
   to anything the round needs.
 - One `BreakerPanel` per district, `PowerPuddle` surfaces on wet floors, one overcharged appliance per map.
 - If the way on foot from a creature's start room to the ship is cut (pits), the host starts it in the farthest room that does

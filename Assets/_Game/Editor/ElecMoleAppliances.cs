@@ -13,8 +13,8 @@ namespace CoOpHorror.Editor
     // medium ones on counters, desks and tables (a few on the floor); large ones stand on the floor like
     // furniture (ZoneKind.Floor: they only show up where the map offers floor spots).
     //
-    // The table gives each one's real power draw; what it holds comes out of its real size and that draw
-    // (AppliancePower, 2026-12-24), like the original seven. Each appliance is a network prefab built from primitives in one of a few looks, with a
+    // The table gives each one's real power draw; what it holds comes out of its size in the game, its shape and that
+    // draw (AppliancePower, 2026-12-30), like the original seven. Each appliance is a network prefab built from primitives in one of a few looks, with a
     // model fitted over them (2026-12-05: every one has a model; the primitives are only the fallback). A Body has its
     // model's proportions, so the collider and the footprint fit what you see.
     public static partial class ElecMolePrototypeSetup
@@ -48,7 +48,8 @@ namespace CoOpHorror.Editor
         {
             public string Id;
             public int Draw;                  // the real thing's power draw, in watts
-            public int Watts => AppliancePower.WattsOf(Body, Draw);
+            public int Watts => AppliancePower.WattsOf(AppliancePower.LitresOf(Body * AppScale(Size), Solid > 0f ? Solid : SolidShare(Look)), Draw);
+            public float Solid;               // the share of its box it fills, where its look says it wrong (0: by the look)
             public AppSize Size;
             public AppLook Look;
             public Vector3 Body;              // metres before the size scale, W x H x D, front +Z
@@ -68,6 +69,16 @@ namespace CoOpHorror.Editor
         {
             AppSize.Small => 1.8f,
             AppSize.Medium => ApplianceScale,
+            _ => 1f,
+        };
+
+        // How much of its box a thing of this shape fills, roughly: a table is mostly air under its top.
+        private static float SolidShare(AppLook look) => look switch
+        {
+            AppLook.Lamp => 0.3f,
+            AppLook.Table or AppLook.Gun => 0.5f,
+            AppLook.Chair or AppLook.Pod => 0.65f,
+            AppLook.Stick or AppLook.Round => 0.8f,
             _ => 1f,
         };
 
@@ -125,10 +136,10 @@ namespace CoOpHorror.Editor
             var orange = new Color(0.82f, 0.45f, 0.16f);
 
             AppDef A(string id, int draw, AppSize size, AppLook look, Vector3 body, Color color, MapArea areas, ZoneKind[] zones,
-                int countries = All, float weight = 1f, int minLevel = 1, int maxPerMap = 99, string model = null, float modelYaw = 0f) => new()
+                int countries = All, float weight = 1f, int minLevel = 1, int maxPerMap = 99, string model = null, float modelYaw = 0f, float solid = 0f) => new()
             {
                 Id = id, Draw = draw, Size = size, Look = look, Body = body, Color = color, Areas = areas, Zones = zones,
-                Countries = countries, Weight = weight, MinLevel = minLevel, MaxPerMap = maxPerMap, Model = model, ModelYaw = modelYaw,
+                Countries = countries, Weight = weight, MinLevel = minLevel, MaxPerMap = maxPerMap, Model = model, ModelYaw = modelYaw, Solid = solid,
             };
             const AppSize S = AppSize.Small, M = AppSize.Medium, L = AppSize.Large;
 
@@ -145,7 +156,7 @@ namespace CoOpHorror.Editor
                 A("edictionary", 2, S, AppLook.Flat, new Vector3(0.16f, 0.093f, 0.137f), blue, Bed | Off, Z(inside, top), K | J, 0.8f, 1, 99, AP("edictionary")),
                 A("handheldgame", 5, S, AppLook.Flat, new Vector3(0.15f, 0.029f, 0.08f), grey, Liv | Bed, Z(inside, top), J, 1f, 1, 99, AP("handheldgame")),
                 A("walkman", 3, S, AppLook.Box, new Vector3(0.17f, 0.13f, 0.04f), steel, Bed, Z(inside, top, shelf), J, 1f, 1, 99, PH("portable_cassette_player")),
-                A("bugzapper", 3, S, AppLook.Flat, new Vector3(0.208f, 0.029f, 0.473f), yellow, Liv | Bed | Shop, Z(top), K | C, 0.9f, 1, 99, AP("bugzapper")),
+                A("bugzapper", 3, S, AppLook.Flat, new Vector3(0.208f, 0.029f, 0.473f), yellow, Liv | Bed | Shop, Z(top), K | C, 0.9f, 1, 99, AP("bugzapper"), solid: 0.4f),
                 A("mosquitomat", 5, S, AppLook.Box, new Vector3(0.08f, 0.033f, 0.079f), green, Bed, Z(top, inside), K | J, 0.8f, 1, 99, AP("mosquitomat")),
                 A("handblender", 300, S, AppLook.Stick, new Vector3(0.06f, 0.34f, 0.06f), white, Kit, Z(inside, shelf), All, 0.7f, 1, 99, FN("handblender")),
                 A("coffeegrinder", 150, S, AppLook.Round, new Vector3(0.118f, 0.2f, 0.139f), black, Kit | Din, Z(top), U, 0.9f, 1, 99, PG("coffee_grinder")),
