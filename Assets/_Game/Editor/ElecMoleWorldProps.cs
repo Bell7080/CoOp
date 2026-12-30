@@ -82,7 +82,7 @@ namespace CoOpHorror.Editor
                 Solid(P("cash_machine", Shop | Hall | Off, K | J | U, W, new Part(IT("cc_atm")))),
 
                 // ---- Korea ----
-                Solid(P("onggi", Kit | Sto | Uti, K, Co, new Part(PH("ceramic_pot"), scale: 1.7f), new Part(PH("ceramic_pot"), At(0.95f, 0f, 0.05f), 60f, scale: 1.25f), new Part(PH("ceramic_pot"), At(0.45f, 0f, 0.62f), 130f))),
+                Solid(P("onggi", Kit | Sto | Uti, K, Co, new Part(FN("onggi")))),
                 Solid(P("lpg", Kit | Uti | Din, K | C | J, Co, new Part(PH("small_lpg_tank")), new Part(PH("small_lpg_tank"), At(0.46f, 0f, 0f), 70f))),
                 Max(P("payphone_stand", Hall | Shop | Din, K, W, new Part(PH("painted_wooden_nightstand")), new Part(PH("korean_public_payphone_01"), At(0f, OnTop, -0.02f), height: 0.74f, zones: false)), 1),
                 Solid(P("milk_crates", Shop | Din | Sto | Kit, K | J | U, Co, new Part(PH("plastic_crate_03")), new Part(PH("plastic_crate_03"), At(0f, 0.27f, 0f), 4f), new Part(PH("plastic_crate_03"), At(0.02f, 0.54f, 0.01f), -6f))),

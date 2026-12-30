@@ -115,8 +115,37 @@ namespace CoOpHorror.Editor
         // Builds a networked object with the scene builder, saves it as a registered network prefab and removes the
         // scene copy. Charge gauges and the map hook are added here (the scene pass that adds them does not see
         // prefabs).
+        // Rebuild only these (prefab names); null = everything. What is not named keeps its prefab as it is.
+        private static HashSet<string> onlyKit;
+        private static bool Kept(string name) => onlyKit != null && !onlyKit.Contains(name);
+
+        // A few changed models without building the whole scene again. "all furniture that uses make_furniture.py" etc. is up to
+        // the caller: names are furniture ids, decor ids and "Appliance_<id>".
+        public static void RebuildPieces(params string[] names)
+        {
+            Materials.Clear();
+            PropMaterials.Clear();
+            AssetDatabase.Refresh();
+            PreparePropTextures();
+            var library = AssetDatabase.LoadAssetAtPath<MapLibrary>(LibraryPath);
+            var prefabs = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsPath);
+            onlyKit = new HashSet<string>(names);
+            netPrefabs = prefabs;
+            try
+            {
+                library.Items = BuildItems(prefabs);
+                library.Furniture = BuildFurnitureKit();
+                BuildDecorKit(library);
+            }
+            finally { onlyKit = null; netPrefabs = null; }
+            EditorUtility.SetDirty(library);
+            EditorUtility.SetDirty(prefabs);
+            AssetDatabase.SaveAssets();
+        }
+
         private static GameObject NetPrefab(NetworkPrefabsList prefabs, string name, Func<GameObject> build, bool placed = false)
         {
+            if (Kept(name) && AssetDatabase.LoadAssetAtPath<GameObject>($"{KitNetDir}/{name}.prefab") is { } kept) return kept;
             var go = build();
             if (go == null) throw new InvalidOperationException("Map kit: could not build " + name);
             go.name = name;
@@ -323,6 +352,10 @@ namespace CoOpHorror.Editor
         // face +Z (Poly Haven's glTF front).
         private const float KF = 180f;
         private static string KN(string name) => "KenneyFurniture/" + name;
+        // 2026-12-29 (우성: replace every asset the review marked): the flat Kenney / Quaternius pieces modelled again, worn and
+        // textured, at real sizes (tools/blender/make_furniture.py). Same ids, so rooms and layouts did not have to change.
+        private static string KR(string name) => $"{ShipPropDir}/Furniture/kr_{name}/kr_{name}";
+        private static string FN(string name) => $"{ShipPropDir}/Furniture/fn_{name}/fn_{name}";
         private static string QH(string name) => "QuaterniusHouse/" + name;
 
         private static PieceDef P(string id, MapArea areas, int countries, FurniturePlacement placement, params Part[] parts) =>
@@ -342,37 +375,35 @@ namespace CoOpHorror.Editor
             var list = new List<PieceDef>
             {
                 // ---- every country ----
-                ZoneAreas(Max(P("counter", Kit | Din | Shop, All, W, new Part(KN("kitchenCabinet"), yaw: KF, box: new Vector3(1.1f, 0.95f, 0.8f))), 4), Kit | Din),
+                ZoneAreas(Max(P("counter", Kit | Din | Shop, All, W, new Part(FN("counter"))), 4), Kit | Din),
                 ZoneAreas(Max(P("counter_upper", Kit, All, W,
-                    new Part(KN("kitchenCabinet"), yaw: KF, box: new Vector3(1.1f, 0.95f, 0.8f)),
-                    new Part(KN("kitchenCabinetUpper"), new Vector3(0f, 1.6f, -0.2f), KF, new Vector3(1.1f, 0.75f, 0.4f))), 4), Kit | Din),
-                Max(P("counter_sink", Kit, All, W, new Part(KN("kitchenSink"), yaw: KF, box: new Vector3(1.1f, 0.95f, 0.8f))), 1),
-                Max(P("stove", Kit, K | J | U, W, new Part(KN("kitchenStove"), yaw: KF, box: new Vector3(1.1f, 0.95f, 0.8f))), 1),
+                    new Part(FN("counter_upper"))), 4), Kit | Din),
+                Max(P("counter_sink", Kit, All, W, new Part(FN("counter_sink"))), 1),
+                Max(P("stove", Kit, K | J | U, W, new Part(FN("stove"))), 1),
                 Max(P("electric_stove", Kit, C | J, W, new Part(PH("electric_stove"))), 2),
                 // (2026-11-29 scale pass: real sizes - tables 0.76 m, a fridge 1.8 m - see Logs/rooms/scale/sizes.md)
-                Max(P("fridge", Kit | Shop, All, W, new Part(KN("kitchenFridgeLarge"), yaw: KF, box: new Vector3(0.9f, 1.8f, 0.78f))), 1),
-                Max(P("fridge_small", Kit | Off | Bed | Shop, All, W, new Part(KN("kitchenFridgeSmall"), yaw: KF, height: 1.1f)), 1),
-                Max(P("table", Din | Kit | Off | Wor, All, Ce, new Part(KN("table"), yaw: KF, box: new Vector3(1.6f, 0.76f, 0.95f))), 2),
+                Max(P("fridge", Kit | Shop, All, W, new Part(FN("fridge"))), 1),
+                Max(P("fridge_small", Kit | Off | Bed | Shop, All, W, new Part(FN("fridge_small"))), 1),
+                Max(P("table", Din | Kit | Off | Wor, All, Ce, new Part(FN("table"))), 2),
                 Max(P("desk", Off | Wor | Bed, All, W,
-                    new Part(KN("table"), yaw: KF, box: new Vector3(1.5f, 0.76f, 0.8f)),
-                    new Part(KN("computerScreen"), new Vector3(0.25f, 0.76f, -0.2f), KF, new Vector3(0.55f, 0.42f, 0.16f), zones: false)), 4),
-                ZoneAreas(Max(P("tv_cabinet", Liv | Bed, All, W, new Part(KN("cabinetTelevision"), yaw: KF, box: new Vector3(1.6f, 0.5f, 0.5f))), 1), Liv | Bed),
-                Max(P("bookcase_low", Liv | Off | Bed | Shop, All, W, new Part(KN("bookcaseOpenLow"), yaw: KF, box: new Vector3(0.95f, 0.95f, 0.55f))), 2),
-                Max(P("bookcase", Off | Liv | Sto | Shop, All, W, new Part(KN("bookcaseOpen"), yaw: KF, height: 2f)), 2),
-                Max(P("bookcase_doors", Off | Bed, All, W, new Part(KN("bookcaseClosedDoors"), yaw: KF, height: 2f)), 1),
-                Max(P("side_table", Liv | Bed | Off, All, W, new Part(KN("sideTableDrawers"), yaw: KF, box: new Vector3(0.55f, 0.62f, 0.45f))), 2),
-                NoZones(Max(P("sofa", Liv, K | J, W, new Part(KN("loungeSofa"), yaw: KF, height: 0.85f)), 1)),
-                NoZones(Max(P("bed_single", Bed, K | U | C, W, new Part(KN("bedSingle"), yaw: KF, height: 0.75f)), 2)),
-                NoZones(Max(P("bed_bunk", Bed, K | C | J, W, new Part(KN("bedBunk"), yaw: KF, height: 1.9f)), 2)),
-                NoZones(Max(P("bed_double", Bed, U | K, W, new Part(KN("bedDouble"), yaw: KF, height: 0.8f)), 1)),
-                Max(P("nightstand", Bed, All, W, new Part(QH("NightStand_1"), height: 0.6f)), 2),
-                Max(P("drawer3", Bed | Liv, U | K, W, new Part(QH("Drawer_3"), height: 0.75f)), 1),
-                Max(P("washer", Uti | Bath, All, W, new Part(KN("washer"), yaw: KF, height: 0.9f)), 2),
-                Max(P("washer_stack", Uti, All, W, new Part(KN("washerDryerStacked"), yaw: KF, height: 1.9f)), 1),
-                NoZones(Max(P("toilet", Bath, All, W, new Part(KN("toilet"), yaw: KF, height: 0.8f)), 1)),
-                NoZones(Max(P("bathtub", Bath, All, W, new Part(KN("bathtub"), yaw: KF, height: 0.6f)), 1)),
-                Max(P("bath_sink", Bath | Uti, All, W, new Part(KN("bathroomSink"), yaw: KF, height: 0.9f)), 1),
-                Max(P("bath_cabinet", Bath, All, W, new Part(KN("bathroomCabinet"), yaw: KF, height: 0.9f)), 1),
+                    new Part(FN("desk"))), 4),
+                ZoneAreas(Max(P("tv_cabinet", Liv | Bed, All, W, new Part(FN("tv_cabinet"))), 1), Liv | Bed),
+                Max(P("bookcase_low", Liv | Off | Bed | Shop, All, W, new Part(FN("bookcase_low"))), 2),
+                Max(P("bookcase", Off | Liv | Sto | Shop, All, W, new Part(FN("bookcase"))), 2),
+                Max(P("bookcase_doors", Off | Bed, All, W, new Part(FN("bookcase_doors"))), 1),
+                Max(P("side_table", Liv | Bed | Off, All, W, new Part(FN("side_table"))), 2),
+                NoZones(Max(P("sofa", Liv, K | J, W, new Part(FN("sofa"))), 1)),
+                NoZones(Max(P("bed_single", Bed, K | U | C, W, new Part(FN("bed_single"))), 2)),
+                NoZones(Max(P("bed_bunk", Bed, K | C | J, W, new Part(FN("bed_bunk"))), 2)),
+                NoZones(Max(P("bed_double", Bed, U | K, W, new Part(FN("bed_double"))), 1)),
+                Max(P("nightstand", Bed, All, W, new Part(FN("nightstand"))), 2),
+                Max(P("drawer3", Bed | Liv, U | K, W, new Part(FN("drawer3"))), 1),
+                Max(P("washer", Uti | Bath, All, W, new Part(FN("washer"))), 2),
+                Max(P("washer_stack", Uti, All, W, new Part(FN("washer_stack"))), 1),
+                NoZones(Max(P("toilet", Bath, All, W, new Part(FN("toilet"))), 1)),
+                NoZones(Max(P("bathtub", Bath, All, W, new Part(FN("bathtub"))), 1)),
+                Max(P("bath_sink", Bath | Uti, All, W, new Part(FN("bath_sink"))), 1),
+                Max(P("bath_cabinet", Bath, All, W, new Part(FN("bath_cabinet"))), 1),
                 Max(P("steel_shelf", Sto | Shop | Uti | Wor | Kit, All, W, new Part(PH("steel_frame_shelves_01"))), 4),
                 Max(P("steel_shelf_narrow", Sto | Uti | Bath, All, W, new Part(PH("steel_frame_shelves_02"))), 3),
                 Max(P("steel_shelf_wide", Sto | Shop | Uti | Wor, All, W, new Part(PH("steel_frame_shelves_03"))), 3),
@@ -380,26 +411,114 @@ namespace CoOpHorror.Editor
                 Max(P("storage_cart", Wor | Sto, All, W, new Part(PH("industrial_storage_cart"))), 1),
                 Max(P("tool_chest", Wor | Uti, All, W, new Part(PH("metal_tool_chest"))), 1),
                 Max(P("worn_rack", Sto | Uti | Wor | Kit, C | U | K, W, new Part(PH("worn_metal_rack"))), 2),
-                Max(P("filing", Off, All, W, new Part(PH("drawer_cabinet"))), 2),
+                Max(P("filing", Off, All, W, new Part(FN("filing"))), 2),
                 Max(P("painted_cabinet", Liv | Off | Kit, K | J, W, new Part(PH("painted_wooden_cabinet"))), 1),
-                Max(P("crate_stack", Sto | Uti, All, Ce, new Part("KenneyFactory/box-large", height: 1.2f)), 3),
+                Max(P("crate_stack", Sto | Uti, All, Ce, new Part(FN("crate_stack"))), 3),
                 NoZones(Max(P("barrel", Uti | Sto | Wor, U | C, Co, new Part(PH("Barrel_01"))), 3)),
-                NoZones(Max(P("plant", Liv | Hall | Off, All, Co, new Part(KN("pottedPlant"), height: 1.2f)), 1)),
-                NoZones(Max(P("trash", Kit | Off | Hall, All, Co, new Part(KN("trashcan"), height: 0.6f)), 1)),
-                NoZones(Max(P("lamp_floor", Liv | Bed, All, Co, new Part(KN("lampRoundFloor"), height: 1.6f)), 1)),
-                NoZones(Max(P("bench", Hall, All, W, new Part(KN("bench"), yaw: KF, box: new Vector3(2.5f, 0.55f, 0.5f))), 2)),
-                NoZones(Max(P("coat_rack", Hall | Bed, All, Co, new Part(KN("coatRack"), yaw: KF, box: new Vector3(0.6f, 1.8f, 0.6f))), 1)),
+                NoZones(Max(P("plant", Liv | Hall | Off, All, Co, new Part(FN("plant"))), 1)),
+                NoZones(Max(P("trash", Kit | Off | Hall, All, Co, new Part(FN("trash"))), 1)),
+                NoZones(Max(P("lamp_floor", Liv | Bed, All, Co, new Part(FN("lamp_floor"))), 1)),
+                NoZones(Max(P("bench", Hall, All, W, new Part(FN("bench"))), 2)),
+                NoZones(Max(P("coat_rack", Hall | Bed, All, Co, new Part(FN("coat_rack"))), 1)),
                 Max(P("register_counter", Shop | Din, All, W,
-                    new Part(KN("kitchenBar"), yaw: KF, height: 1.05f),
+                    new Part(FN("register_counter")),
                     new Part(PH("CashRegister_01"), new Vector3(-0.22f, 1.05f, -0.05f), 0f, zones: false, scale: 1.5f)), 1),
 
                 // ---- Korea: a 90s apartment block and the office upstairs ----
-                Max(P("jangnong", Bed | Liv, K, W, new Part(PH("painted_wooden_cabinet_02"))), 1),
+                Max(P("jangnong", Bed | Liv, K, W, new Part(FN("jangnong"))), 1),
+                // a burst heating pipe: only where a drawn map asks for it (SteamVent)
+                P("steam_pipe", 0, K, W, new Part(FN("steam_pipe"), zones: false)),
+                // Japan (2026-12-29, tools/blender/furniture_japan.py): the inn, the lane and the bath house. 0: only where the
+                // drawing puts them (JapanMap)
+                NoZones(P("jp_pine", 0, J, Ce, new Part(FN("jp_pine")))),
+                NoZones(P("jp_bamboo", 0, J, W, new Part(FN("jp_bamboo")))),
+                NoZones(P("jp_tsukubai", 0, J, W, new Part(FN("jp_tsukubai")))),
+                NoZones(P("jp_hokora", 0, J, W, new Part(FN("jp_hokora")))),
+                NoZones(Max(P("jp_gachapon", Shop | Hall, J, W, new Part(FN("jp_gachapon"))), 1)),
+                NoZones(Max(P("jp_getabako", Hall, J, W, new Part(FN("jp_getabako"))), 1)),
+                Max(P("jp_magazines", Shop, J, W, new Part(FN("jp_magazines"))), 1),
+                Max(P("jp_booth", Din, J, W, new Part(FN("jp_booth"))), 2),
+                Max(P("jp_bar", Din, J, W, new Part(FN("jp_bar"))), 1),
+                P("jp_banquet", 0, J, Ce, new Part(FN("jp_banquet"))),
+                NoZones(Max(P("jp_byobu", Liv | Bed, J, W, new Part(FN("jp_byobu"))), 1)),
+                Max(P("jp_tansu", Liv | Bed, J, W, new Part(FN("jp_tansu"))), 1),
+                Max(P("jp_kotatsu", Liv, J, Ce, new Part(FN("jp_kotatsu"))), 1),
+                Max(P("jp_butsudan", Liv, J, W, new Part(FN("jp_butsudan"))), 1),
+                Max(P("jp_futon_shelf", Bed | Sto, J, W, new Part(FN("jp_futon_shelf"))), 1),
+                P("jp_basket_shelf", 0, J, W, new Part(FN("jp_basket_shelf"))),
+                P("jp_ofuro", 0, J, Ce, new Part(FN("jp_ofuro"), zones: false)),
+                P("jp_wash", 0, J, W, new Part(FN("jp_wash"), zones: false)),
+                NoZones(P("jp_boiler", 0, J | C | U, W, new Part(FN("jp_boiler")))),
+                P("jp_pachinko", 0, J, W, new Part(FN("jp_pachinko"), zones: false)),
+                NoZones(P("jp_island", 0, J, Ce, new Part(FN("jp_island")))),
+                P("jp_prize", 0, J, W, new Part(FN("jp_prize"))),
+                NoZones(P("jp_balls", 0, J, W, new Part(FN("jp_balls")))),
+                NoZones(P("jp_torii", 0, J, Ce, new Part(FN("jp_torii")))),
+                NoZones(P("jp_saisen", 0, J, W, new Part(FN("jp_saisen")))),
+                // China (tools/blender/furniture_china.py): the lane, the theatre, the sweatshop
+                // Korea, stage 2 (tools/blender/furniture_korea.py): the PC cafe and the roof
+                P("kr_pcdesk", 0, K, W, new Part(FN("kr_pcdesk"), zones: false)),
+                NoZones(P("kr_watertank", 0, K, W, new Part(FN("kr_watertank")))),
+                NoZones(P("kr_dryrack", 0, K, W, new Part(FN("kr_dryrack")))),
+                Max(P("cn_medicine", Shop, C, W, new Part(FN("cn_medicine"))), 2),
+                Max(P("cn_baxian", Din | Liv, C, Ce, new Part(FN("cn_baxian"))), 2),
+                Max(P("cn_wok", Kit, C, W, new Part(FN("cn_wok"))), 1),
+                Max(P("cn_steamers", Kit | Din, C, W, new Part(FN("cn_steamers"))), 1),
+                Max(P("cn_mahjong", Liv, C, Ce, new Part(FN("cn_mahjong"))), 1),
+                Max(P("cn_sewing", Wor, C, W, new Part(FN("cn_sewing"))), 2),
+                Max(P("cn_fabric", Wor | Sto, C, W, new Part(FN("cn_fabric"))), 1),
+                P("cn_bunk", 0, C, W, new Part(FN("cn_bunk"))),
+                P("cn_canopy", 0, C, W, new Part(FN("cn_canopy"))),
+                NoZones(P("cn_drum", 0, C, W, new Part(FN("cn_drum")))),
+                Max(P("cn_trunks", Sto, C, W, new Part(FN("cn_trunks"))), 1),
+                NoZones(P("cn_costumes", 0, C, W, new Part(FN("cn_costumes")))),
+                Max(P("cn_mirror", Bed, C, W, new Part(FN("cn_mirror"))), 1),
+                NoZones(P("cn_spears", 0, C, W, new Part(FN("cn_spears")))),
+                NoZones(Max(P("cn_lantern", Hall | Din, C, W, new Part(FN("cn_lantern"))), 1)),
+                Max(P("cn_shrine", Liv, C, W, new Part(FN("cn_shrine"))), 1),
+                NoZones(P("cn_censer", 0, C, W, new Part(FN("cn_censer")))),
+                Max(P("cn_pawn", Shop, C, W, new Part(FN("cn_pawn"))), 1),
+                NoZones(Max(P("cn_bicycle", Hall, C, W, new Part(FN("cn_bicycle"))), 1)),
+                NoZones(Max(P("cn_lotus", Hall, C, W, new Part(FN("cn_lotus"))), 1)),
+                NoZones(Max(P("cn_briquette", Hall | Kit, C, W, new Part(FN("cn_briquette"))), 1)),
+                NoZones(P("cn_seats", 0, C, Ce, new Part(FN("cn_seats")))),
+                P("cn_press", 0, C, Ce, new Part(FN("cn_press"))),
+                P("cn_typecase", 0, C, W, new Part(FN("cn_typecase"), zones: false)),
+                P("cn_paper", 0, C, W, new Part(FN("cn_paper"))),
+                P("cn_cutter", 0, C, W, new Part(FN("cn_cutter"))),
+                // America (tools/blender/furniture_usa.py): the filling station, the motel, the bowling alley
+                Max(P("us_booth", Din, U, W, new Part(FN("us_booth"))), 2),
+                Max(P("us_counter", Din, U, W, new Part(FN("us_counter"))), 1),
+                NoZones(Max(P("us_jukebox", Din | Liv, U, W, new Part(FN("us_jukebox"))), 1)),
+                Max(P("us_griddle", Kit, U, W, new Part(FN("us_griddle"))), 1),
+                NoZones(P("us_gaspump", 0, U, W, new Part(FN("us_gaspump")))),
+                P("us_pickup", 0, U, Ce, new Part(FN("us_pickup"), zones: false)),
+                Max(P("us_toolwall", Wor, U, W, new Part(FN("us_toolwall"))), 1),
+                P("us_motelbed", 0, U, W, new Part(FN("us_motelbed"))),
+                Max(P("us_tvdresser", Bed, U, W, new Part(FN("us_tvdresser"))), 1),
+                NoZones(Max(P("us_icebox", Hall, U, W, new Part(FN("us_icebox"))), 1)),
+                NoZones(P("us_lane", 0, U, Ce, new Part(FN("us_lane")))),
+                Max(P("us_ballrack", Liv, U, W, new Part(FN("us_ballrack"))), 1),
+                NoZones(Max(P("us_pinball", Liv, U, W, new Part(FN("us_pinball"))), 1)),
+                Max(P("us_backbar", Din, U, W, new Part(FN("us_backbar"))), 1),
+                Max(P("us_cans", Sto, U, W, new Part(FN("us_cans"))), 1),
+                Max(P("us_radio", Off, U, W, new Part(FN("us_radio"))), 1),
+                NoZones(Max(P("us_popcorn", Shop, U, W, new Part(FN("us_popcorn"))), 1)),
+                NoZones(Max(P("us_claw", Shop, U, W, new Part(FN("us_claw"))), 1)),
+                NoZones(P("us_brush", 0, U, W, new Part(FN("us_brush")))),
+                NoZones(P("us_vacuum", 0, U, W, new Part(FN("us_vacuum")))),
+                NoZones(P("us_mower", 0, U, W, new Part(FN("us_mower")))),
+                NoZones(P("us_grill", 0, U, W, new Part(FN("us_grill")))),
+                NoZones(P("us_crib", 0, U, W, new Part(FN("us_crib")))),
+                NoZones(P("us_furnace", 0, U, Ce, new Part(FN("us_furnace")))),
+                P("us_bunk", 0, U, W, new Part(FN("us_bunk"))),
+                // (what used to be called jangnong: a western hutch, at home in a kitchen)
+                Max(P("old_hutch", Kit | Din, K, W, new Part(PH("painted_wooden_cabinet_02"))), 1),
                 Max(P("vintage_drawer", Bed | Liv, K | J, W, new Part(PH("vintage_wooden_drawer_01") + Open)), 1),
                 ZoneAreas(Max(P("tv_sideboard", Liv, K | U, W, new Part(PH("modern_wooden_cabinet"))), 1), Liv),
                 // a low table (0.35 m, 1.2 m long) with flat zabuton cushions round it - no pillows on the floor
                 Clear(Max(P("low_table_set", Liv | Din, K | J, Ce,
-                    new Part(KN("tableCoffee"), yaw: KF, box: new Vector3(1.2f, 0.35f, 0.75f)),
+                    new Part(FN("low_table")),
                     new Part("prim:zabuton", new Vector3(-0.3f, 0f, 0.75f), 4f, new Vector3(0.6f, 0.09f, 0.6f), zones: false),
                     new Part("prim:zabuton", new Vector3(0.32f, 0f, 0.76f), -3f, new Vector3(0.6f, 0.09f, 0.6f), zones: false),
                     new Part("prim:zabuton", new Vector3(0f, 0f, -0.75f), 2f, new Vector3(0.6f, 0.09f, 0.6f), zones: false)), 1), 0.4f),
@@ -412,7 +531,7 @@ namespace CoOpHorror.Editor
                 Max(P("nightstand_wood", Bed, J | K, W, new Part(PH("painted_wooden_nightstand"))), 2),
                 Max(P("wood_shelves", Liv | Kit | Bed, J | K, W, new Part(PH("painted_wooden_shelves"))), 2),
                 Max(P("display_shelves", Liv | Shop, J | C, W, new Part(PH("wooden_display_shelves_01"), yaw: 90f)), 2),
-                Clear(Max(P("konbini_shelf", Shop, J | U | K, Ce, new Part(PH("steel_frame_shelves_03"))), 4), 1.2f),
+                Clear(Max(P("konbini_shelf", Shop, J | U | K, Ce, new Part(FN("konbini_shelf"))), 4), 1.2f),
                 // a futon laid on the tatami (the old day bed stood 1.1 m tall): mattress, quilt, pillow
                 NoZones(Max(P("futon_bed", Bed, J, W,
                     new Part("prim:futon", default, 0f, new Vector3(1f, 0.12f, 2f)),
@@ -458,7 +577,7 @@ namespace CoOpHorror.Editor
                     new Part(PH("dining_chair_02"), new Vector3(-0.5f, 0f, -0.85f), 0f, zones: false),
                     new Part(PH("dining_chair_02"), new Vector3(0.5f, 0f, -0.85f), 0f, zones: false)), 2), 0.3f),
                 Clear(Max(P("diner_counter", Din, U, W,
-                    new Part(KN("kitchenBar"), yaw: KF, height: 1.05f),
+                    new Part(FN("diner_counter")),
                     new Part(PH("bar_chair_round_01"), new Vector3(-0.35f, 0f, 0.75f), 0f, zones: false),
                     new Part(PH("bar_chair_round_01"), new Vector3(0.35f, 0f, 0.75f), 0f, zones: false)), 3), 1.3f),
                 NoZones(Max(P("drill_press", Wor | Uti, U, W, new Part(PH("old_drill_press"))), 1)),
@@ -527,31 +646,31 @@ namespace CoOpHorror.Editor
                 NoZones(Max(P("stool_wood", Kit | Din | Wor, J | C | K, Co, new Part(PH("wooden_stool_01"))), 2)),
                 NoZones(Max(P("stool_folding", Kit | Din | Uti, C | K, Co, new Part(PH("folding_wooden_stool"))), 2)),
                 // Kenney
-                Max(P("bookcase_wide", Off | Liv | Bed, All, W, new Part(KN("bookcaseClosedWide"), yaw: KF, height: 2f)), 1),
-                ZoneAreas(Max(P("tv_cabinet_doors", Liv | Bed, K | J | C, W, new Part(KN("cabinetTelevisionDoors"), yaw: KF, box: new Vector3(1.6f, 0.55f, 0.5f))), 1), Liv | Bed),
-                Max(P("dryer", Uti | Bath, All, W, new Part(KN("dryer"), yaw: KF, height: 0.9f)), 1),
-                Max(P("desk_corner", Off, K | U | C, Co, new Part(KN("deskCorner"), yaw: KF, height: 0.75f)), 2),
-                NoZones(Max(P("chair_desk", Off, All, Co, new Part(KN("chairDesk"), yaw: KF, height: 1f)), 2)),
-                NoZones(Max(P("lounge_chair_kn", Liv, K | J, W, new Part(KN("loungeChair"), yaw: KF, height: 0.85f)), 1)),
-                NoZones(Max(P("sofa_corner", Liv, K | U, Co, new Part(KN("loungeSofaLong"), yaw: KF, height: 0.85f)), 1)),
-                Clear(Max(P("coffee_table_kn", Liv, K | J | C, Ce, new Part(KN("tableCoffee"), yaw: KF, box: new Vector3(1.2f, 0.45f, 0.7f))), 1), 0.4f),
+                Max(P("bookcase_wide", Off | Liv | Bed, All, W, new Part(FN("bookcase_wide"))), 1),
+                ZoneAreas(Max(P("tv_cabinet_doors", Liv | Bed, K | J | C, W, new Part(FN("tv_cabinet_doors"))), 1), Liv | Bed),
+                Max(P("dryer", Uti | Bath, All, W, new Part(FN("dryer"))), 1),
+                Max(P("desk_corner", Off, K | U | C, Co, new Part(FN("desk_corner"))), 2),
+                NoZones(Max(P("chair_desk", Off, All, Co, new Part(FN("chair_desk"))), 2)),
+                NoZones(Max(P("lounge_chair_kn", Liv, K | J, W, new Part(FN("lounge_chair_kn"))), 1)),
+                NoZones(Max(P("sofa_corner", Liv, K | U, Co, new Part(FN("sofa_corner"))), 1)),
+                Clear(Max(P("coffee_table_kn", Liv, K | J | C, Ce, new Part(FN("coffee_table_kn"))), 1), 0.4f),
                 Clear(Max(P("kn_round_set", Din | Kit, J | K, Ce,
-                    new Part(KN("tableRound"), yaw: KF, height: 0.75f),
-                    new Part(KN("chairRounded"), new Vector3(0f, 0f, 1.05f), 0f, height: 0.95f, zones: false),
-                    new Part(KN("chairRounded"), new Vector3(0f, 0f, -1.05f), KF, height: 0.95f, zones: false)), 2), 0.3f),
-                Clear(Max(P("cross_table", Din | Wor, U | K, Ce, new Part(KN("tableCross"), yaw: KF, height: 0.75f)), 2), 0.4f),
-                NoZones(Max(P("coat_stand", Hall | Bed | Off, All, Co, new Part(KN("coatRackStanding"), yaw: KF, height: 1.8f)), 1)),
-                NoZones(Max(P("lamp_square", Liv | Bed, J | C, Co, new Part(KN("lampSquareFloor"), yaw: KF, height: 1.5f)), 1)),
-                NoZones(Max(P("shower", Bath, All, Co, new Part(KN("shower"), yaw: KF, height: 2.1f)), 1)),
+                    new Part(FN("round_table")),
+                    new Part(FN("chair"), new Vector3(0f, 0f, 0.82f), 180f, zones: false),
+                    new Part(FN("chair"), new Vector3(0f, 0f, -0.82f), 0f, zones: false)), 2), 0.3f),
+                Clear(Max(P("cross_table", Din | Wor, U | K, Ce, new Part(FN("cross_table"))), 2), 0.4f),
+                NoZones(Max(P("coat_stand", Hall | Bed | Off, All, Co, new Part(FN("coat_stand"))), 1)),
+                NoZones(Max(P("lamp_square", Liv | Bed, J | C, Co, new Part(FN("lamp_square"))), 1)),
+                NoZones(Max(P("shower", Bath, All, Co, new Part(FN("shower"))), 1)),
                 // Quaternius (faces +Z)
-                NoZones(Max(P("bed_king", Bed, U, W, new Part(QH("Bed_King"), height: 0.65f)), 1)),
-                Max(P("bookshelf_qh", Liv | Off | Bed, K | U | J, W, new Part(QH("Bookshelf"), height: 2f)), 1),
-                Max(P("shelf_large", Sto | Shop | Off, All, W, new Part(QH("Shelf_Large"), height: 2f)), 2),
-                NoZones(Max(P("couch_qh", Liv, U | K, W, new Part(QH("Couch_Medium1"), height: 0.85f)), 1)),
-                Max(P("dresser5", Bed | Liv, U | C, W, new Part(QH("Drawer_5"), height: 0.9f)), 1),
-                Max(P("fireplace", Liv, U, W, new Part(QH("Fireplace"), height: 1.2f)), 1),
-                NoZones(Max(P("wheelie_bin", Uti | Sto | Hall | Kit, U | K, Co, new Part(QH("Trashcan_Green"), height: 1.05f)), 1)),
-                NoZones(Max(P("houseplant", Liv | Off | Bed, All, Co, new Part(QH("Houseplant_4"), height: 1f)), 1)),
+                NoZones(Max(P("bed_king", Bed, U, W, new Part(FN("bed_king"))), 1)),
+                Max(P("bookshelf_qh", Liv | Off | Bed, K | U | J, W, new Part(FN("bookshelf_qh"))), 1),
+                Max(P("shelf_large", Sto | Shop | Off, All, W, new Part(FN("shelf_large"))), 2),
+                NoZones(Max(P("couch_qh", Liv, U | K, W, new Part(FN("couch_qh"))), 1)),
+                Max(P("dresser5", Bed | Liv, U | C, W, new Part(FN("dresser5"))), 1),
+                Max(P("fireplace", Liv, U, W, new Part(FN("fireplace"))), 1),
+                NoZones(Max(P("wheelie_bin", Uti | Sto | Hall | Kit, U | K, Co, new Part(FN("wheelie_bin"))), 1)),
+                NoZones(Max(P("houseplant", Liv | Off | Bed, All, Co, new Part(FN("houseplant"))), 1)),
             };
             return list.ToArray();
         }
@@ -580,10 +699,14 @@ namespace CoOpHorror.Editor
         // Openable pieces whose shelves behind the doors take stored appliances ("Inside" zones).
         private static readonly HashSet<string> StorageIds = new() { "counter", "counter_upper", "counter_sink", "tv_cabinet_doors", "bath_cabinet", "bookcase_doors" };
 
+        // Furniture that a real appliance may take the place of (MapBuilder.Swaps): never less floor than that one needs.
+        private static readonly Dictionary<string, Vector2> RoomFor = new() { ["fridge"] = new(0.9f, 0.78f), ["washer"] = new(0.747f, 0.747f), ["dryer"] = new(0.747f, 0.728f) };
+
         private static readonly HashSet<string> OpenableIds = new()
         {
             "fridge", "fridge_small", "counter", "counter_upper", "counter_sink", "stove", "tv_cabinet_doors", "bath_cabinet",
             "side_table", "bookcase_doors", "washer", "washer_stack", "dryer", "shower",
+            "nightstand", "drawer3", "dresser5", "desk", "desk_corner", "filing", "jangnong",
             // 2026-12-06 (우성: everything that looks like it opens, opens): single-mesh models cut up by
             // tools/blender/split_openables.py ("<model>_open"). Big ones hide a crouching player.
             "lockers", "switch_cabinet", "enclosure", "bin_green", "safe", "katana_chest", "cn_horse", "cn_commode",
@@ -602,7 +725,7 @@ namespace CoOpHorror.Editor
         // and crawl under them to hide (FirstPersonController.Flat; 2026-12-06 우성).
         private static readonly Dictionary<string, float> BedLegs = new()
         {
-            ["bed_single"] = 0.24f, ["bed_double"] = 0.24f, ["bed_king"] = 0.2f, ["bed_gothic"] = 0.25f,
+            ["bed_gothic"] = 0.25f,    // (the others have legs of their own now, make_furniture.py)
         };
 
         private static void LiftOnLegs(Transform root, float lift)
@@ -633,7 +756,7 @@ namespace CoOpHorror.Editor
         private static FurnitureEntry[] BuildFurnitureKit()
         {
             // furniture registers again below if it is openable; drop what an earlier build registered
-            if (netPrefabs != null)
+            if (netPrefabs != null && onlyKit == null)
             {
                 var stale = new List<NetworkPrefab>();
                 foreach (var p in netPrefabs.PrefabList)
@@ -647,7 +770,8 @@ namespace CoOpHorror.Editor
             defs.AddRange(PatchPieceDefs());
             foreach (var def in defs)
             {
-                var prefab = FurniturePrefab(def);
+                var prefab = Kept(def.Id) ? AssetDatabase.LoadAssetAtPath<FurniturePiece>($"{KitFurnitureDir}/{def.Id}.prefab") : null;
+                if (prefab == null) prefab = FurniturePrefab(def);
                 if (prefab == null) continue;
                 entries.Add(new FurnitureEntry { Prefab = prefab, Countries = def.Countries, MaxPerRoom = def.Max, Weight = def.Weight, Single = Array.IndexOf(SinglePieces, def.Id) >= 0 || Array.IndexOf(SinglePatchPieces, def.Id) >= 0 });
             }
@@ -747,11 +871,12 @@ namespace CoOpHorror.Editor
                 var piece = root.AddComponent<FurniturePiece>();
                 piece.Id = def.Id;
                 piece.Footprint = new Vector2(Mathf.Max(0.2f, bounds.size.x), Mathf.Max(0.2f, bounds.size.z));
+                if (RoomFor.TryGetValue(def.Id, out var least)) piece.Footprint = Vector2.Max(piece.Footprint, least);
                 piece.Height = bounds.size.y;
                 piece.Placement = def.Placement;
                 piece.Areas = def.Areas;
                 piece.FrontClearance = def.Clear;
-                if (def.Zones && FindZones(root.transform, zoneSources, def.ZoneAreas) == 0 && piece.Height is > 0.4f and < 1.4f)
+                if (def.Zones && FindZones(root.transform, zoneSources, def.ZoneAreas) == 0 && piece.Height is > 0.4f and < 1.4f && !System.Array.Exists(root.GetComponentsInChildren<Transform>(), x => x.name == "things"))   // (a laid table is full: an appliance hung in the air over the teapot)
                 {
                     // nothing found by the rays (open-backed or odd meshes): at least its top takes things
                     var go = new GameObject("Zone_Top");
@@ -813,8 +938,9 @@ namespace CoOpHorror.Editor
             foreach (var src in sources)
                 foreach (var mf in src.GetComponentsInChildren<MeshFilter>())
                 {
+                    // "things": books, goods, a laid table that belong to the model. Solid, but nothing is put on them.
                     var mc = mf.GetComponent<MeshCollider>();
-                    if (mc != null) probes.Add(mc);
+                    if (mc != null && mf.name != "things") probes.Add(mc);
                 }
             if (probes.Count == 0) return 0;
             Physics.SyncTransforms();

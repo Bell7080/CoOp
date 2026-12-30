@@ -46,7 +46,7 @@ namespace CoOpHorror.Editor
 
         // A walk-in wardrobe: three walls and a roof (carved out of monster paths) and two leaves that move as one.
         // The colliders are the same everywhere; the look is the map's country's (tools/blender/make_wardrobes.py,
-        // same sizes), all four are in the prefab and SwingDoor shows one.
+        // same sizes), all of them are in the prefab and SwingDoor shows one.
         private static void BuildWardrobe(int index, Vector3 position, float yaw)
         {
             var root = NetRoot($"Wardrobe_{index:00}", position, yaw);
@@ -89,15 +89,38 @@ namespace CoOpHorror.Editor
             door.LeafWidth = hinge;
             door.OneWay = true; // opens outwards
             door.LeavesTogether = true;
-            door.Looks = new SwingDoor.Look[DoorStyles.Length];
-            for (var i = 0; i < DoorStyles.Length; i++)
+            FitLooks(root.transform, door);
+        }
+
+        // Every look of a wardrobe into it (again, when there is a new one): the countries' own, then the steel locker.
+        private static readonly string[] WardrobeStyles = { "KR", "JP", "CN", "US", "KS" };
+
+        // The wardrobe prefab keeps its network id: only its looks are made again.
+        [MenuItem("CoOp/Maps/Refit wardrobe looks")]
+        public static void RefitWardrobe()
+        {
+            AssetDatabase.Refresh();
+            PreparePropTextures();
+            var path = AssetDatabase.GetAssetPath(AssetDatabase.LoadAssetAtPath<CoOpHorror.Map.MapLibrary>(LibraryPath).WardrobePrefab);
+            var root = PrefabUtility.LoadPrefabContents(path);
+            FitLooks(root.transform, root.GetComponent<SwingDoor>());
+            ElecMoleHitboxes.FitPrefabRoot(root); // HIGHEST RULE (AGENTS.md): the colliders are the looks' own meshes
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        private static void FitLooks(Transform root, SwingDoor door)
+        {
+            foreach (var look in door.Looks) if (look.Parts != null) foreach (var part in look.Parts) if (part != null) Object.DestroyImmediate(part);
+            door.Looks = new SwingDoor.Look[WardrobeStyles.Length];
+            for (var i = 0; i < WardrobeStyles.Length; i++)
             {
-                var path = $"{WardrobeModelDir}/Wardrobe_{DoorStyles[i]}";
+                var path = $"{WardrobeModelDir}/Wardrobe_{WardrobeStyles[i]}";
                 var source = PropModel(path);
                 if (source == null) continue;
                 var model = (GameObject)PrefabUtility.InstantiatePrefab(source);
                 PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-                model.transform.SetParent(root.transform, false);
+                model.transform.SetParent(root, false);
                 var parts = new System.Collections.Generic.List<GameObject>();
                 foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
                 {
@@ -108,9 +131,9 @@ namespace CoOpHorror.Editor
                 }
                 foreach (var part in parts)
                 {
-                    var parent = part.name == "LeafA" ? door.LeafA : part.name == "LeafB" ? door.LeafB : root.transform;
+                    var parent = part.name == "LeafA" ? door.LeafA : part.name == "LeafB" ? door.LeafB : root;
                     part.transform.SetParent(parent, true);
-                    part.name = $"Model_{DoorStyles[i]}_{part.name}";
+                    part.name = $"Model_{WardrobeStyles[i]}_{part.name}";
                     part.SetActive(i == 0);
                 }
                 Object.DestroyImmediate(model);
@@ -133,6 +156,75 @@ namespace CoOpHorror.Editor
             for (var i = 0; i < DoorStyles.Length; i++)
                 models[i] = AssetDatabase.LoadAssetAtPath<GameObject>($"{DoorModelDir}/Door_{DoorStyles[i]}.fbx");
             return models;
+        }
+
+        // The whole doors of each country (tools/blender/korean_doors.py, country_doors.py and make_doors.py): four a country, MapCountry
+        // order, each in SwingDoor.DoorKind order.
+        private const string KoreanDoorDir = "Assets/_Game/Art/Props/KoreanDoors";
+        private const string CountryDoorDir = "Assets/_Game/Art/Props/CountryDoors";
+        private static readonly string[] DoorKinds =
+        {
+            "home", "steel", "shop", "work", "jp_home", "jp_steel", "jp_shop", "jp_work",
+            "cn_home", "cn_steel", "cn_shop", "cn_work", "us_home", "us_steel", "us_shop", "us_work",
+        };
+
+        // Puts new door models into the prefabs in place, as RefitWardrobe does.
+        [MenuItem("CoOp/Horror/Refit door looks")]
+        public static void RefitDoors()
+        {
+            PreparePropTextures();
+            var library = AssetDatabase.LoadAssetAtPath<CoOpHorror.Map.MapLibrary>(LibraryPath);
+            foreach (var prefab in new[] { library.SwingDoorDouble, library.SwingDoorSingle })
+            {
+                var path = AssetDatabase.GetAssetPath(prefab);
+                var root = PrefabUtility.LoadPrefabContents(path);
+                FitDoorLooks(root.transform, root.GetComponent<SwingDoor>());
+                ElecMoleHitboxes.FitPrefabRoot(root);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static void FitDoorLooks(Transform root, SwingDoor door)
+        {
+            foreach (var look in door.Looks) if (look.Parts != null) foreach (var part in look.Parts) if (part != null) Object.DestroyImmediate(part);
+            door.Looks = new SwingDoor.Look[DoorKinds.Length];
+            var isDouble = door.LeafB != null;
+            for (var i = 0; i < DoorKinds.Length; i++)
+            {
+                var path = $"{(DoorKinds[i].Contains('_') ? CountryDoorDir : KoreanDoorDir)}/Door_{DoorKinds[i]}";
+                var source = PropModel(path);
+                if (source == null) continue;
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(source);
+                PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                var parts = new System.Collections.Generic.List<GameObject>();
+                foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var parent = renderer.name switch
+                    {
+                        "DoubleA" when isDouble => door.LeafA,
+                        "DoubleB" when isDouble => door.LeafB,
+                        "Single" when !isDouble => door.LeafA,
+                        "FrameDouble" when isDouble => root,
+                        "FrameSingle" when !isDouble => root,
+                        _ => null,
+                    };
+                    if (parent == null) continue;
+                    var materials = renderer.sharedMaterials;
+                    for (var m = 0; m < materials.Length; m++) materials[m] = PropMaterial(path, materials[m]);
+                    renderer.sharedMaterials = materials;
+                    // (every object's origin is the hinge, or the middle of the doorway)
+                    var turn = renderer.transform.rotation; var size = renderer.transform.lossyScale;
+                    renderer.transform.SetParent(parent, false);
+                    renderer.transform.SetLocalPositionAndRotation(Vector3.zero, turn);
+                    renderer.transform.localScale = size;
+                    renderer.name = $"Model_{DoorKinds[i]}_{renderer.name}";
+                    renderer.gameObject.SetActive(false);
+                    parts.Add(renderer.gameObject);
+                }
+                Object.DestroyImmediate(model);
+                door.Looks[i] = new SwingDoor.Look { Parts = parts.ToArray() };
+            }
         }
 
         private static void BuildSwingDoor(int index, SwingDef def)
@@ -190,6 +282,7 @@ namespace CoOpHorror.Editor
                 door.SideA = 1f;
                 door.LeafA = Leaf("LeafA", half - filler, 1f, doorWidth - filler);
             }
+            FitDoorLooks(root.transform, door);
         }
     }
 }

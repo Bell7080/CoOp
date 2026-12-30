@@ -297,6 +297,7 @@ namespace CoOpHorror.Editor
             BuildCctvPanel(Ship.Panel, 0f);
             BuildShipMic(Ship.Panel + new Vector3(-0.35f, 0.86f, 0.32f)); // on the desk top, front right of the monitor
             BuildTransmitter(Ship.Transmitter, Ship.TransmitterYaw);
+            DressShipFacilities(); // the ship kit over all of these
             var shipRoom = GameObject.Find("Room_Ship");
             if (shipRoom != null) SkinShip(shipRoom.transform, GameObject.Find(Prefix + "Map")?.transform);
 
@@ -717,6 +718,7 @@ namespace CoOpHorror.Editor
                 ShipDetail(room.transform);
                 SkinShip(room.transform, GameObject.Find(Prefix + "Map")?.transform);
             }
+            DressShipFacilities();
             ElecMoleHitboxes.FitShip();
             AssetDatabase.SaveAssets();
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -933,14 +935,7 @@ namespace CoOpHorror.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
             var panel = Object.FindFirstObjectByType<CctvPanel>();
             if (panel != null) FitPreviewBoard(panel.transform);
-            var door = Object.FindFirstObjectByType<PoweredDoor>();
-            if (door != null && door.Buttons != null && door.Buttons.Length > 1)
-            {
-                var button = door.Buttons[1].transform;
-                button.localPosition = new Vector3(0.34f, 1.3f, -(DoorWidth / 2f + 0.12f));
-                DressDoorButton(button);
-                EditorUtility.SetDirty(button);
-            }
+            DressShipFacilities();
             var map = GameObject.Find(Prefix + "Map");
             if (map != null) BuildShipBreach(map.transform);
             Physics.SyncTransforms();
@@ -952,17 +947,13 @@ namespace CoOpHorror.Editor
         private static void FitPreviewBoard(Transform root)
         {
             var board = root.Find("StatusBoard");
-            if (board != null)
-            {
-                board.localPosition = new Vector3(0f, 2.19f, -0.52f);
-                board.localScale = new Vector3(3.04f, 1.15f, 0.04f);
-            }
+            if (board != null) board.gameObject.SetActive(false); // the rack of the ship kit carries the sets now
             for (var i = 0; i < CctvWall.Columns * CctvWall.Rows; i++)
             {
                 var tile = root.Find("Tile" + (i + 1));
                 if (tile == null) continue;
-                tile.localPosition = new Vector3(-1.1325f + (i % 4) * 0.755f, 2.4725f - (i / 4) * 0.565f, -0.495f);
-                tile.localScale = new Vector3(0.745f, 0.555f, 1f);
+                tile.localPosition = new Vector3(-1.1325f + (i % 4) * 0.755f, 2.4725f - (i / 4) * 0.565f, -0.372f);
+                tile.localScale = new Vector3(0.655f, 0.485f, 1f);
             }
         }
 

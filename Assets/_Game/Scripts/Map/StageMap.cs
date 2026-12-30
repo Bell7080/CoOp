@@ -18,7 +18,7 @@ namespace CoOpHorror.Map
     {
         public static StageMap Instance { get; private set; }
 
-        // What the next map is (dev tools: next level, another country). Null country = random.
+        // What the next map is (dev tools: next level, another country). Null country = CountryBag.
         public static int NextLevel = 1;
         public static MapCountry? NextCountry;
         public static int? NextSeed;            // dev tools and checks: this very map
@@ -53,10 +53,33 @@ namespace CoOpHorror.Map
             TeamMarks = new NetworkList<TeamMark>();
         }
 
+        // The door says what is behind it (four kinds a country, SwingDoor.Looks). The room that needs the plainer door decides: a store behind a kitchen
+        // has the kitchen's back door. Every peer reads it off its own copy of the map.
+        private static int DoorKindOf(SwingDoor door)
+        {
+            if (Instance == null || !Instance.IsSpawned) return -1;
+            var own = (int)Instance.Country.Value * System.Enum.GetValues(typeof(SwingDoor.DoorKind)).Length;
+            if (Instance.Plan is not { } plan) return own + (int)SwingDoor.DoorKind.Home;
+            var at = door.transform.position; var through = door.transform.forward * 1.2f;
+            var areas = (plan.RoomAt(at + through)?.Area ?? MapArea.None) | (plan.RoomAt(at - through)?.Area ?? MapArea.None);
+            bool Any(MapArea a) => (areas & a) != 0;
+            return own + (int)(Any(MapArea.Storage | MapArea.Workshop) ? SwingDoor.DoorKind.Work
+                : Any(MapArea.Utility) ? SwingDoor.DoorKind.Steel
+                : Any(MapArea.Shop | MapArea.Dining | MapArea.Office) ? SwingDoor.DoorKind.Shop
+                : Any(MapArea.Living | MapArea.Bedroom | MapArea.Kitchen | MapArea.Bath) ? SwingDoor.DoorKind.Home
+                : SwingDoor.DoorKind.Steel);
+        }
+
         // Swing doors and wardrobes take the door model of the stage's country (MapCountry order = style index).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void HookDoorStyle() =>
+        private static void HookDoorStyle()
+        {
             SwingDoor.CurrentStyle = () => Instance != null && Instance.IsSpawned ? (int)Instance.Country.Value : -1;
+            // (2026-12-29) a mother-of-pearl wardrobe belongs in a home: offices, workshops and stores get a steel locker
+            SwingDoor.LookAt = at => Instance != null && Instance.Plan is { Drawn: true } plan &&
+                plan.RoomAt(at)?.Area is MapArea.Office or MapArea.Workshop or MapArea.Storage or MapArea.Utility ? SwingDoor.SteelLook : -1;
+            SwingDoor.DoorLook = DoorKindOf;
+        }
 
         public override void OnDestroy()
         {
@@ -111,7 +134,8 @@ namespace CoOpHorror.Map
             var random = new System.Random(System.Environment.TickCount ^ GetHashCode());
             Seed.Value = NextSeed ?? random.Next(1, int.MaxValue);
             NextSeed = null;
-            Country.Value = NextCountry ?? (MapCountry)random.Next(4);
+            Country.Value = NextCountry ?? CountryBag.Draw(random);
+            CountryBag.Played(Country.Value);
             NextCountry = null;
             Difficulty.Value = Mathf.Max(1, NextLevel); // (the layout table stops at 5, the required power does not: StageCurve)
             TeamMarks.Clear();
@@ -189,6 +213,9 @@ namespace CoOpHorror.Map
                         break;
                     case SpawnKind.Cctv:
                         Spawn(s.Prefab, s.Position, s.Rotation, ready: go => go.GetComponent<CctvCamera>().StartsOn = live.Contains(s));
+                        break;
+                    case SpawnKind.SwingDoor when s.Bolted:
+                        Spawn(s.Prefab, s.Position, s.Rotation, ready: go => go.GetComponent<SwingDoor>().StartsBolted = true);
                         break;
                     default:
                         Spawn(s.Prefab, s.Position, s.Rotation, s.StartsOff, s.Kind == SpawnKind.Item ? s.Watts : 0, s.Overcharged);
@@ -467,7 +494,7 @@ namespace CoOpHorror.Map
                 var room = Plan.RoomAt(position);
                 if (room != null && lamp.Bulb != null && Plan.Theme != null)
                 {
-                    lamp.Bulb.color = Plan.Theme.LampFor(room.Area, room.Corridor);
+                    lamp.Bulb.color = room.LampTint ?? Plan.Theme.LampFor(room.Area, room.Corridor);
                     // the light sits 2 m over the floor in a 4 m room, 2.55 m flush under a 3 m ceiling: the
                     // inverse square law asks for (2.55 / 2)^2 = 1.63x to light the floor as before
                     lamp.SetBrightness(room.Height < MapBuilder.LowRoom ? LowRoomLampBoost : 1f);
@@ -488,7 +515,7 @@ namespace CoOpHorror.Map
                 var room = Plan.Rooms[best.Room];
                 var roomName = room.Recipe != null && !string.IsNullOrEmpty(room.Recipe.NameKey) ? GameText.Get(room.Recipe.NameKey) : GameText.Get(MapAreaNames.Key(room.Area));
                 cam.Configure(best.Order, GameText.Format("cctv.camNamed", best.Order, roomName), best.DefaultYaw,
-                    new Vector3(room.Rect.xMin, 0f, room.Rect.yMin), new Vector3(room.Rect.xMax, 0f, room.Rect.yMax));
+                    new Vector3(room.Rect.xMin, room.Floor, room.Rect.yMin), new Vector3(room.Rect.xMax, room.Floor, room.Rect.yMax));
             }
         }
     }

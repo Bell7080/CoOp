@@ -58,6 +58,7 @@ namespace CoOpHorror.Gameplay
         private float[] velocity;                  // host
         private float[] reach;                     // hinge: distance from the hinge line to the far edge (for slam speed)
         private readonly Dictionary<ulong, PlayerInteractor> grabbers = new(); // host
+        private readonly Dictionary<ulong, float> grabbedAt = new();           // host
         private readonly List<ulong> slipping = new();
 
         public override bool StickyHold => true;
@@ -111,6 +112,7 @@ namespace CoOpHorror.Gameplay
             if (!IsServer) return;
             searched = 0;
             grabbers.Clear();
+            grabbedAt.Clear();
             Grabs.Clear();
             Positions.Clear();
             for (var i = 0; i < Parts.Length; i++)
@@ -146,7 +148,7 @@ namespace CoOpHorror.Gameplay
         {
             var what = GameText.Get(NameKey);
             if (GrabbedBy(who)) prompt = GameText.Format("interact.dragHolding", what);
-            else prompt = GameText.Format(IsOpen ? "interact.dragClose" : "interact.dragOpen", what);
+            else prompt = GameText.Format((TapWorks ? "interact.tap" : "interact.drag") + (IsOpen ? "Close" : "Open"), what);
             return InteractKind.Hold;
         }
 
@@ -157,6 +159,7 @@ namespace CoOpHorror.Gameplay
             if (grabbers.ContainsKey(who.NetworkObjectId)) return true;
             if (!ServerFindGrab(who, out var part, out var local, out var distance)) return false;
             grabbers[who.NetworkObjectId] = who;
+            grabbedAt[who.NetworkObjectId] = Time.time;
             Grabs.Add(new DragGrab { Player = who.NetworkObjectId, Part = (byte)part, Local = local, Distance = distance });
             return true;
         }
@@ -165,8 +168,10 @@ namespace CoOpHorror.Gameplay
         {
             if (!IsServer || who == null) return;
             grabbers.Remove(who.NetworkObjectId);
+            var part = -1;
             for (var i = Grabs.Count - 1; i >= 0; i--)
-                if (Grabs[i].Player == who.NetworkObjectId) Grabs.RemoveAt(i);
+                if (Grabs[i].Player == who.NetworkObjectId) { part = Grabs[i].Part; Grabs.RemoveAt(i); }
+            if (part >= 0 && grabbedAt.Remove(who.NetworkObjectId, out var since)) ServerReleased(who, part, Time.time - since);
         }
 
         // Which panel the player looks at and the spot on it the nose bites into (in the pivot's space).
@@ -245,6 +250,23 @@ namespace CoOpHorror.Gameplay
         // part is shoved towards (degrees or metres per second), or NaN for none.
         protected virtual float ServerShove(int part) => float.NaN;
 
+        // Host: the last word on where a part goes this tick, from `before` to `q` (subclasses: a door leaf never enters a
+        // body, stops dead in its frame, moves by itself after a tap). `held`: a nose has it.
+        protected virtual void ServerSettle(int part, float before, ref float q, ref float speed, bool held) { }
+
+        // Every peer: the same for what is shown (the owner of a body sees the leaf give way at once, not after a round trip).
+        protected virtual float ShownAt(int part, float before, float next) => next;
+
+        protected virtual bool LatchesByItself => true;   // (false: ServerSettle shuts it)
+        protected virtual float Grip => 1f;               // how firmly a nose holds it: 2 pulls twice as hard, as steadily
+        protected virtual bool TapWorks => false;         // the prompt says a tap opens it
+
+        // Host: a nose let go again after `seconds` (subclasses: a tap opens or shuts it).
+        protected virtual void ServerReleased(PlayerInteractor who, int part, float seconds) { }
+
+        protected float Speed(int part) => velocity[part];
+        protected void StopPart(int part) => velocity[part] = 0f;
+
         // Host: a part that is not simulated because it copies another one (ServerMirror).
         protected virtual bool ServerFollows(int part) => false;
 
@@ -279,7 +301,7 @@ namespace CoOpHorror.Gameplay
                 if (!float.IsNaN(shove)) velocity[i] = Mathf.Lerp(velocity[i], shove, 0.35f);
                 else if (!pulled)
                 {
-                    var closedish = Mathf.Abs(q) < p.LatchBelow && Mathf.Abs(velocity[i]) < 25f * Unit(i);
+                    var closedish = LatchesByItself && Mathf.Abs(q) < p.LatchBelow && Mathf.Abs(velocity[i]) < 25f * Unit(i);
                     if (closedish)
                     {
                         velocity[i] = 0f;
@@ -291,7 +313,9 @@ namespace CoOpHorror.Gameplay
                 }
                 velocity[i] += accel / Mathf.Max(0.2f, p.Mass) * dt;
                 velocity[i] *= Mathf.Exp(-(pulled ? 0f : p.Friction) * dt);
+                var from = q;
                 q += velocity[i] * dt;
+                ServerSettle(i, from, ref q, ref velocity[i], pulled);
                 if (q < p.Min) { q = p.Min; HitStop(i, velocity[i] < 0f); }
                 else if (q > p.Max) { q = p.Max; HitStop(i, velocity[i] > 0f); }
                 if (!Mathf.Approximately(q, Positions[i])) Positions[i] = q;
@@ -329,7 +353,7 @@ namespace CoOpHorror.Gameplay
             }
             else dir = pivotRotation * Vector3.forward;
             var anchorVelocity = dir * velocity[i];
-            var linear = error * Spring - (anchorVelocity - who.MotionVelocity * 0.5f) * Damping;
+            var linear = error * (Spring * Grip) - (anchorVelocity - who.MotionVelocity * 0.5f) * (Damping * Mathf.Sqrt(Grip));
             if (linear.sqrMagnitude > MaxAcceleration * MaxAcceleration) linear = linear.normalized * MaxAcceleration;
             return Vector3.Dot(linear, dir) / Mathf.Max(0.0001f, dir.sqrMagnitude);
         }
@@ -355,7 +379,7 @@ namespace CoOpHorror.Gameplay
         // Japan's light sliding-door leaves barely knock (StageMap.Features).
         private float QuietDoor => this is SwingDoor && CoOpHorror.Map.StageMap.In(CoOpHorror.Map.MapCountry.Japan) ? CoOpHorror.Map.StageMap.QuietDoors : 1f;
 
-        private void HitStop(int i, bool intoStop)
+        protected void HitStop(int i, bool intoStop)
         {
             if (!intoStop) return;
             var edgeSpeed = Mathf.Abs(velocity[i]) * (Parts[i].Kind == DragPartKind.Hinge ? reach[i] * Mathf.Deg2Rad : 1f);
@@ -375,7 +399,7 @@ namespace CoOpHorror.Gameplay
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
-        private void LatchFxRpc(int part)
+        protected void LatchFxRpc(int part)
         {
             if (part < 0 || part >= Parts.Length || Parts[part].Pivot == null) return;
             ProtoAudio.PlayPitched(ProtoSound.DoorLatch, Parts[part].Pivot.position, 0.12f, 0.95f + UnityEngine.Random.Range(-0.04f, 0.04f));
@@ -390,7 +414,7 @@ namespace CoOpHorror.Gameplay
             {
                 var pivot = Parts[i].Pivot;
                 if (pivot == null) continue;
-                shown[i] = Mathf.Lerp(shown[i], Position(i), k);
+                shown[i] = ShownAt(i, shown[i], Mathf.Lerp(shown[i], Position(i), k));
                 if (Parts[i].Kind == DragPartKind.Hinge)
                     pivot.localRotation = restRotation[i] * Quaternion.Euler(0f, shown[i], 0f);
                 else

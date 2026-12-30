@@ -216,7 +216,7 @@ namespace CoOpHorror.UI
             view.shownFloor = view.hasUpper ? view.playerFloor : 0;
             foreach (var (position, empty) in appliances)
             {
-                var icon = MakeImage("Appliance", view.floors[position.y > UpperFloorFeet ? 1 : 0], diamond);
+                var icon = MakeImage("Appliance", view.floors[position.y - plan.FloorAt(position) > UpperFloorFeet ? 1 : 0], diamond);
                 icon.rectTransform.sizeDelta = new Vector2(12f, 12f);
                 icon.rectTransform.anchoredPosition = ToUi(position.x, position.z);
                 icon.color = empty ? new Color(0.35f, 0.5f, 0.38f, 0.8f) : new Color(1f, 0.88f, 0.35f, 1f);
@@ -233,7 +233,7 @@ namespace CoOpHorror.UI
             inShip = director != null && director.InShip(position);
             currentRoom = -1;
             currentDeck = -1;
-            var feet = position.y - FeetBelowRoot;
+            var feet = position.y - FeetBelowRoot - (plan != null ? plan.FloorAt(position) : 0f);   // over the floor of the room
             playerFloor = feet > UpperFloorFeet ? 1 : 0;
             if (plan == null || inShip) return;
             var room = plan.RoomAt(position);
@@ -259,6 +259,9 @@ namespace CoOpHorror.UI
             if (me == null || CctvView.Viewing) return;
             if (me.Target is Appliance app && app.IsSpawned && !app.IsGone && !app.IsEmpty) seen.Add(app);
         }
+
+        // Up on a deck: that high over the floor of the room it is in.
+        private bool OnUpper(Vector3 p) => p.y - (trackedPlan != null ? trackedPlan.FloorAt(p) : 0f) > UpperFloorFeet;
 
         private static long DeckKey(int room, int deck) => (long)room * 64 + deck;
 
@@ -307,7 +310,7 @@ namespace CoOpHorror.UI
                 if (app == null || !app.IsSpawned) continue;
                 if (!icons.TryGetValue(app, out var icon) || icon == null)
                 {
-                    var floor = app.transform.position.y > UpperFloorFeet ? 1 : 0;
+                    var floor = OnUpper(app.transform.position) ? 1 : 0;
                     icon = MakeImage("Appliance", floors[floor], diamond);
                     icon.rectTransform.sizeDelta = new Vector2(12f, 12f);
                     icon.rectTransform.anchoredPosition = ToUi(app.transform.position.x, app.transform.position.z);
@@ -324,7 +327,7 @@ namespace CoOpHorror.UI
                     if (p == null || !p.IsSpawned || p == PlayerHealth.Local) continue;
                     var dead = p.IsDead.Value;
                     var at = dead && p.Body != null ? p.Body.transform.position : p.transform.position;
-                    var floor = at.y > UpperFloorFeet ? 1 : 0;
+                    var floor = OnUpper(at) ? 1 : 0;
                     while (mates.Count <= used) mates.Add(MakeImage("Teammate", floors[0], circle));
                     var dot = mates[used++];
                     if (dot.rectTransform.parent != floors[floor]) dot.rectTransform.SetParent(floors[floor], false);
@@ -341,7 +344,7 @@ namespace CoOpHorror.UI
             var drawn = 0;
             foreach (var mark in MapMarks.All)
             {
-                var floor = mark.Position.y > UpperFloorFeet - 0.6f ? 1 : 0;
+                var floor = OnUpper(mark.Position + Vector3.up * 0.6f) ? 1 : 0;
                 while (marks.Count <= drawn) marks.Add(MakeImage("Mark", floors[0], circle));
                 var icon = marks[drawn++];
                 if (icon.rectTransform.parent != floors[floor]) icon.rectTransform.SetParent(floors[floor], false);
@@ -462,8 +465,9 @@ namespace CoOpHorror.UI
             foreach (var id in room.DoorIds) openings.Add(OpeningOf(plan.Doors[id]));
             foreach (var door in plan.Doors)
                 if ((door.A == room.Index || door.B == room.Index) && !room.DoorIds.Contains(door.Id)) openings.Add(OpeningOf(door));
-            DrawArea(view, room.Rect, room.Solids, carved, room.Holes, room.Bridges, openings, room.Corridor ? CorridorGap : RoomGap);
+            DrawArea(view, room.Rect, room.Cores.Count > 0 ? new List<Rect>(room.Cores) : room.Solids, carved, room.Holes, room.Bridges, openings, room.Corridor ? CorridorGap : RoomGap);
             foreach (var ramp in room.Ramps) Ramp(view.Root, ramp, 0.45f);
+            if (room.Slope is { } slope) Ramp(view.Root, slope, 0.45f);
             rooms[room.Index] = view;
         }
 

@@ -85,6 +85,8 @@ namespace CoOpHorror.Map
             public readonly Dictionary<string, int> Counts = new();
             public Vector3? Mess;             // where this room's litter lies: one spot, not a bit of it everywhere
 
+            public float Base => Room.Floor;  // (0 but on a drawn map)
+
             public float R(float a, float b) => a + (float)Random.NextDouble() * (b - a);
         }
 
@@ -129,7 +131,8 @@ namespace CoOpHorror.Map
                 };
                 // nothing hangs or is painted over broken wall
                 foreach (var k in plan.Breaks)
-                    for (var y = k.Y - k.HalfHeight; y <= k.Y + k.HalfHeight + 0.01f; y += Mathf.Max(0.2f, k.HalfHeight / 2f)) c.Taken.Add((new Vector3(k.Point.x, y, k.Point.z), k.HalfWidth + 0.15f));
+                    for (var y = k.Y - k.HalfHeight; y <= k.Y + k.HalfHeight + 0.01f; y += Mathf.Max(0.2f, k.HalfHeight / 2f)) c.Taken.Add((new Vector3(k.Point.x, k.Point.y + y, k.Point.z), k.HalfWidth + 0.15f));
+                if (room.Slope != null) { WallDecal(c, false); continue; }   // (nothing to trip over on the way up)
                 var cells = room.IsSide ? 0.5f : Mathf.Max(1, room.CellCount);
                 int Count(float perCell) => Mathf.Max(1, Mathf.RoundToInt(perCell * cells));
                 // (the counts were made for 12 m and 8 m cells; at 5 m the same number is clutter. Tall halls keep theirs.)
@@ -198,7 +201,7 @@ namespace CoOpHorror.Map
                 {
                     At = position + rotation * new Vector3(0f, 0f, e.Kind == DecorKind.Floor ? 0f : e.Size.z / 2f), Rotation = rotation,
                     Half = new Vector2(e.Size.x, e.Size.z) / 2f, Low = position.y - (e.Kind == DecorKind.Wall ? e.Size.y / 2f : 0f),
-                    High = e.Kind == DecorKind.Riser ? 9f : position.y + (e.Kind == DecorKind.Wall ? e.Size.y / 2f : e.Size.y), Dressing = true,
+                    High = e.Kind == DecorKind.Riser ? position.y + 9f : position.y + (e.Kind == DecorKind.Wall ? e.Size.y / 2f : e.Size.y), Dressing = true,
                 });
             go.name = "Decor_" + e.Id;
             c.Counts[e.Id] = c.Counts.TryGetValue(e.Id, out var n) ? n + 1 : 1;
@@ -211,7 +214,8 @@ namespace CoOpHorror.Map
             if (e == null) return;
             for (var tries = 0; tries < 14; tries++)
             {
-                var y = Mathf.Min(c.R(e.YMin, e.YMax), c.Room.Height - e.Size.y / 2f - 0.1f);
+                var y = c.Base + Mathf.Min(c.R(e.YMin, e.YMax), c.Room.Height - e.Size.y / 2f - 0.1f);
+                if (c.Room.Sky && y + e.Size.y / 2f > c.Base + 2.1f) continue;   // (over the parapet there is only sky)
                 if (!FindWall(c, y, out var spot)) continue;
                 if (!Fits(c, spot, e.Size)) continue;
                 if (Obstacle(e) && !WayPast(c, spot.Point, spot.Normal, e.Size.x / 2f, e.Size.z)) continue;
@@ -225,14 +229,15 @@ namespace CoOpHorror.Map
 
         private static void Riser(Context c)
         {
+            if (c.Room.Sky) return;                 // (nothing up there for a pipe to go to)
             var e = Draw(c, DecorKind.Riser);
             if (e == null) return;
             for (var tries = 0; tries < 14; tries++)
             {
-                if (!FindWall(c, c.Room.Height / 2f, out var spot)) continue;
+                if (!FindWall(c, c.Base + c.Room.Height / 2f, out var spot)) continue;
                 var size = new Vector3(e.Size.x, c.Room.Height - 0.1f, e.Size.z);
                 if (!Fits(c, spot, size)) continue;
-                var foot = new Vector3(spot.Point.x, 0f, spot.Point.z);
+                var foot = new Vector3(spot.Point.x, c.Base, spot.Point.z);
                 if (!OnFloor(c, foot + spot.Normal * 0.2f, 0.1f)) continue;
                 if (!WayPast(c, foot, spot.Normal, e.Size.x / 2f, e.Size.z)) continue;
                 if (CutsOff(c, foot + spot.Normal * (e.Size.z / 2f), Quaternion.LookRotation(spot.Normal), new Vector2(e.Size.x, e.Size.z) / 2f)) continue;
@@ -252,13 +257,13 @@ namespace CoOpHorror.Map
             var radius = Mathf.Max(e.Size.x, e.Size.z) / 2f;
             for (var tries = 0; tries < 30; tries++)
             {
-                if (!FindWall(c, 0.4f, out var spot)) continue;
+                if (!FindWall(c, c.Base + 0.4f, out var spot)) continue;
                 var p = spot.Point + spot.Normal * (radius + c.R(0.04f, 0.12f));
-                p.y = 0f;
+                p.y = c.Base;
                 if (c.Mess.HasValue && tries < 24 && (p - c.Mess.Value).sqrMagnitude > 1.6f * 1.6f) continue;
                 if (NearDoor(c, p, 0.8f + radius) || Crowded(c, p, radius) || !OnFloor(c, p, radius)) continue;
                 if (Blocked(c, p + Vector3.up * (e.Size.y / 2f + 0.03f), new Vector3(radius, e.Size.y / 2f, radius), Quaternion.LookRotation(spot.Normal))) continue;
-                if (Meets(c, new Block { At = p, Rotation = Quaternion.LookRotation(spot.Normal), Half = new Vector2(radius, radius), Low = 0f, High = e.Size.y }, true)) continue;
+                if (Meets(c, new Block { At = p, Rotation = Quaternion.LookRotation(spot.Normal), Half = new Vector2(radius, radius), Low = c.Base, High = c.Base + e.Size.y }, true)) continue;
                 if (Obstacle(e) && !WayPast(c, p, spot.Normal, radius, radius)) continue;
                 if (Obstacle(e) && CutsOff(c, p, Quaternion.LookRotation(spot.Normal), new Vector2(radius, radius))) continue;
                 if (Obstacle(e) && e.Size.y < Climbed && !OpenAround(c, p, spot.Normal, radius)) continue;
@@ -287,7 +292,7 @@ namespace CoOpHorror.Map
                 at = piece.transform.position;
                 rotation = piece.transform.rotation;
             }
-            at.y = 0f;
+            at.y = c.Base;
             foreach (var k in new[] { Vector2.zero, new Vector2(1, 1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(-1, -1) })
             {
                 var p = at + rotation * new Vector3(k.x * e.Size.x / 2f, 0f, k.y * e.Size.z / 2f);
@@ -301,7 +306,8 @@ namespace CoOpHorror.Map
         {
             var e = Draw(c, DecorKind.Run);
             if (e == null || e.Size.x < 0.2f) return;
-            var y = c.Room.Height - 0.06f;
+            if (c.Room.Sky) return;
+            var y = c.Base + c.Room.Height - 0.06f;
             var mid = y - e.Size.y / 2f;
             for (var tries = 0; tries < 10; tries++)
             {
@@ -396,7 +402,8 @@ namespace CoOpHorror.Map
             {
                 var size = c.R(d.SizeMin, d.SizeMax);
                 var y = d.Place == DecalPlace.WallTop ? c.Room.Height - size / 2f - 0.01f : d.Place == DecalPlace.WallFoot ? size / 2f + 0.01f : c.R(size / 2f + 0.15f, Mathf.Min(2.6f, c.Room.Height - size / 2f - 0.1f));
-                if (!FindWall(c, y, out var spot) || Crowded(c, spot.Point, size * 0.35f)) continue;
+                if (c.Room.Sky && y + size / 2f > 2.1f) continue;   // (over the parapet there is only sky)
+                if (!FindWall(c, c.Base + y, out var spot) || Crowded(c, spot.Point, size * 0.35f)) continue;
                 if (!Covered(c, spot, size * 0.46f, size * 0.46f)) continue;
                 PutDecal(c, d, spot.Point, spot.Normal, Vector3.up, size);
                 c.Taken.Add((spot.Point, size * 0.35f));
@@ -412,7 +419,7 @@ namespace CoOpHorror.Map
             for (var tries = 0; tries < 12; tries++)
             {
                 var size = c.R(d.SizeMin, d.SizeMax);
-                var p = new Vector3(c.R(r.xMin + 0.4f, r.xMax - 0.4f), ceiling ? c.Room.Height : 0f, c.R(r.yMin + 0.4f, r.yMax - 0.4f));
+                var p = new Vector3(c.R(r.xMin + 0.4f, r.xMax - 0.4f), ceiling ? c.Base + c.Room.Height : c.Base, c.R(r.yMin + 0.4f, r.yMax - 0.4f));
                 if (c.Plan.RoomAt(p) != c.Room || Crowded(c, p, size * 0.4f)) continue;
                 var normal = ceiling ? Vector3.down : Vector3.up;
                 var ok = true;
@@ -497,7 +504,7 @@ namespace CoOpHorror.Map
                 list.Add(new Block { At = at, Rotation = s.Rotation, Half = new Vector2(half.x + air, half.z + air), Low = at.y - half.y - air, High = at.y + half.y + air });
                 if (front <= 0f) continue;
                 var turn = s.Kind == SpawnKind.PowerGate ? s.Rotation * Quaternion.Euler(0f, s.SideYaw, 0f) : s.Rotation;
-                list.Add(new Block { At = at + turn * new Vector3(0f, 0f, half.z + front / 2f), Rotation = turn, Half = new Vector2(half.x, front / 2f), Low = 0f, High = 2f, Front = true });
+                list.Add(new Block { At = at + turn * new Vector3(0f, 0f, half.z + front / 2f), Rotation = turn, Half = new Vector2(half.x, front / 2f), Low = build.Plan.FloorAt(at), High = build.Plan.FloorAt(at) + 2f, Front = true });
             }
             return list;
         }
@@ -526,10 +533,10 @@ namespace CoOpHorror.Map
         private static bool WayPast(Context c, Vector3 at, Vector3 normal, float halfWidth, float depth)
         {
             var turn = Quaternion.LookRotation(normal);
-            var middle = new Vector3(at.x, 1.05f, at.z) + normal * (depth + Way / 2f);
+            var middle = new Vector3(at.x, c.Base + 1.05f, at.z) + normal * (depth + Way / 2f);
             if (Blocked(c, middle, new Vector3(halfWidth, 0.9f, Way / 2f - 0.02f), turn)) return false;
-            if (!OnFloor(c, new Vector3(at.x, 0f, at.z) + normal * (depth + Way), 0.05f) && c.Plan.InHole(new Vector2(at.x, at.z) + new Vector2(normal.x, normal.z) * (depth + Way), 0.05f)) return false;
-            var way = new Block { At = middle, Rotation = turn, Half = new Vector2(halfWidth, Way / 2f - 0.02f), Low = 0.1f, High = 1.95f };
+            if (!OnFloor(c, new Vector3(at.x, c.Base, at.z) + normal * (depth + Way), 0.05f) && c.Plan.InHole(new Vector2(at.x, at.z) + new Vector2(normal.x, normal.z) * (depth + Way), 0.05f)) return false;
+            var way = new Block { At = middle, Rotation = turn, Half = new Vector2(halfWidth, Way / 2f - 0.02f), Low = c.Base + 0.1f, High = c.Base + 1.95f };
             foreach (var b in c.Blocks) if (b.Dressing && way.Low < b.High && way.High > b.Low && Cross(way, b)) return false;
             return true;
         }
@@ -542,10 +549,10 @@ namespace CoOpHorror.Map
             var turn = Quaternion.LookRotation(normal);
             var from = -radius;                                                  // (just off the wall behind it)
             var half = new Vector3(radius + Beside, 0.6f, (radius + Beside - from) / 2f);
-            var middle = new Vector3(p.x, 0.75f, p.z) + normal * ((radius + Beside + from) / 2f);
+            var middle = new Vector3(p.x, c.Base + 0.75f, p.z) + normal * ((radius + Beside + from) / 2f);
             if (Blocked(c, middle, half, turn)) return false;
             var room = new Block { At = middle, Rotation = turn, Half = new Vector2(half.x, half.z) };
-            foreach (var b in c.Blocks) if (b.Low < 1.35f && b.High > 0.15f && Cross(room, b)) return false;
+            foreach (var b in c.Blocks) if (b.Low < c.Base + 1.35f && b.High > c.Base + 0.15f && Cross(room, b)) return false;
             return true;
         }
 
@@ -553,7 +560,7 @@ namespace CoOpHorror.Map
         {
             if (!Obstacle(e)) return false;
             var wide = new Block { At = at, Rotation = rotation, Half = half + new Vector2(Beside, Beside) };
-            foreach (var b in c.Blocks) if (b.Dressing && b.High < Climbed && Cross(wide, b)) return true;
+            foreach (var b in c.Blocks) if (b.Dressing && b.High < c.Base + Climbed && Cross(wide, b)) return true;
             return false;
         }
 
@@ -581,7 +588,7 @@ namespace CoOpHorror.Map
             Around.Clear();
             foreach (var b in c.Blocks)
             {
-                if (!b.Dressing || b.Low >= 2f) continue;
+                if (!b.Dressing || b.Low >= c.Base + 2f) continue;
                 var far = Side * Cell * 0.71f + body + b.Half.magnitude;
                 if ((b.At.x - at.x) * (b.At.x - at.x) + (b.At.z - at.z) * (b.At.z - at.z) < far * far) Around.Add(new Foot(b));
             }
@@ -589,6 +596,7 @@ namespace CoOpHorror.Map
             {
                 var cell = corner + new Vector2Int(i % Side, i / Side);
                 var p = new Vector3(cell.x * Cell, 0f, cell.y * Cell);
+                if (c.Plan.Drawn) p.y = c.Plan.FloorAt(p);
                 if (!known.TryGetValue(cell, out var free)) known[cell] = free = CanStand(c, p, body);
                 for (var k = 0; free && k < Around.Count; k++) free = !Around[k].Within(p, body);
                 Before[i] = free;
@@ -668,7 +676,7 @@ namespace CoOpHorror.Map
             foreach (var lane in Lanes) if (lane.Contains(q)) return true;
             foreach (var ramp in Stairs)
             {
-                var d = Quaternion.Inverse(Quaternion.LookRotation(ramp.Direction)) * (p - ramp.Bottom);
+                var d = Quaternion.Inverse(Quaternion.LookRotation(ramp.Direction)) * (p - ramp.Bottom);   // (the height does not matter)
                 if (Mathf.Abs(d.x) < 0.3f && d.z > -0.8f && d.z < ramp.Length) return true;
             }
             foreach (var h in Holes) if (q.x > h.xMin - 0.5f && q.x < h.xMax + 0.5f && q.y > h.yMin - 0.5f && q.y < h.yMax + 0.5f) return false;
@@ -751,7 +759,7 @@ namespace CoOpHorror.Map
                 if (n.Kind == SpawnKind.Cctv && Mathf.Abs(d.y) > size.y / 2f + 0.7f) continue;
                 return false;
             }
-            var standing = s.Point.y - size.y / 2f < 0.3f;   // (a riser stands on the floor like a piece of litter)
+            var standing = s.Point.y - size.y / 2f < c.Base + 0.3f;   // (a riser stands on the floor like a piece of litter)
             if (Meets(c, new Block { At = s.Point + s.Normal * (size.z / 2f), Rotation = Quaternion.LookRotation(s.Normal), Half = new Vector2(size.x, size.z) / 2f, Low = s.Point.y - size.y / 2f, High = s.Point.y + size.y / 2f }, standing)) return false;
             var depth = size.z + 0.05f;
             return !Blocked(c, s.Point + s.Normal * (depth / 2f + 0.02f), new Vector3(size.x / 2f + Gap / 2f, size.y / 2f + Gap / 2f, depth / 2f), Quaternion.LookRotation(s.Normal));
@@ -826,7 +834,7 @@ namespace CoOpHorror.Map
             if (shade != null && shade.TryGetComponent<Renderer>(out var tin)) Gone(tin);
             var bulb = glass.transform;
             var low = room.Height < MapBuilder.LowRoom;
-            var top = low ? room.Height : bulb.position.y + look.BulbDrop;
+            var top = low ? room.Floor + room.Height : bulb.position.y + look.BulbDrop;
             var go = Object.Instantiate(look.Prefab, fixture.transform);
             go.name = "LampLook";
             go.transform.SetPositionAndRotation(new Vector3(bulb.position.x, top, bulb.position.z), Quaternion.identity);

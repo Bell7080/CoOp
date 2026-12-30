@@ -7,7 +7,7 @@ is the only fixed part of the scene.
 ## Flow (network)
 
 1. The host's `StageMap` (scene NetworkObject `Proto_StageMap`) draws a **seed**, a **country**
-   (Korea / Japan / China / USA, random unless `StageMap.NextCountry` is set), a **difficulty** (the stage number; the
+   (Korea / Japan / China / USA: `CountryBag`, all four before one comes again, unless `StageMap.NextCountry` is set), a **difficulty** (the stage number; the
    table below stops at 5, `StageCurve` goes on from there) and, from stage 3 with 20 %, a **special stage**. They are NetworkVariables; `Generation` is written
    last and tells clients the rest has arrived.
 2. Every peer runs `MapGenerator.Plan` (deterministic: same seed, same plan) and `MapBuilder.Build`
@@ -50,6 +50,60 @@ Dev tools: restart = same level, new map; "next level" = level + 1; "other count
   own doorway or walled off.
 - Ceiling lamps: corridors and the lobby hang a caged fluorescent fitting, a bare bulb or an enamel factory
   shade in every country (one of them per map); rooms keep their country's shades.
+
+## Drawn maps
+
+Stage 1 of every country is not laid out by the generator but drawn by hand (`MapPlan.Drawn`): `DrawnMap` (Scripts/Map/
+DrawnMap.cs) turns the drawings in `KoreaMap`, `JapanMap`, `ChinaMap` and `UsaMap` into a plan, `MapBuilder.Drawn.cs` builds it.
+Korea's stage 2 is drawn as well; the other later stages still use the grid. Adding a country to `DrawnMap.Off` brings its old maps back.
+
+- Korea: a shopping arcade with a home above and a karaoke basement. Japan: an inn with a bath house, a garden and an arcade.
+  China: a theatre court with a tea house, a home above and a workshop with a dormitory below. USA: a filling station with a
+  repair hall in the middle, a motel above, a bowling alley and a shelter below.
+- Each has a fixed part and three wings of three kinds each; with the mirror that is 54 skeletons. The figures below are Korea's.
+- Two swing doors into the same room need more than a leaf's length between them: an open leaf shuts the other way off, and
+  in a narrow corridor two of them leave no way through. Take the leaf off one of them (2026-12-29).
+- The kit's patterned walls and floors repeat every 5 m along and once from floor to ceiling (`MapBuilder.Papered`), whatever
+  the length of the piece.
+
+- 18 rooms and 5 corridors on three levels: the shops on the ground, the home half a floor up, the basement half a floor
+  down. Rooms are plain rectangles of any size (`PlanRoom.Rect`, `Floor`, `Slope`), not cells.
+- The shops on the ground floor are one of three (`KoreaMap.Fronts`), so are the home upstairs (`KoreaMap.Homes`) and the
+  basement (`KoreaMap.Cellars`). Each `Wing` has its own rooms, doorways and hole. With the mirror that is 54 skeletons.
+  Every seed has `KoreaMap.Rooms`: the hall, the slopes, the back stairs and the laundry. A new front has to meet the ship's
+  door (x 0, z 10), the hall's west side (x 15, z 10.2 to 12.2) and the foot of the back stairs (x 13, z 15.5).
+- What else the seed changes: layout A or B of each room (A, B or C for the shop and the diner), which doorways have a
+  door, one optional doorway (`Wing.Side`), the holes in the walls, loot, lamps, decor.
+- `PlanRoom.Cores` are solid blocks inside a room (stub walls, pillars, filled corners): they make L-shaped and split rooms.
+- Steam (`SteamVent`, on the `steam_pipe` piece): every 13 s it hisses for 1.8 s, then blows for 3.6 s, 2.4 m far, 4 HP
+  per half second. Creatures cannot see through it. It runs on the host's clock, no RPC.
+- Within two rooms of the ship no appliance is over 180 W (`MapBuilder.NearShipWatts`): the good loot lies deep.
+- 4 or 5 wardrobes a run. In an office, a workshop or a store it is a steel locker (`SwingDoor.SteelLook`): the same prefab and
+  hiding place, the look picked on every peer from the room it stands in. New looks: `CoOp/Maps/Refit wardrobe looks`.
+- The basement corridor has a double door halfway, and the gallery has one to the home, so that nobody sees 18 m at once.
+- Later stages add annexes (`Drawing.Annexes`, one set of wings a stage: stage n has the first n - 1): the building of stage 1
+  stays, its seeds too, and each annex meets it in at least two places. A country without a drawing for a stage falls back to the
+  grid. An annex has its own slopes (`Wing.Climbs`), may have a room behind a power gate (`Wing.Vault`: the only dead end) and
+  holes in the floor (`Draft.Holes`: drawn, never random; furniture keeps 0.3 m off). Korea stage 2: a PC cafe with a server room
+  behind the gate, a smoking room whose floor has fallen in and a room on the roof with two stairs, in two layouts (108 skeletons).
+- All four countries have an annex for stage 2 (2026-12-30): Korea a PC room and a roof hut, Japan a pachinko hall and a shrine,
+  China a print shop and an alley house, the USA a car wash and a house with a garage; two shapes each. Where the shape decides
+  which rooms meet the old building, `Wing.Links` names them and `Way.B = "?"` stands for whichever is there (`Wing.LinkWays`).
+- In a vault the drawn `spot` / `spots` are kept for the big appliance, so there is always something worth the 100 W behind the gate.
+- `Draft.Sky` makes a room a rooftop: its lid and its walls over the parapet (2.2 m, 2.7 m on a side with a doorway) wear
+  `NightSky.shader`, drawn by view direction. The walls behind it still stop what is thrown; no decor hangs up there.
+- In a passage under 2.6 m wide nothing stands opposite a swing door: a body has to pass between it and the open leaf.
+- A swing door needs an opening of exactly 2 m.
+- Walls are straight stretches (`PlanSegment`) worked out from the rooms, with one doorway at most in each. Doorways
+  without a door are 1.4 m wide: at 1.1 m the creatures cannot pass.
+- Room layouts are lists of strings read by `MapBuilder.Arrange`: `"sofa n 12.5"` puts a piece against the north wall
+  at 12.5, `"@table 4 6 90"` stands it free at x z with a yaw. A piece that does not fit is logged in
+  `MapBuilder.DrawnProblems` (empty for every layout as delivered). The NavMesh climbs over low furniture and a player does
+  not: after moving furniture, check that a standing player gets from every doorway of the room to every other one.
+- `ElecMolePrototypeSetup.RebuildPieces("washer", ...)` rebuilds single furniture prefabs without the whole map kit.
+- The back door (Laundry to WayOut) starts bolted (`SwingDoor.Bolted`, host-owned): it opens from the WayOut side only,
+  and stays unbolted after that. A creature breaks the bolt.
+- Anything that needs a height uses `plan.FloorAt(point)`; do not assume a floor at y 0.
 
 ## Wall tiles (MapDamage, BrokenWall)
 
@@ -190,3 +244,19 @@ stands there and the places of the things the host spawns later (`Spawned`), wit
 (`Assets/_Game/Map/Net`, registered in `DefaultNetworkPrefabs`), furniture prefabs and
 `Assets/_Game/Map/MapLibrary.asset`. Tune recipes, items and levels in `ElecMoleMapKit.cs`, not in the asset
 (the next build overwrites it).
+
+## Swing doors (`SwingDoor`, `SwingDoor.Bodies`)
+
+- A tap opens a door away from you or shuts it; held, the nose drags the leaf as before. Wardrobes are the same.
+- Seen from above a leaf is a line and a body a circle, so there is an exact angle where they touch. Somebody walking into a
+  leaf turns it just ahead of them (at most `TurnLimit`); a leaf that swings or shuts by itself stops against whoever is there.
+  The host does it for everybody (`Bodies`), and every owner for their own body on the leaf they see (`ShownAt`).
+- Somebody on their way through the opening (`GoesThrough`) finds the leaf opening `LeadRoom` ahead of them, so that it
+  never fills their view. Along the wall, or past an open leaf, it moves only when touched.
+- Korean doors are whole models (leaves, frame, fixed panel) in the two prefabs' `SwingDoor.Looks`: home, steel, shop and work.
+  `StageMap.DoorKindOf` picks one from the rooms on both sides; Japan, China and the USA have four kinds each too. Made by
+  `tools/blender/korean_doors.py` (faces) and `make_doors.py` (models), put in with `CoOp/Horror/Refit door looks`
+  (keeps the network ids). A leaf with its handles stays within 0.068 m of its middle: the body solver counts on it.
+- A leaf that comes back to its frame stays there. Left less than `AjarBelow` open it shuts. Left open where less than
+  `NarrowGap` stays past its end (a corridor) it shuts by itself after `CloserAfter`, when nobody is near.
+- Walking against a leaf that is open as far as it goes slides you round its end (`FirstPersonController.SlideAlongDoor`).

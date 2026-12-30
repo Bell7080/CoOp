@@ -6,13 +6,12 @@ namespace CoOpHorror.Gameplay
 {
     // An ordinary hinged door, single leaf or a double door. Opened by hand the R.E.P.O. way (DragOpenable):
     // hold the left button and the nose bites the leaf, then drag it with your view; let go and it swings on
-    // its own momentum. Bodies still push it open just by walking into it (players and monsters alike, so a
-    // creature barges through). One-way doors only open towards +Z of the door. Host-authoritative angles;
+    // its own momentum. A tap opens or shuts it. Bodies still push it open just by walking into it (players and
+    // monsters alike, so a creature barges through), and no leaf ever goes into a body (SwingDoor.Bodies). One-way doors only open towards +Z of the door. Host-authoritative angles;
     // every peer animates the leaves (their colliders block players). Monsters' paths ignore the leaves.
-    public sealed class SwingDoor : DragOpenable
+    public sealed partial class SwingDoor : DragOpenable
     {
         public const float MaxAngle = 100f;
-        public const float PushStrength = 140f;   // degrees per second per m/s of walking into it
         public const float GustSpeed = 420f;      // degrees per second a gust flings it
 
         public Transform LeafA, LeafB;            // pivots at the hinges; leaves extend along -SideA*X / -SideB*X
@@ -59,7 +58,7 @@ namespace CoOpHorror.Gameplay
             }
             if (pick == null) return false;
             for (var i = 0; i < pick.Parts.Length; i++)
-                if (Mathf.Abs(pick.Position(i)) > 2f) pick.ServerKick(i, -pick.Position(i) * pick.Parts[i].Friction); // (friction stops it just at the latch)
+                pick.ServerMoveTo(i, 0f);
             LastClosed = pick;
             pick.CreakRpc();
             return true;
@@ -81,6 +80,13 @@ namespace CoOpHorror.Gameplay
 
         private bool wasLocked;
 
+        // A back door (drawn maps): bolted on its -Z side. From there anybody opens it, for good; from the other side it
+        // does not give, except to a creature, which breaks the bolt.
+        public readonly Unity.Netcode.NetworkVariable<bool> Bolted = new(false);
+        [System.NonSerialized] public bool StartsBolted;   // host: set before it spawns
+        private const float UnboltedAt = 12f;
+        public bool ShutTo(Vector3 from) => IsSpawned && Bolted.Value && Vector3.Dot(from - transform.position, transform.forward) > 0f;
+
         public override InteractKind Describe(PlayerInteractor who, out string prompt)
         {
             if (Locked)
@@ -88,10 +94,15 @@ namespace CoOpHorror.Gameplay
                 prompt = GameText.Format("door.locked", Mathf.CeilToInt(LockLeft));
                 return InteractKind.None;
             }
+            if (who != null && ShutTo(who.transform.position))
+            {
+                prompt = GameText.Get("door.bolted");
+                return InteractKind.None;
+            }
             return base.Describe(who, out prompt);
         }
 
-        public override bool ServerHold(PlayerInteractor who, float dt) => !Locked && base.ServerHold(who, dt);
+        public override bool ServerHold(PlayerInteractor who, float dt) => !Locked && !ShutTo(who.transform.position) && base.ServerHold(who, dt);
 
         // Walk-in wardrobes (jangnong) are swing doors too, built as "Wardrobe_NN" (ElecMoleDoors).
         // (the models are made to these sizes: tools/blender/make_wardrobes.py)
@@ -118,8 +129,8 @@ namespace CoOpHorror.Gameplay
                 Kind = DragPartKind.Hinge,
                 Min = OneWay ? (open > 0f ? 0f : -MaxAngle) : -MaxAngle,
                 Max = OneWay ? (open > 0f ? MaxAngle : 0f) : MaxAngle,
-                Mass = IsWardrobe ? 1.1f : 1.6f,
-                Friction = 1.1f,
+                Mass = IsWardrobe ? 0.9f : 1f, // (was 1.1 and 1.6: the leaf came long after the view)
+                Friction = 2.2f,
                 LatchBelow = 2f,
             };
         }
@@ -140,10 +151,12 @@ namespace CoOpHorror.Gameplay
                 if (wasLocked && !locked) LockFxRpc(false);
                 wasLocked = locked;
                 if (locked) { ServerHoldShut(); return; }
+                if (Bolted.Value)
+                    for (var i = 0; i < Parts.Length; i++)
+                        if (Mathf.Abs(Position(i)) > UnboltedAt) { Bolted.Value = false; LockFxRpc(false); break; }
             }
             if (!LeavesTogether || LeafB == null || !IsServer || !IsSpawned || Positions.Count != 2) { base.FixedUpdate(); return; }
             if (Grabs.Count > 0) SetLeader(Grabs[0].Part);
-            else if (float.IsNaN(ServerShove(leader)) && !float.IsNaN(ServerShove(1 - leader))) SetLeader(1 - leader);
             base.FixedUpdate();
             ServerMirror(leader, 1 - leader);
         }
@@ -170,6 +183,16 @@ namespace CoOpHorror.Gameplay
         // Which style the current stage uses (the map sets this; -1 or unset keeps the box door).
         public static System.Func<int> CurrentStyle;
 
+        // Wardrobes only: which look a place takes when it is not the country's own (the steel locker of a Korean workplace).
+        // Every peer works it out from its own copy of the map, so there is nothing to send. -1: the country's.
+        public const int SteelLook = 4;
+        public static System.Func<Vector3, int> LookAt;
+
+        // Doors (2026-12-29, 우성: every Korean door was the same bare board): which of the prefab's Looks a door takes, by
+        // the rooms on its two sides. -1: the country's own leaf models above.
+        public enum DoorKind { Home, Steel, Shop, Work }
+        public static System.Func<SwingDoor, int> DoorLook;
+
         private int appliedStyle = -1;
 
         // Wardrobes carry a whole model per style instead (carcass and both leaves); one is shown.
@@ -188,7 +211,7 @@ namespace CoOpHorror.Gameplay
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-            if (IsServer) LockedUntil.Value = 0d;
+            if (IsServer) { LockedUntil.Value = 0d; Bolted.Value = StartsBolted; }
             ApplyStyle();
         }
 
@@ -198,7 +221,14 @@ namespace CoOpHorror.Gameplay
         public void ApplyStyle()
         {
             var style = CurrentStyle != null ? CurrentStyle() : -1;
-            ShowLook(style);
+            if (!IsWardrobe && Looks.Length > 0)
+            {
+                var kind = DoorLook != null ? DoorLook(this) : -1;
+                ShowDoorLook(kind);
+                if (kind >= 0) return;
+            }
+            var look = IsWardrobe && style >= 0 && LookAt != null ? LookAt(transform.position) : -1;
+            ShowLook(look >= 0 && look < Looks.Length && Looks[look].Parts is { Length: > 0 } ? look : style);
             if (style >= 0 && style < StyleModels.Length && StyleModels[style] != null && style != appliedStyle)
             {
                 var handle = style < StyleHandleX.Length ? StyleHandleX[style] : 0f;
@@ -206,6 +236,33 @@ namespace CoOpHorror.Gameplay
                 if (LeafB != null) ApplyModel(LeafB, StyleModels[style], Mirror(handle, SideB)); // handles meet in the middle
                 appliedStyle = style;
             }
+        }
+
+        // One of the whole doors (leaves, frame, fixed panel) in place of the boxes; -1 puts the boxes back, and the
+        // country's leaves go over them again.
+        private void ShowDoorLook(int kind)
+        {
+            for (var i = 0; i < Looks.Length; i++)
+                if (Looks[i].Parts != null)
+                    foreach (var part in Looks[i].Parts) if (part != null) part.SetActive(i == kind);
+            var boxes = kind < 0;
+            foreach (Transform t in transform) if (t.name is "Jamb" or "Filler") ShowBox(t, boxes);
+            foreach (var leaf in new[] { LeafA, LeafB })
+            {
+                if (leaf == null) continue;
+                var old = leaf.Find("StyleModel");
+                if (old != null) { old.gameObject.SetActive(false); Destroy(old.gameObject); old.name = "Gone"; }
+                foreach (Transform t in leaf) if (t.name is "Panel" or "Inset" or "Handle") ShowBox(t, boxes);
+            }
+            appliedStyle = -1;
+        }
+
+        // HIGHEST RULE (AGENTS.md): shown and solid go together. (The filler's NavMesh obstacle stays either way.)
+        private static void ShowBox(Transform box, bool on)
+        {
+            foreach (var r in box.GetComponents<Renderer>()) r.enabled = on;
+            foreach (var c in box.GetComponents<Collider>()) if (!c.isTrigger) c.enabled = on;
+            foreach (Transform child in box) if (child.name.StartsWith("Hitbox", System.StringComparison.Ordinal)) child.gameObject.SetActive(on);
         }
 
         // A leaf hinged on `side` has its free edge towards -side * X: mirror the model if its handle is elsewhere.
@@ -295,42 +352,5 @@ namespace CoOpHorror.Gameplay
 
         // Rotating a leaf by +angle about Y turns its free end towards +Z for a hinge on +X (towards -Z for -X).
         private static float OpenAngle(float side, float towardsZ) => side * towardsZ * 90f;
-
-        // Host: bodies walking into a leaf shove it (degrees per second), or NaN.
-        protected override float ServerShove(int part)
-        {
-            var leaf = part == 0 ? LeafA : LeafB;
-            var side = part == 0 ? SideA : SideB;
-            if (leaf == null) return float.NaN;
-            var hinge = leaf.position;
-            var along = leaf.rotation * new Vector3(-side, 0f, 0f);           // hinge -> free end
-            var normal = Vector3.Cross(Vector3.up, along).normalized;
-            var push = 0f;
-            void Pusher(Vector3 position, Vector3 velocity)
-            {
-                var r = position - hinge;
-                r.y = 0f;
-                var s = Vector3.Dot(r, along);
-                var n = Vector3.Dot(r, normal);
-                if (s < -0.2f || s > LeafWidth + 0.35f || Mathf.Abs(n) > 0.75f) return;
-                var into = -Mathf.Sign(n) * Vector3.Dot(velocity, normal);     // speed towards the leaf
-                var pressed = Mathf.Abs(n) < 0.4f;
-                // (standing still in a shut wardrobe, perhaps on top of something that lies in there, does not push the
-                // doors open again: only walking into them does)
-                if (IsWardrobe && !IsOpen && into < 0.5f && Contains(position)) { into = 0f; pressed = false; }
-                var shove = Mathf.Max(into, 0f) + (pressed ? 1.2f : 0f); // pressed against it
-                if (shove <= 0f) return;
-                // turning direction: away from the pusher's side
-                push += -Mathf.Sign(n) * shove * PushStrength / Mathf.Max(0.5f, s + 0.3f);
-            }
-            foreach (var p in PlayerHealth.All)
-                if (p != null && p.IsSpawned && !p.IsDead.Value && p.TryGetComponent<PlayerInteractor>(out var pi) && !GrabbedBy(pi))
-                    Pusher(p.transform.position + Vector3.down * 0.5f, pi.MotionVelocity);
-            foreach (var m in TempMonster.All)
-                if (m != null && m.IsSpawned && !m.Slipping.Value && m.Mode.Value != CreatureMode.Latched // (cloth through the gap; clinging to somebody)
-                    && m.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent))
-                    Pusher(m.transform.position, agent.velocity * 1.6f + (agent.velocity.sqrMagnitude > 0.1f ? agent.velocity.normalized : Vector3.zero));
-            return Mathf.Abs(push) > 0.01f ? push : float.NaN;
-        }
     }
 }

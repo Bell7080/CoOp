@@ -14,8 +14,8 @@ namespace CoOpHorror.Gameplay
         // On the cabin's side of the glass, facing in (ElecMoleMap: the portholes nearest the door).
         private static readonly (Vector3 at, Vector3 inward)[] Windows =
         {
-            (new Vector3(-19.6f, 2.05f, -15f), Vector3.back),
-            (new Vector3(-18.9f, 2.05f, -23f), Vector3.forward),
+            (new Vector3(-20.54f, 2.05f, -15f), Vector3.back),
+            (new Vector3(-18.98f, 2.05f, -23f), Vector3.forward),
         };
 
         public static ShipFaces Instance { get; private set; }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using CoOpHorror.Map;
 using CoOpHorror.Player;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -448,6 +449,8 @@ namespace CoOpHorror.Gameplay
                     if (isTarget) hidden = true; // behind cover
                     continue;
                 }
+                // A cloud of steam between them is as good as a wall.
+                if (SteamVent.Blocks(eye, look)) { if (isTarget) hidden = true; continue; }
                 // A shut wardrobe hides whoever is in it, though a ray finds its way through the slats and the crack
                 // between the leaves (the hitboxes have the same gaps as the model). It has to come and look (Search).
                 if (SwingDoor.InClosedWardrobe(p.transform.position) && !SwingDoor.InClosedWardrobe(transform.position + Vector3.up)) { if (isTarget) hidden = true; continue; }
