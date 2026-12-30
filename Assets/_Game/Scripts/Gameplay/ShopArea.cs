@@ -11,6 +11,9 @@ namespace CoOpHorror.Gameplay
         public static ShopArea Instance { get; private set; }
 
         public Transform[] Arrivals;   // one per player slot, facing into the shop
+        public Transform[] Lamps;      // its ceiling lamps: they clear the dark like the houses' own (PowerLamp.Publish)
+
+        public const float LampReach = 10f;   // metres of cleared dark round each
 
         private void Awake() => Instance = this;
 

@@ -18,7 +18,8 @@ namespace CoOpHorror.Editor
         private const string ItemCounters = "ItemCounters";
         private const string DecoyBulbPath = "Assets/_Game/Prefabs/DecoyBulb.prefab";
         private const string DecoyCassettePath = "Assets/_Game/Prefabs/DecoyCassette.prefab";
-        private const float ItemCounterZ = -1.6f;
+        private const float ItemCounterZ = -0.9f;            // the middle good; the crescent's ends come 1.5 m nearer the hatch
+        private const float CounterTop = 0.712f, PadHeight = 0.03f;   // make_store.py: ShopArcCase's planks, ShopPad
 
         private static string ItemModel(ShopGood good) => good switch
         {
@@ -67,19 +68,24 @@ namespace CoOpHorror.Editor
                 if (root.name.StartsWith(ShopPrefix + "_Item", StringComparison.Ordinal)) Object.DestroyImmediate(root);
 
             var counters = Group(shop.transform, ItemCounters, Vector3.zero, 0f);
-            ShopModel(counters, "ShopLongCase", new Vector3(0f, 0f, ItemCounterZ), 180f);
+            ShopModel(counters, "ShopArcCase", new Vector3(0f, 0f, ItemCounterZ), 180f);
+            foreach (var k in new[] { -1.35f, 1.35f })   // two hanging lamps, the neon showing between them
+            {
+                var over = new Vector3(k, ShopHeight, ItemCounterZ - 0.5f);
+                ShopModel(counters, "ShopPendant", over, 0f);
+                MBox(counters, "PendantCord", over + Vector3.up * (StoreHeight - ShopHeight) / 2f, new Vector3(0.014f, StoreHeight - ShopHeight, 0.014f), Mat("ShopCable", new Color(0.05f, 0.05f, 0.05f)));
+                PointLight(counters, "CounterLight", over + Vector3.down * 0.8f, new Color(1f, 0.9f, 0.72f), 3f, 4.4f);
+            }
             foreach (var r in counters.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = true;
             ElecMoleHitboxes.Fit(counters.gameObject, false);
-            foreach (var x in new[] { -0.9f, 0.9f })
-                PointLight(counters, "CounterLight", new Vector3(x, 2.5f, ItemCounterZ - 0.6f), new Color(0.9f, 1f, 0.84f), 0.8f, 4f);
 
             foreach (ShopGood good in Enum.GetValues(typeof(ShopGood)))
             {
                 if (ShopShelfItem.Retired(good)) continue;
-                var item = BuildShelfItem(good, new Vector3(0f, 0.92f, ItemCounterZ - 0.1f), 180f, good.ToString());
+                var item = BuildShelfItem(good, new Vector3(0f, CounterTop + PadHeight, ItemCounterZ), 180f, good.ToString());
                 foreach (var r in item.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
                 ElecMoleHitboxes.Fit(item, false);
-                AddLookBox(item, good);
+                AddLookBox(item);
             }
         }
 

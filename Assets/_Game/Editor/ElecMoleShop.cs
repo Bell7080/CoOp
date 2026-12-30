@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Reflection;
 using CoOpHorror.Gameplay;
@@ -11,17 +12,16 @@ using Object = UnityEngine.Object;
 
 namespace CoOpHorror.Editor
 {
-    // The shop between stages (2026-12-11 우성). Second pass the same night ("너무 짜치게 만들었다 ... R.E.P.O. 상점
-    // 참고해서 비슷한 느낌으로"): R.E.P.O.'s service station is a run-down roadside store, so this is one too.
-    // A 12 x 16 m room under a 3 m suspended ceiling, every surface a worn photo texture (tiles, wallpaper over
-    // wood wainscot, ceiling tiles with one missing), water stains, cracks and litter, shelves crammed with real
-    // CC0 / CC BY props (Poly Haven, patch.gg, itch.io packs), drink fridges, a vending machine and an ATM, a
-    // checkout counter with an old till and a camera watching it, and in the middle a R.E.P.O.-style glass
-    // display counter with the visit's goods on LCD price tags. The ship docks at the south hatch; beside it the
-    // depart console stands under the team-money screen. Through a doorway framed with chasing bulbs and the
-    // neon sign is the gambling corner: dark wine wallpaper and carpet, pachinko machines on bar stools under
-    // hanging lamps, capsule-toy machines, arcade cabinets and a jukebox.
-    // It stands in the prototype scene far south of the stage map. Machines: tools/blender/make_shop.py.
+    // The shop between stages (2026-12-11 우성): a run-down store that belongs with the ruined houses and the ship.
+    // Rebuilt 2026-12-30 ("우리 게임 분위기는 살리면 좋겠어", then "전이랑 똑같이 돌리면 어떡해 맵 퀄리티를 높이긴 해야지"): an old
+    // electrical workshop, 12 x 11 m under a 4.2 m steel roof (girders on columns, high windows, a duct, pipes, tubes
+    // hanging in two rows), worn tiles broken away to the concrete, deck plates before the ship's own door. The crescent
+    // counter with the visit's goods stands in the middle; west the barred checkout before iron cabinets and racks; east
+    // the fridges, the vending machine, the ATM and the repair bench; along the partition the rack of old sets and the
+    // switchboard, the neon bolt over the doorway between them. The gambling corner behind it is low, red and warm:
+    // the wheel west, the slots east, the pachinko opposite the door, capsules and pusher along the partition, a booth,
+    // a card table, strings of bulbs. No polished wood, brass or velvet furniture.
+    // It stands in the prototype scene far south of the stage map. Furniture: tools/blender/make_store.py; machines: make_machines.py, make_roulette.py.
     // HIGHEST RULE (AGENTS.md): every visible piece gets its own mesh as its collider (ElecMoleHitboxes.Fit).
     public static partial class ElecMolePrototypeSetup
     {
@@ -30,6 +30,7 @@ namespace CoOpHorror.Editor
         private const string ShopModelDir = "Assets/_Game/Art/Props/Shop";
         private const string ShopSurfaceDir = MaterialDir + "/ShopSurfaces";
         private const float ShopHalfX = 6f, ShopHalfZ = 8f, ShopHeight = 3.0f, ShopWall = 0.2f;
+        private const float StoreHeight = 4.2f;      // under the store's steel roof; the gambling corner keeps its low ceiling (ShopHeight)
         private const float CasinoZ = 3f;            // the partition between the store and the gambling corner
         private const float DoorHalf = 1.5f, DoorTop = 2.2f;
         private const float Wainscot = 1.05f;
@@ -147,14 +148,14 @@ namespace CoOpHorror.Editor
 
         private static Material ShopFloorMat() => ShopSurface("Floor", "Surface_FloorTile", new Color(0.86f, 0.9f, 0.82f));
         private static Material ShopCarpetMat() => ShopSurface("Carpet", "Surface_FloorCarpet", new Color(1.25f, 0.42f, 0.48f));
-        private static Material ShopPaperMat() => ShopSurface("Wallpaper", "Surface_WallWallpaper", new Color(0.82f, 0.92f, 0.8f));
+        private static Material ShopConcreteMat() => ShopSurface("Concrete", "Surface_FloorConcrete", new Color(0.72f, 0.7f, 0.66f));
+        private static Material ShopBlockMat() => ShopSurface("Blockwork", "Surface_WallConcrete", new Color(0.92f, 0.95f, 0.88f));
+        private static Material ShopRoofMat() => NoSky(ShopSurface("Roof", "Surface_FloorConcrete", new Color(0.62f, 0.62f, 0.6f)));
         private static Material ShopCasinoPaperMat() => ShopSurface("CasinoWallpaper", "Surface_WallWallpaper", new Color(0.62f, 0.28f, 0.34f));
-        private static Material ShopWainscotMat() => ShopSurface("Wainscot", "Surface_FurnitureCabinet", new Color(0.85f, 0.78f, 0.7f));
-        private static Material ShopCasinoWainscotMat() => ShopSurface("CasinoWainscot", "Surface_FurnitureCabinet", new Color(0.45f, 0.3f, 0.3f));
+        private static Material ShopWainscotMat() => ShopSurface("Wainscot", "Surface_FloorPainted", new Color(0.62f, 0.66f, 0.6f), 0.2f);   // chipped green, as in the houses
+        private static Material ShopCasinoWainscotMat() => NoSky(ShopSurface("CasinoWainscot", "Surface_FurnitureCabinet", new Color(0.45f, 0.3f, 0.3f)));
         private static Material ShopTrimMat() => ShopSurface("Trim", "Surface_FurnitureWood", new Color(0.55f, 0.45f, 0.38f));
         private static Material ShopCeilingMat() => ShopSurface("Ceiling", "Surface_CeilingTiles", new Color(0.82f, 0.84f, 0.76f));
-        private static Material ShopCounterMat() => ShopSurface("Counter", "Surface_FurnitureCabinet", new Color(0.9f, 0.8f, 0.72f));
-        private static Material ShopCounterTopMat() => ShopSurface("CounterTop", "Surface_FurnitureWood", new Color(0.7f, 0.6f, 0.52f), 0.25f);
 
         // A box whose UVs are in metres on every face, so the per-metre photo surfaces keep their real scale
         // (a scaled Unity cube would stretch one texture over each face). Static, so the mesh lives in the scene.
@@ -208,54 +209,61 @@ namespace CoOpHorror.Editor
 
         private static void BuildShopShell(Transform shell)
         {
-            float x = ShopHalfX, z = ShopHalfZ, h = ShopHeight, t = ShopWall;
+            float x = ShopHalfX, z = ShopHalfZ, h = ShopHeight, t = ShopWall, sh = StoreHeight;
             var storeLen = CasinoZ + z;
             var casinoLen = z - CasinoZ;
             var storeMid = -z + storeLen / 2f;
             var casinoMid = CasinoZ + casinoLen / 2f;
-            // floors: worn tiles in the store, a stained wine carpet in the gambling corner
-            MBox(shell, "FloorStore", new Vector3(0f, -0.1f, storeMid), new Vector3(2 * x, 0.2f, storeLen), ShopFloorMat());
-            MBox(shell, "FloorCasino", new Vector3(0f, -0.1f, casinoMid), new Vector3(2 * x, 0.2f, casinoLen), ShopCarpetMat());
+            // floors: concrete under what is left of the store's tiles, boards and a stained wine carpet in the gambling corner
+            MBox(shell, "FloorStore", new Vector3(0f, -0.1f, storeMid), new Vector3(2 * x, 0.2f, storeLen), ShopConcreteMat());
+            BuildShopTiles(shell);
+            MBox(shell, "FloorCasino", new Vector3(0f, -0.1f, casinoMid), new Vector3(2 * x, 0.2f, casinoLen), ShopMat("Plank"));
+            var rug = new Vector3(9.8f, TileTop, 3.0f);     // the carpet covers the middle, held down by worn steel strips
+            MBox(shell, "Carpet", new Vector3(0f, TileTop / 2f, 5.45f), rug, ShopCarpetMat());
+            foreach (var e in new[] { -1f, 1f })
+            {
+                MBox(shell, "CarpetStrip", new Vector3(0f, 0.0065f, 5.45f + e * rug.z / 2f), new Vector3(rug.x + 0.05f, 0.013f, 0.05f), ShopMat("Bare"));
+                MBox(shell, "CarpetStrip", new Vector3(e * rug.x / 2f, 0.0065f, 5.45f), new Vector3(0.05f, 0.013f, rug.z - 0.05f), ShopMat("Bare"));
+            }
             BuildCeiling(shell);
-            // outer walls: wallpaper over a wood wainscot with a dado rail and skirting
+            // outer walls: bare blocks over chipped green paint in the store, red paper over wood in the gambling corner
             void Wall(string name, Vector3 c, Vector3 s, Vector3 inward, bool casino)
             {
-                MBox(shell, name, c, s, casino ? ShopCasinoPaperMat() : ShopPaperMat());
+                MBox(shell, name, c, s, casino ? ShopCasinoPaperMat() : ShopBlockMat());
                 var along = s.x > s.z ? new Vector3(s.x, 0f, 0f) : new Vector3(0f, 0f, s.z);
                 var face = c + inward * (Mathf.Min(s.x, s.z) / 2f);
                 MBox(shell, name + "_Wainscot", new Vector3(face.x, Wainscot / 2f, face.z) + inward * 0.015f, along + new Vector3(0f, Wainscot, 0f) + Abs(inward) * 0.03f, casino ? ShopCasinoWainscotMat() : ShopWainscotMat());
                 MBox(shell, name + "_Rail", new Vector3(face.x, Wainscot + 0.03f, face.z) + inward * 0.03f, along + new Vector3(0f, 0.06f, 0f) + Abs(inward) * 0.06f, ShopTrimMat());
                 MBox(shell, name + "_Skirt", new Vector3(face.x, 0.06f, face.z) + inward * 0.035f, along + new Vector3(0f, 0.12f, 0f) + Abs(inward) * 0.04f, ShopTrimMat());
             }
-            Wall("WallWestStore", new Vector3(-x - t / 2f, h / 2f, storeMid), new Vector3(t, h, storeLen), Vector3.right, false);
-            Wall("WallEastStore", new Vector3(x + t / 2f, h / 2f, storeMid), new Vector3(t, h, storeLen), Vector3.left, false);
+            Wall("WallWestStore", new Vector3(-x - t / 2f, sh / 2f, storeMid), new Vector3(t, sh, storeLen), Vector3.right, false);
+            Wall("WallEastStore", new Vector3(x + t / 2f, sh / 2f, storeMid), new Vector3(t, sh, storeLen), Vector3.left, false);
             Wall("WallWestCasino", new Vector3(-x - t / 2f, h / 2f, casinoMid), new Vector3(t, h, casinoLen), Vector3.right, true);
             Wall("WallEastCasino", new Vector3(x + t / 2f, h / 2f, casinoMid), new Vector3(t, h, casinoLen), Vector3.left, true);
             Wall("WallNorth", new Vector3(0f, h / 2f, z + t / 2f), new Vector3(2 * x, h, t), Vector3.back, true);
-            // the south wall carries the docking hatch: wall pieces round a 3.2 x 2.6 opening, the hatch inside
-            MBox(shell, "WallSouthWest", new Vector3(-(x + 1.6f) / 2f, h / 2f, -z - t / 2f), new Vector3(x - 1.6f, h, t), ShopPaperMat());
-            MBox(shell, "WallSouthEast", new Vector3((x + 1.6f) / 2f, h / 2f, -z - t / 2f), new Vector3(x - 1.6f, h, t), ShopPaperMat());
-            MBox(shell, "WallSouthTop", new Vector3(0f, (2.6f + h) / 2f, -z - t / 2f), new Vector3(3.2f, h - 2.6f, t), ShopPaperMat());
+            // the south wall carries the ship's own door in its frame: wall pieces round a 3.0 x 3.2 opening
             foreach (var sx in new[] { -1f, 1f })
             {
-                var cx = sx * (x + 1.6f) / 2f;
-                MBox(shell, "SouthWainscot", new Vector3(cx, Wainscot / 2f, -z + 0.015f), new Vector3(x - 1.6f, Wainscot, 0.03f), ShopWainscotMat());
-                MBox(shell, "SouthRail", new Vector3(cx, Wainscot + 0.03f, -z + 0.03f), new Vector3(x - 1.6f, 0.06f, 0.06f), ShopTrimMat());
-                MBox(shell, "SouthSkirt", new Vector3(cx, 0.06f, -z + 0.035f), new Vector3(x - 1.6f, 0.12f, 0.04f), ShopTrimMat());
+                var cx = sx * (x + 1.5f) / 2f;
+                MBox(shell, "WallSouth", new Vector3(cx, sh / 2f, -z - t / 2f), new Vector3(x - 1.5f, sh, t), ShopBlockMat());
+                var edge = x - 2.1f;    // the frame's plates cover the first 0.6 m
+                var ex = sx * (2.1f + edge / 2f);
+                MBox(shell, "SouthWainscot", new Vector3(ex, Wainscot / 2f, -z + 0.015f), new Vector3(edge, Wainscot, 0.03f), ShopWainscotMat());
+                MBox(shell, "SouthRail", new Vector3(ex, Wainscot + 0.03f, -z + 0.03f), new Vector3(edge, 0.06f, 0.06f), ShopTrimMat());
+                MBox(shell, "SouthSkirt", new Vector3(ex, 0.06f, -z + 0.035f), new Vector3(edge, 0.12f, 0.04f), ShopTrimMat());
             }
-            var hatch = ShopSurface("Hatch", "Surface_MetalShutter", new Color(0.42f, 0.44f, 0.46f), absolute: true);
-            MBox(shell, "DockHatch", new Vector3(0f, 1.3f, -z - 0.15f), new Vector3(3.2f, 2.6f, 0.1f), hatch);
-            var frame = ShopSurface("HatchFrame", "Surface_MetalDark", new Color(0.7f, 0.7f, 0.7f));
-            MBox(shell, "HatchFrameTop", new Vector3(0f, 2.66f, -z + 0.03f), new Vector3(3.5f, 0.12f, 0.08f), frame);
-            foreach (var sx in new[] { -1f, 1f }) MBox(shell, "HatchFrameSide", new Vector3(sx * 1.69f, 1.3f, -z + 0.03f), new Vector3(0.12f, 2.6f, 0.08f), frame);
-            MBox(shell, "HatchStripe", new Vector3(0f, 2.8f, -z + 0.02f), new Vector3(3.5f, 0.14f, 0.04f), ShopHazardMat());
-            MBox(shell, "DockMat", new Vector3(0f, 0.006f, -z + 1.2f), new Vector3(3.4f, 0.012f, 2.0f), ShopSurface("DockMat", "Surface_FloorMetal", new Color(0.6f, 0.6f, 0.6f)));
+            MBox(shell, "WallSouthTop", new Vector3(0f, (3.2f + sh) / 2f, -z - t / 2f), new Vector3(3f, sh - 3.2f, t), ShopBlockMat());
+            ShopShipPiece(shell, "doorframe", new Vector3(0f, 0f, -z), 0f);
+            ShopShipPiece(shell, "door", new Vector3(0f, 0f, -z - 0.17f), 0f);
+            for (var i = 0; i < 3; i++)
+                for (var k = 0; k < 2; k++) ShopShipPiece(shell, "deck", new Vector3((i - 1) * 1.6f, 0f, -z + 0.8f + k * 1.6f), 0f);
+            BuildShopSteel(shell);
             // the partition with its doorway (the bulb frame and neon sign go over it)
             var side = x - DoorHalf;
             foreach (var sx in new[] { -1f, 1f })
             {
                 var cx = sx * (DoorHalf + side / 2f);
-                MBox(shell, "PartitionStore", new Vector3(cx, h / 2f, CasinoZ - 0.06f), new Vector3(side, h, 0.12f), ShopPaperMat());
+                MBox(shell, "PartitionStore", new Vector3(cx, sh / 2f, CasinoZ - 0.06f), new Vector3(side, sh, 0.12f), ShopBlockMat());
                 MBox(shell, "PartitionCasino", new Vector3(cx, h / 2f, CasinoZ + 0.06f), new Vector3(side, h, 0.12f), ShopCasinoPaperMat());
                 MBox(shell, "PartitionWainscotS", new Vector3(cx, Wainscot / 2f, CasinoZ - 0.135f), new Vector3(side, Wainscot, 0.03f), ShopWainscotMat());
                 MBox(shell, "PartitionWainscotC", new Vector3(cx, Wainscot / 2f, CasinoZ + 0.135f), new Vector3(side, Wainscot, 0.03f), ShopCasinoWainscotMat());
@@ -263,41 +271,124 @@ namespace CoOpHorror.Editor
                 MBox(shell, "PartitionRailC", new Vector3(cx, Wainscot + 0.03f, CasinoZ + 0.15f), new Vector3(side, 0.06f, 0.06f), ShopTrimMat());
                 MBox(shell, "DoorJamb", new Vector3(sx * (DoorHalf - 0.04f), DoorTop / 2f, CasinoZ), new Vector3(0.08f, DoorTop, 0.34f), ShopTrimMat());
             }
-            MBox(shell, "LintelStore", new Vector3(0f, (DoorTop + h) / 2f, CasinoZ - 0.06f), new Vector3(2 * DoorHalf, h - DoorTop, 0.12f), ShopPaperMat());
+            MBox(shell, "LintelStore", new Vector3(0f, (DoorTop + sh) / 2f, CasinoZ - 0.06f), new Vector3(2 * DoorHalf, sh - DoorTop, 0.12f), ShopBlockMat());
             MBox(shell, "LintelCasino", new Vector3(0f, (DoorTop + h) / 2f, CasinoZ + 0.06f), new Vector3(2 * DoorHalf, h - DoorTop, 0.12f), ShopCasinoPaperMat());
             MBox(shell, "DoorHead", new Vector3(0f, DoorTop - 0.04f, CasinoZ), new Vector3(2 * DoorHalf, 0.08f, 0.34f), ShopTrimMat());
         }
 
         private static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 
-        // The suspended ceiling: tiles everywhere except one missing 0.6 m tile over the store (the void above it
-        // dark, a ruined tile hanging from its corner and a couple of cables dangling out of it).
-        private static readonly Vector2 HoleMin = new(-2.4f, -0.6f), HoleMax = new(-1.8f, 0f);
-
+        // The store's concrete roof, and the low tile ceiling of the gambling corner behind the partition.
         private static void BuildCeiling(Transform shell)
         {
-            float x = ShopHalfX + ShopWall, z = ShopHalfZ + ShopWall, y = ShopHeight + 0.05f;
-            var m = ShopCeilingMat();
-            MBox(shell, "CeilingSouth", new Vector3(0f, y, (-z + HoleMin.y) / 2f), new Vector3(2 * x, 0.1f, HoleMin.y + z), m);
-            MBox(shell, "CeilingNorth", new Vector3(0f, y, (z + HoleMax.y) / 2f), new Vector3(2 * x, 0.1f, z - HoleMax.y), m);
-            MBox(shell, "CeilingWest", new Vector3((-x + HoleMin.x) / 2f, y, (HoleMin.y + HoleMax.y) / 2f), new Vector3(HoleMin.x + x, 0.1f, HoleMax.y - HoleMin.y), m);
-            MBox(shell, "CeilingEast", new Vector3((x + HoleMax.x) / 2f, y, (HoleMin.y + HoleMax.y) / 2f), new Vector3(x - HoleMax.x, 0.1f, HoleMax.y - HoleMin.y), m);
-            var hole = (HoleMin + HoleMax) / 2f;
-            MBox(shell, "CeilingVoid", new Vector3(hole.x, ShopHeight + 0.5f, hole.y), new Vector3(1.4f, 0.1f, 1.4f), Mat("ShopVoid", new Color(0.03f, 0.03f, 0.03f)));
-            var tile = MBox(shell, "HangingTile", Vector3.zero, new Vector3(0.58f, 0.02f, 0.58f), m);
-            tile.transform.localPosition = new Vector3(HoleMin.x + 0.06f, ShopHeight - 0.26f, hole.y - 0.05f);
-            tile.transform.localRotation = Quaternion.Euler(8f, 20f, 62f);
-            var cable = Mat("ShopCable", new Color(0.05f, 0.05f, 0.05f));
-            foreach (var (cx, cz, len, lean) in new[] { (-1.95f, -0.2f, 0.75f, 9f), (-2.1f, -0.45f, 0.5f, -6f) })
+            float x = ShopHalfX + ShopWall, z = ShopHalfZ + ShopWall;
+            MBox(shell, "Roof", new Vector3(0f, StoreHeight + 0.05f, (CasinoZ - z) / 2f), new Vector3(2 * x, 0.1f, CasinoZ + z), ShopRoofMat());
+            MBox(shell, "CeilingCasino", new Vector3(0f, ShopHeight + 0.05f, (CasinoZ + z) / 2f), new Vector3(2 * x, 0.1f, z - CasinoZ), ShopCeilingMat());
+            foreach (var bx in new[] { -1.99f, 1.99f })     // old beams; the strings of bulbs are hooked to them
+                MBox(shell, "CeilingBeam", new Vector3(bx, ShopHeight - 0.06f, (CasinoZ + 0.12f + ShopHalfZ) / 2f), new Vector3(0.16f, 0.12f, ShopHalfZ - CasinoZ - 0.12f), ShopTrimMat());
+        }
+
+        private const float Tile = 0.4f, TileTop = 0.01f;   // Surface_FloorTile's own squares
+        private static readonly (Vector2 at, float r)[] BareFloor = { (new(4.7f, -3.6f), 1.15f), (new(-3.3f, 0.6f), 1.35f), (new(3.3f, 1.7f), 1.2f), (new(-2.9f, -6.6f), 1f), (new(1.4f, -3.9f), 0.5f), (new(-5.6f, 2.6f), 1.3f), (new(5.6f, -7.6f), 1.2f) };
+
+        // What is left of the store's tiles: 1 cm of them on the concrete, square by square, broken away in patches.
+        private static void BuildShopTiles(Transform shell)
+        {
+            var rng = new System.Random(30);
+            var floor = ShopFloorMat();
+            const float phase = 0.113f;     // where the photo's joints fall
+            bool Laid(float cx, float cz)
             {
-                var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                c.name = "Cable";
-                c.transform.SetParent(shell, false);
-                c.transform.localPosition = new Vector3(cx, ShopHeight + 0.1f - len / 2f, cz);
-                c.transform.localRotation = Quaternion.Euler(lean, 0f, lean * 0.5f);
-                c.transform.localScale = new Vector3(0.012f, len / 2f, 0.012f);
-                c.GetComponent<Renderer>().sharedMaterial = cable;
+                if (Mathf.Abs(cx) < 2.41f && cz < -4.79f) return false;        // the deck plates
+                foreach (var (at, r) in BareFloor)
+                {
+                    var d = Vector2.Distance(at, new Vector2(cx, cz)) / r;
+                    if (d < 0.65f || d < 1.1f && rng.NextDouble() > (d - 0.6f) * 2f) return false;
+                }
+                return rng.NextDouble() > 0.012f;
             }
+            for (var k = -20; ; k++)
+            {
+                var z0 = Mathf.Max(-ShopHalfZ, k * Tile + phase - Tile);
+                var z1 = Mathf.Min(CasinoZ, k * Tile + phase);
+                if (z1 <= -ShopHalfZ) continue;
+                if (z0 >= CasinoZ - 0.01f) break;
+                var from = float.NaN;
+                for (var i = -15; i <= 15; i++)
+                {
+                    var laid = i < 15 && Laid((i + 0.5f) * Tile, (z0 + z1) / 2f);
+                    if (laid && float.IsNaN(from)) from = i * Tile;
+                    if (laid || float.IsNaN(from)) continue;
+                    var to = i * Tile;
+                    MBox(shell, "Tiles", new Vector3((from + to) / 2f, TileTop / 2f, (z0 + z1) / 2f), new Vector3(to - from, TileTop, z1 - z0), floor);
+                    from = float.NaN;
+                }
+            }
+            foreach (var (at, r) in BareFloor)      // a few broken loose
+                for (var n = 0; n < 3; n++)
+                {
+                    var a = rng.NextDouble() * Mathf.PI * 2f;
+                    var d = r * (0.2f + 0.5f * (float)rng.NextDouble());
+                    var p = at + new Vector2(Mathf.Cos((float)a), Mathf.Sin((float)a)) * d;
+                    if (Mathf.Abs(p.x) > 5.6f || p.y < -7.6f || p.y > 2.6f) continue;
+                    var loose = MBox(shell, "LooseTile", Vector3.zero, new Vector3(Tile * (n == 0 ? 0.97f : 0.45f), TileTop, Tile * (n == 2 ? 0.5f : 0.95f)), floor);
+                    loose.transform.localPosition = new Vector3(p.x, TileTop / 2f + 0.001f * n, p.y);
+                    loose.transform.localRotation = Quaternion.Euler(0f, rng.Next(360), 0f);
+                }
+        }
+
+        private static readonly float[] Girders = { -6.4f, -3.8f, -1.2f, 1.4f };
+
+        // The roof's steel and what hangs under it.
+        private static void BuildShopSteel(Transform shell)
+        {
+            float x = ShopHalfX;
+            foreach (var gz in Girders)
+            {
+                ShopModel(shell, "ShopTruss", new Vector3(0f, StoreHeight, gz), 0f);
+                foreach (var sx in new[] { -1f, 1f })   // a column where the wall is free, a short one over the furniture
+                    ShopModel(shell, gz < -6f || sx < 0f && gz > -1.3f && gz < 0f ? "ShopColumn" : "ShopCorbel", new Vector3(sx * (x - 0.062f), 0f, gz), sx < 0f ? 90f : -90f);
+            }
+            foreach (var wz in new[] { -5.1f, -2.5f, 0.1f })
+                foreach (var sx in new[] { -1f, 1f }) ShopModel(shell, "ShopWindow", new Vector3(sx * x, 3.2f, wz), sx < 0f ? 90f : -90f);
+            for (var i = 0; i < 3; i++)
+            {
+                var pz = -6.2f + i * 3.6f;
+                ShopModel(shell, "ShopDuct", new Vector3(-4.75f, StoreHeight - 0.785f, pz), 90f);
+                ShopModel(shell, "ShopPipes", new Vector3(4.75f, StoreHeight - 0.69f, pz), 90f);
+            }
+        }
+
+        // One of the ship's own pieces (fn_ship_*), duller: here it has no cabin to mirror.
+        private static Transform ShopShipPiece(Transform parent, string name, Vector3 local, float yaw)
+        {
+            var piece = KitPiece(parent, name, local, yaw);
+            foreach (var r in piece.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (var i = 0; i < mats.Length; i++)
+                {
+                    var key = "ShopShip_" + name + i;
+                    if (!Materials.TryGetValue(key, out var m) || m == null)
+                    {
+                        System.IO.Directory.CreateDirectory(ShopSurfaceDir);
+                        var path = $"{ShopSurfaceDir}/Ship_{name}{(i == 0 ? "" : i.ToString())}.mat";
+                        m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                        if (m == null) { m = new Material(mats[i]); AssetDatabase.CreateAsset(m, path); }
+                        else m.CopyPropertiesFromMaterial(mats[i]);
+                        m.SetTexture("_MetallicGlossMap", null);
+                        m.DisableKeyword("_METALLICSPECGLOSSMAP");
+                        m.SetFloat("_Metallic", 0f);
+                        m.SetFloat("_Smoothness", 0.3f);
+                        NoSky(m);
+                        Materials[key] = m;
+                    }
+                    mats[i] = m;
+                }
+                r.sharedMaterials = mats;
+            }
+            foreach (var part in piece.GetComponentsInChildren<Component>()) PrefabUtility.RecordPrefabInstancePropertyModifications(part);
+            return piece;
         }
 
         private static Material ShopHazardMat() => Mat("ShopHazardTex", Color.white, tex: Texture("Hazard"), tiling: 2f);
@@ -465,55 +556,75 @@ namespace CoOpHorror.Editor
         private static readonly string[] GarageStock = { PH("oil_tin"), PH("metal_jerrycan"), PH("metal_jerrycan_green"), PH("plastic_bottle_gallon"), PH("can_rusted"), PH("cardboard_box_01") };
         private static readonly string[] FoodStock = { PH("long_life_food"), PH("russian_food_cans_01"), PH("can_rusted"), PH("cardboard_box_01"), PG("carton"), PH("plastic_bottle_gallon") };
         private static readonly string[] BackroomStock = { PH("cardboard_box_01"), PG("carton"), PG("tote_box"), PH("binder_notebook"), PH("oil_tin"), PH("plastic_crate_01") };
+        private static readonly float[] UnitLevels = { 0.84f, 1.16f, 1.47f, 1.78f };   // make_store.py, UNIT_LEVELS
+        private const float WallGap = 0.06f;    // (the dado rail stands 0.06 m proud)
+
+        // One wall cabinet with its goods: a name per run (make_store.py's ShopStock*), two to a shelf, from the counter up.
+        private static void WallUnit(Transform parent, Vector3 pos, float yaw, params string[] stock)
+        {
+            var unit = Group(parent, "WallUnit", pos, yaw);
+            ShopModel(unit, "ShopWallUnit", Vector3.zero, 0f);
+            PointLight(unit, "ShelfLight", new Vector3(0f, 1.95f, 0.62f), new Color(1f, 0.88f, 0.7f), 0.8f, 1.8f);   // the strip under its cornice
+            for (var i = 0; i < stock.Length; i++)
+            {
+                if (stock[i] == null) continue;
+                var level = i / 2;
+                ShopModel(unit, "ShopStock" + stock[i], new Vector3((i % 2 == 0 ? 1f : -1f) * 0.37f, UnitLevels[level] + 0.001f, level == 0 ? 0.2f : 0.15f), 0f);
+            }
+        }
 
         private static void BuildShopStore(Transform store)
         {
             float x = ShopHalfX, z = ShopHalfZ;
-            // --- the checkout counter on the west wall, the till on it, stock shelves behind it ---
-            var counter = Group(store, "Counter", new Vector3(-4.55f, 0f, -4.3f), 90f); // its front faces +X (the room)
-            MBox(counter, "Kick", new Vector3(0f, 0.05f, 0.03f), new Vector3(2.6f, 0.1f, 0.56f), Mat("ShopKick", new Color(0.07f, 0.06f, 0.06f)));
-            MBox(counter, "Body", new Vector3(0f, 0.52f, 0f), new Vector3(2.6f, 0.84f, 0.62f), ShopCounterMat());
-            MBox(counter, "Top", new Vector3(0f, 0.965f, -0.02f), new Vector3(2.72f, 0.05f, 0.74f), ShopCounterTopMat());
-            MBox(counter, "Stripe", new Vector3(0f, 0.7f, 0.315f), new Vector3(2.5f, 0.06f, 0.012f), Mat("ShopCounterStripe", new Color(0.55f, 0.12f, 0.1f)));
-            ShopProp(counter, PH("CashRegister_01"), new Vector3(0.55f, 0.99f, -0.02f), 0f, 0.32f);
-            ShopProp(counter, PH("papers"), new Vector3(-0.4f, 0.99f, 0.05f), 17f, 0.02f);
-            ShopProp(counter, PH("clipboard"), new Vector3(-0.85f, 0.99f, -0.12f), -8f, 0.03f);
-            ShopProp(counter, PH("stationery_supplies"), new Vector3(-0.05f, 0.99f, -0.2f), 30f, 0.12f);
-            ShopProp(counter, PH("boombox"), new Vector3(-1.05f, 0.99f, -0.16f), 12f, 0.2f);
-            ShopProp(store, PH("metal_stool_01"), new Vector3(-5.2f, 0f, -4.55f), 20f, 0.68f);
-            foreach (var (sz, seed) in new[] { (-5.3f, 3), (-4.0f, 4) })
-                StockedShelf(store, PH("steel_frame_shelves_01"), new Vector3(-x + 0.26f, 0f, sz), 90f, new Vector3(1.2f, 1.9f, 0.46f), BackroomStock, seed);
-            ShopWallProp(store, PH("fire_alarm"), new Vector3(-x, 1.45f, -6.7f), 90f, 0.22f, 0, -x, 1f);
-            ShopWallProp(store, PH("korean_fire_extinguisher_01"), new Vector3(-x, 0f, -6.95f), 90f, 0.55f, 0, -x, 1f, 0.06f);
-            ShopWallProp(store, PH("wall_clock"), new Vector3(-x, 2.35f, -2.6f), 90f, 0.36f, 0, -x, 1f);
-            ShopWallProp(store, ShipProp("CctvCam"), new Vector3(-x, 2.55f, -6.0f), 90f + 35f, 0.22f, 0, -x, 1f, 0.01f);
-            // pallet of goods by the hatch, a stack of boxes by the counter
-            ShopProp(store, PG("pallet_boxes"), new Vector3(-3.4f, 0f, -7.15f), 8f, 1.05f);
-            ShopProp(store, PH("cardboard_box_01"), new Vector3(-5.55f, 0f, -2.35f), 12f, 0.42f);
-            ShopProp(store, PH("cardboard_box_01"), new Vector3(-5.5f, 0.42f, -2.38f), -20f, 0.36f);
-            ShopProp(store, PH("plastic_crate_01"), new Vector3(-5.0f, 0f, -2.0f), 35f, 0.3f);
+            // --- the west wall: iron cabinets of electrical goods behind the till, steel racks of junk to the north ---
+            var west = new[]
+            {
+                new[] { "Parcels", "Reels", "Boxes", "Bulbs", "Jars", null, "Radios", null },
+                new[] { null, "Radios", null, "Boxes", "Reels", "Bulbs", "Bottles", null },
+                new[] { "Jars", null, "Tins", "Tins", null, "Bottles", "Parcels", null },
+            };
+            for (var i = 0; i < west.Length; i++) WallUnit(store, new Vector3(-x + WallGap, 0f, -5.4f + i * 1.65f), 90f, west[i]);
+            foreach (var (sz, seed) in new[] { (-0.36f, 6), (1.0f, 7) })
+                StockedShelf(store, PH("steel_frame_shelves_02"), new Vector3(-x + 0.3f, 0f, sz), 90f, new Vector3(1.3f, 1.85f, 0.46f), FoodStock, seed);
+            ShopProp(store, PH("cardboard_box_01"), new Vector3(-5.55f, 0f, 2.05f), 12f, 0.42f);
+            ShopProp(store, PH("cardboard_box_01"), new Vector3(-5.5f, 0.42f, 2.02f), -20f, 0.36f);
 
-            // --- the west wall north of the counter: grocery shelves ---
-            foreach (var (sz, seed) in new[] { (-1.35f, 5), (0.05f, 6), (1.45f, 7) })
-                StockedShelf(store, PH("steel_frame_shelves_02"), new Vector3(-x + 0.26f, 0f, sz), 90f, new Vector3(1.3f, 1.85f, 0.46f), FoodStock, seed);
+            // --- the checkout before it ---
+            var till = Group(store, "Till", new Vector3(-4.25f, 0f, -4.6f), 90f); // its front faces +X (the room)
+            ShopModel(till, "ShopTill", Vector3.zero, 0f);
+            ShopProp(till, PH("CashRegister_01"), new Vector3(0.5f, 1.001f, 0f), 0f, 0.32f);
+            ShopProp(till, PH("papers"), new Vector3(-0.4f, 1.001f, 0.02f), 17f, 0.02f);
+            ShopProp(till, PH("clipboard"), new Vector3(-0.8f, 1.001f, 0.05f), -8f, 0.03f);
+            ShopProp(till, PH("stationery_supplies"), new Vector3(-0.05f, 1.001f, -0.15f), 30f, 0.12f);
+            ShopProp(till, PH("boombox"), new Vector3(-1.02f, 1.001f, -0.12f), 12f, 0.2f);
+            ShopModel(till, "ShopCage", Vector3.zero, 0f);       // barred, with a hatch to pay through
+            ShopProp(store, PH("metal_stool_01"), new Vector3(-5.0f, 0f, -4.9f), 20f, 0.68f);
 
-            // --- the east wall: drinks fridges, a vending machine, the electric ATM, a water cooler ---
-            var end = WallRow(store, x, -5.4f, (PG("drinks_fridge"), 2.0f, 0.02f), (PG("drinks_fridge"), 2.0f, 0.02f), (IT("vend_jp"), 1.85f, 0.05f),
-                (IT("cc_atm"), 1.6f, 0.03f), (PG("water_cooler"), 1.2f, 0.05f), (PH("metal_trash_can"), 0.72f, 0.06f));
+            // --- by the hatch: a pallet of goods under the specials, alarm, extinguisher, camera ---
+            ShopProp(store, PG("pallet_boxes"), new Vector3(-3.6f, 0f, -7.15f), 8f, 1.05f);
+            ShopWallProp(store, PH("fire_alarm"), new Vector3(-x, 1.45f, -6.75f), 90f, 0.22f, 0, -x, 1f);
+            ShopWallProp(store, PH("korean_fire_extinguisher_01"), new Vector3(-x, 0f, -7.0f), 90f, 0.55f, 0, -x, 1f, 0.06f);
+            ShopWallProp(store, ShipProp("CctvCam"), new Vector3(-x, 2.6f, -7.3f), 90f + 35f, 0.22f, 0, -x, 1f, 0.01f);
+            ShopWallProp(store, PH("wall_clock"), new Vector3(3f, 2.4f, -z), 0f, 0.36f, 2, -z, 1f);
+
+            // --- the east wall: drinks fridges, a vending machine, the electric ATM, a water cooler, a rack of cans ---
+            var end = WallRow(store, x, -5.3f, (PG("drinks_fridge"), 2.0f, WallGap), (PG("drinks_fridge"), 2.0f, WallGap), (IT("vend_jp"), 1.85f, WallGap),
+                (IT("cc_atm"), 1.6f, WallGap), (PG("water_cooler"), 1.2f, WallGap), (PH("metal_trash_can"), 0.72f, WallGap));
             Debug.Log($"[ElecMole] shop east wall row ends at z {end:0.00}");
-            StockedShelf(store, PH("worn_metal_rack"), new Vector3(x - 0.26f, 0f, 1.75f), -90f, new Vector3(1.5f, 1.8f, 0.46f), GarageStock, 8);
-            ShopProp(store, PH("WetFloorSign_01"), new Vector3(4.6f, 0f, -2.9f), -70f, 0.62f);
+            ShopWallProp(store, FN("us_toolwall"), new Vector3(x, 0f, 1.5f), -90f, 1.86f, 0, x, -1f, WallGap);   // where things get mended
+            ShopProp(store, PH("WetFloorSign_01"), new Vector3(4.2f, 0f, -3.1f), -70f, 0.62f);
 
-            // --- the partition, store side: low shelves either side of the doorway ---
-            StockedShelf(store, PH("steel_frame_shelves_03"), new Vector3(-3.4f, 0f, CasinoZ - 0.4f), 180f, new Vector3(1.6f, 1.6f, 0.46f), GarageStock, 9);
-            StockedShelf(store, PH("steel_frame_shelves_03"), new Vector3(3.4f, 0f, CasinoZ - 0.4f), 180f, new Vector3(1.6f, 1.6f, 0.46f), FoodStock, 10);
+            // --- the partition: the rack of old sets, some still on, and the shop's own switchboard ---
+            ShopModel(store, "ShopTvWall", new Vector3(-3.75f, 0f, CasinoZ - 0.18f), 180f);
+            ShopModel(store, "ShopSwitchboard", new Vector3(3.35f, 0f, CasinoZ - 0.18f), 180f);
+            ShopProp(store, IT("cc_cabledrum"), new Vector3(4.85f, 0f, 2.5f), 25f, 0.5f);
 
             // --- the depart corner: the money screen behind the console, hazard paint on the floor ---
             ShopModel(store, "ShopMoneyScreen", new Vector3(5.45f, 0f, -6.5f), -90f);
             var hazard = ShopHazardMat();
-            MBox(store, "HazardN", new Vector3(4.75f, 0.004f, -5.62f), new Vector3(2.3f, 0.008f, 0.12f), hazard);
-            MBox(store, "HazardS", new Vector3(4.75f, 0.004f, -7.38f), new Vector3(2.3f, 0.008f, 0.12f), hazard);
-            MBox(store, "HazardW", new Vector3(3.66f, 0.004f, -6.5f), new Vector3(0.12f, 0.008f, 1.64f), hazard);
+            MBox(store, "HazardN", new Vector3(4.75f, 0.008f, -5.62f), new Vector3(2.3f, 0.016f, 0.12f), hazard);
+            MBox(store, "HazardS", new Vector3(4.75f, 0.008f, -7.38f), new Vector3(2.3f, 0.016f, 0.12f), hazard);
+            MBox(store, "HazardW", new Vector3(3.66f, 0.008f, -6.5f), new Vector3(0.12f, 0.016f, 1.64f), hazard);
         }
 
         // ---------------- the gambling corner ----------------
@@ -521,25 +632,37 @@ namespace CoOpHorror.Editor
         private static void BuildShopCasino(Transform casino)
         {
             float x = ShopHalfX, z = ShopHalfZ;
-            for (var i = 0; i < 3; i++) ShopProp(casino, PH("bar_chair_round_01"), new Vector3(-1.05f + i * 1.05f, 0f, z - 1.05f), 0f, 0.74f);
-            ShopWallProp(casino, PG("arcade"), new Vector3(2.75f, 0f, z), 180f, 1.75f, 2, z, -1f, 0.05f);
-            ShopWallProp(casino, PG("arcade"), new Vector3(3.85f, 0f, z), 180f, 1.75f, 2, z, -1f, 0.05f);
-            ShopWallProp(casino, PG("jukebox"), new Vector3(-2.95f, 0f, z), 180f, 1.5f, 2, z, -1f, 0.05f);
-            ShopProp(casino, PH("potted_plant_02"), new Vector3(-5.45f, 0f, z - 0.4f), 0f, 1.3f);
-            ShopProp(casino, PH("potted_plant_02"), new Vector3(5.4f, 0f, CasinoZ + 0.5f), 90f, 1.1f);
-            // (v0.25: the lounge corner moved off the east wall for the slot machines)
-            ShopProp(casino, PH("mid_century_lounge_chair"), new Vector3(3.3f, 0f, 4.4f), 150f, 0.95f);
-            ShopProp(casino, PH("side_table_01"), new Vector3(4.15f, 0f, 3.75f), 0f, 0.5f);
-            ShopProp(casino, PH("metal_trash_can"), new Vector3(-4.6f, 0f, z - 0.4f), 0f, 0.62f);
-            // (v0.25: the dartboard and the picture made room for the wheel and the slots)
-            ShopWallProp(casino, PH("dartboard"), new Vector3(-4.75f, 1.75f, CasinoZ + 0.12f), 0f, 0.45f, 2, CasinoZ + 0.12f, 1f);
-            ShopWallProp(casino, PH("hanging_picture_frame_02"), new Vector3(x, 1.7f, 3.75f), -90f, 0.7f, 0, x, -1f);
-            // hanging lamps over the pachinko row and a fan in the middle of the room
-            for (var i = 0; i < 3; i++) ShopProp(casino, PH("hanging_industrial_lamp"), new Vector3(-1.05f + i * 1.05f, ShopHeight - 0.7f, z - 1.15f), 0f, 0.7f);
+            // the north wall: stools and work lamps for the pachinko row, jukebox on its left, arcade cabinets on its right
+            for (var i = 0; i < 3; i++)
+            {
+                ShopProp(casino, PH("bar_chair_round_01"), new Vector3(-1.05f + i * 1.05f, 0f, z - 1.05f), 0f, 0.74f);
+                ShopProp(casino, PH("hanging_industrial_lamp"), new Vector3(-1.05f + i * 1.05f, ShopHeight - 0.7f, z - 1.15f), 0f, 0.7f);
+            }
             ShopProp(casino, PH("ceiling_fan"), new Vector3(0f, ShopHeight - 0.55f, 5.0f), 0f, 0.55f);
+            ShopWallProp(casino, PG("jukebox"), new Vector3(-2.7f, 0f, z), 180f, 1.5f, 2, z, -1f, WallGap + 0.01f);
+            ShopWallProp(casino, PG("arcade"), new Vector3(2.4f, 0f, z), 180f, 1.75f, 2, z, -1f, WallGap + 0.01f);
+            ShopWallProp(casino, FN("us_pinball"), new Vector3(3.45f, 0f, z), 180f, 1.75f, 2, z, -1f, WallGap + 0.01f);
+            ShopWallProp(casino, FN("us_claw"), new Vector3(4.55f, 0f, z), 180f, 1.85f, 2, z, -1f, WallGap + 0.01f);
+            ShopProp(casino, PH("potted_plant_02"), new Vector3(5.5f, 0f, z - 0.5f), 0f, 1.1f);
+            // the north-west corner: a booth to sit and watch from; a hand of cards left on the table; popcorn in the south-west one
+            ShopWallProp(casino, FN("us_booth"), new Vector3(-4.75f, 0f, z), 180f, 1.07f, 2, z, -1f, WallGap + 0.01f);
+            ShopModel(casino, "ShopCardTable", new Vector3(-1.95f, 0f, 5.45f), 0f);
+            foreach (var a in new[] { 80f, 255f })
+            {
+                var d = Quaternion.Euler(0f, a, 0f) * Vector3.forward * 0.82f;
+                ShopProp(casino, PH("metal_stool_01"), new Vector3(-1.95f, 0f, 5.45f) + d, a, 0.6f);
+            }
+            ShopWallProp(casino, FN("us_popcorn"), new Vector3(-5.2f, 0f, CasinoZ + 0.12f), 0f, 1.5f, 2, CasinoZ + 0.12f, 1f, WallGap + 0.01f);
+            // strings of bulbs from wall to wall, pictures on the bare walls
+            foreach (var bz in new[] { 4.35f, 6.25f })
+                for (var i = -1; i <= 1; i++) ShopModel(casino, "ShopBulbString", new Vector3(i * 3.98f, ShopHeight - 0.08f, bz), 0f);
+            ShopWallProp(casino, PH("hanging_picture_frame_01"), new Vector3(-x, 1.7f, 7.25f), 90f, 0.55f, 0, -x, 1f);
+            ShopWallProp(casino, PH("fancy_picture_frame_01"), new Vector3(-4.75f, 1.6f, z), 180f, 0.7f, 2, z, -1f);
+            ShopWallProp(casino, PH("hanging_picture_frame_03"), new Vector3(2.15f, 1.75f, CasinoZ + 0.12f), 0f, 0.5f, 2, CasinoZ + 0.12f, 1f);
+            ShopWallProp(casino, PH("dartboard"), new Vector3(5.3f, 1.75f, CasinoZ + 0.12f), 0f, 0.45f, 2, CasinoZ + 0.12f, 1f);
         }
 
-        // A shop model (tools/blender/make_shop.py) with its front (+Z) facing `yaw`, under `parent` in its local space.
+        // A shop model (tools/blender/make_*.py) with its front (+Z) facing `yaw`, under `parent` in its local space.
         private static GameObject ShopModel(Transform parent, string name, Vector3 localPosition, float yaw)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{ShopModelDir}/{name}.fbx");
@@ -555,7 +678,40 @@ namespace CoOpHorror.Editor
                 for (var i = 0; i < mats.Length; i++) mats[i] = ShopMat(mats[i] != null ? mats[i].name : "Dark");
                 r.sharedMaterials = mats;
             }
+            // a first Fit reimports the model to read its mesh, which drops overrides that are not recorded
+            foreach (var part in go.GetComponentsInChildren<Component>()) PrefabUtility.RecordPrefabInstancePropertyModifications(part);
             return go;
+        }
+
+        // Television snow, for the sets on the rack (ShopStatic makes it jump).
+        private static Texture2D SnowTexture()
+        {
+            const string path = "Assets/_Game/Art/Props/Shop/ShopSnow.asset";
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null) return texture;
+            texture = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "ShopSnow", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            var rng = new System.Random(7);
+            for (var y = 0; y < 64; y++)
+            {
+                var line = 0.75f + 0.25f * (float)rng.NextDouble();
+                for (var px = 0; px < 64; px++)
+                {
+                    var v = (0.25f + 0.75f * (float)rng.NextDouble()) * line;
+                    texture.SetPixel(px, y, new Color(v, v, v, 1f));
+                }
+            }
+            texture.Apply();
+            AssetDatabase.CreateAsset(texture, path);
+            return texture;
+        }
+
+        // Dark furniture indoors: without this the sky's reflection lies over it as a blue-grey film.
+        private static Material NoSky(Material m)
+        {
+            m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         private static Material ShopMat(string slot)
@@ -574,6 +730,16 @@ namespace CoOpHorror.Editor
                 case "Blue": m = ShopSurface("ShopBlue", "Surface_MetalDark", new Color(1.1f, 1.15f, 1.3f)); break;
                 case "Wood": m = ShopSurface("ShopWood", "Surface_FurnitureWood", Color.white); break;
                 case "Mahogany": m = ShopSurface("Mahogany", "Surface_FurnitureWood", new Color(0.62f, 0.27f, 0.2f), 0.62f); break;
+                case "Iron": m = NoSky(ShopSurface("Iron", "Surface_FloorMetal", new Color(0.62f, 0.62f, 0.6f), 0.25f)); break;
+                case "ChipGreen": m = NoSky(ShopSurface("ChipGreen", "Surface_FloorPainted", new Color(0.78f, 0.8f, 0.74f), 0.2f)); break;
+                case "Plank": m = NoSky(ShopSurface("Plank", "Surface_FurniturePlanks", new Color(0.72f, 0.66f, 0.6f), 0.15f)); break;
+                case "CagePaint": m = NoSky(ShopSurface("CagePaint", "Surface_FloorPainted", new Color(0.6f, 0.66f, 0.62f), 0.25f)); break;
+                case "Galv": m = NoSky(ShopSurface("Galv", "Surface_WallPlaster", new Color(0.52f, 0.56f, 0.58f), 0.35f)); break;
+                case "NightGlass": m = Mat(name, new Color(0.085f, 0.13f, 0.16f), unlit: true); break;
+                case "NeonYellow": m = Mat(name, new Color(1f, 0.86f, 0.4f), unlit: true); break;
+                case "NeonRed": m = Mat(name, new Color(1f, 0.25f, 0.16f), unlit: true); break;
+                case "Static": m = Mat(name, new Color(0.85f, 0.95f, 1f), unlit: true, tex: SnowTexture(), tiling: 2.5f); break;
+                case "Opal": m = Mat(name, new Color(1f, 0.93f, 0.78f), unlit: true); break;
                 case "LampA":
                 case "LampB": m = Mat(name, new Color(1f, 0.82f, 0.38f), unlit: true); break;
                 case "Screen": m = Mat(name, new Color(0.02f, 0.05f, 0.1f), unlit: true); break;
@@ -606,6 +772,17 @@ namespace CoOpHorror.Editor
                         "LacqBlue" => new Color(0.05f, 0.2f, 0.72f),
                         "LacqNavy" => new Color(0.02f, 0.07f, 0.32f),
                         "Pocket" => new Color(0.6f, 0.6f, 0.6f),
+                        "Cream" => new Color(0.62f, 0.58f, 0.48f),
+                        "Amber" => new Color(0.42f, 0.22f, 0.06f),
+                        "Kraft" => new Color(0.42f, 0.32f, 0.22f),
+                        "Bare" => new Color(0.36f, 0.35f, 0.33f),       // bare steel, dulled by hands
+                        "DeadScreen" => new Color(0.03f, 0.04f, 0.04f),
+                        "Copper" => new Color(0.5f, 0.27f, 0.14f),
+                        "Baize" => new Color(0.05f, 0.2f, 0.11f),
+                        "TinRed" => new Color(0.4f, 0.11f, 0.08f),
+                        "TinTeal" => new Color(0.13f, 0.27f, 0.27f),
+                        "TinMustard" => new Color(0.5f, 0.37f, 0.14f),
+                        "TinNavy" => new Color(0.12f, 0.15f, 0.22f),
                         "GemAmber" => new Color(0.95f, 0.5f, 0.03f),
                         _ => new Color(0.08f, 0.08f, 0.09f),
                     };
@@ -620,6 +797,12 @@ namespace CoOpHorror.Editor
                         m.SetFloat("_Metallic", slot == "Brass" ? 0.75f : 0f);
                         m.SetFloat("_Smoothness", slot == "Brass" ? 0.74f : slot == "Ivory" ? 0.4f : 0.9f);
                         EditorUtility.SetDirty(m);
+                    }
+                    if (slot == "Bare" || slot.StartsWith("Tin", StringComparison.Ordinal))
+                    {
+                        m.SetFloat("_Metallic", slot == "Bare" ? 0.4f : 0f);
+                        m.SetFloat("_Smoothness", 0.35f);
+                        NoSky(m);
                     }
                     if (slot is "Chrome" or "Gold")
                     {
@@ -671,40 +854,55 @@ namespace CoOpHorror.Editor
 
         private static void BuildShopLights(Transform lights, ShopLamps lamps)
         {
-            // store: fluorescent fittings in the ceiling grid, slightly green like old tubes; one stutters
-            var housing = ShopSurface("LampHousing", "Surface_MetalShutter", new Color(0.7f, 0.72f, 0.72f), absolute: true);
+            // store: old greenish tubes in two straight rows from the hatch to the doorway, one kind of fitting only
+            // (우성, 2026-12-30: scattered fittings looked messy); the one at the back right stutters
             var tube = Mat("ShopTube", new Color(0.95f, 1f, 0.9f), unlit: true);
             var flicker = new List<Light>();
             var flickerTubes = new List<Renderer>();
-            foreach (var (fx, fz) in new[] { (-2.7f, -5.7f), (2.7f, -5.7f), (-2.7f, -2.0f), (2.7f, -2.0f), (0f, 1.2f) })
+            foreach (var (fx, fz) in new[] { (-3f, -5.6f), (3f, -5.6f), (-3f, -2.4f), (3f, -2.4f), (-3f, 0.8f), (3f, 0.8f) })
             {
-                var fitting = Group(lights, "Fluorescent", new Vector3(fx, ShopHeight, fz), 0f);
-                MBox(fitting, "Housing", new Vector3(0f, -0.035f, 0f), new Vector3(1.25f, 0.07f, 0.34f), housing);
-                var stutters = Mathf.Approximately(fx, 2.7f) && Mathf.Approximately(fz, -2.0f);
-                foreach (var dz in new[] { -0.08f, 0.08f })
+                var fitting = Group(lights, "Fluorescent", new Vector3(fx, StoreHeight, fz), 90f);
+                ShopModel(fitting, "ShopTubeLamp", Vector3.zero, 0f);
+                var stutters = fx > 0f && fz > 0f;
+                foreach (var dz in new[] { -0.07f, 0.07f })
                 {
                     var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     c.name = "Tube";
                     c.transform.SetParent(fitting, false);
-                    c.transform.localPosition = new Vector3(0f, -0.085f, dz);
+                    c.transform.localPosition = new Vector3(0f, -1.135f, dz);
                     c.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                     c.transform.localScale = new Vector3(0.035f, 0.58f, 0.035f);
                     c.GetComponent<Renderer>().sharedMaterial = tube;
                     if (stutters) flickerTubes.Add(c.GetComponent<Renderer>());
                 }
-                var light = PointLight(fitting, "Light", new Vector3(0f, -0.35f, 0f), new Color(0.9f, 1f, 0.84f), 1.7f, 7.5f);
+                var light = PointLight(fitting, "Light", new Vector3(0f, -1.42f, 0f), new Color(0.9f, 1f, 0.84f), fz > 0f ? 3.6f : 3f, 8.5f);   // the back pair also lights the racks
                 if (stutters) flicker.Add(light);
             }
-            // casino: warm pools under the hanging lamps, pink spill from the neon, cold light from the fridges
+            // the gambling corner: warm pools under the work lamps, a dull red fill, cold light from the fridges
             for (var i = 0; i < 3; i++)
                 PointLight(lights, "LampPool", new Vector3(-1.05f + i * 1.05f, ShopHeight - 0.85f, ShopHalfZ - 1.15f), new Color(1f, 0.72f, 0.42f), 1.3f, 4f);
-            PointLight(lights, "NeonSpill", new Vector3(0f, 2.3f, CasinoZ - 0.6f), new Color(1f, 0.45f, 0.75f), 1.1f, 4.5f);
-            PointLight(lights, "CasinoFill", new Vector3(-3.8f, 2.4f, 5.2f), new Color(0.85f, 0.45f, 0.7f), 1.2f, 5.5f);
-            PointLight(lights, "CasinoFill", new Vector3(3.8f, 2.4f, 5.2f), new Color(0.85f, 0.45f, 0.7f), 1.2f, 5.5f);
-            PointLight(lights, "GachaLight", new Vector3(-4.9f, 2.3f, 4.9f), new Color(1f, 0.8f, 0.6f), 0.9f, 3.2f);
-            PointLight(lights, "GachaLight", new Vector3(4.9f, 2.3f, 4.9f), new Color(1f, 0.8f, 0.6f), 0.7f, 3f);
+            PointLight(lights, "DoorwayGlow", new Vector3(0f, 2.3f, CasinoZ - 0.6f), new Color(1f, 0.66f, 0.42f), 0.9f, 4f);
+            foreach (var px in new[] { -3.6f, 3.6f })
+                PointLight(lights, "CasinoFill", new Vector3(px, 2.3f, 5.4f), new Color(1f, 0.6f, 0.48f), 2f, 6f);
             PointLight(lights, "FridgeGlow", new Vector3(ShopHalfX - 0.9f, 1.4f, -4.0f), new Color(0.75f, 0.9f, 1f), 0.7f, 2.6f);
+            // the sets' cold flicker, the neon over the doorway, night at the high windows, the ship's red lamp over its door
+            var snow = PointLight(lights, "SnowGlow", new Vector3(-3.75f, 1.3f, CasinoZ - 1.35f), new Color(0.62f, 0.8f, 1f), 1.7f, 3.6f);
+            var rack = lights.parent.Find("Store/ShopTvWall").GetComponentInChildren<Renderer>();
+            var screens = rack.gameObject.AddComponent<ShopStatic>();
+            screens.Screens = rack;
+            screens.Slot = Array.FindIndex(rack.sharedMaterials, m => m.name == "ShopStatic");
+            screens.Glow = snow;
+            PointLight(lights, "NeonGlow", new Vector3(0f, 2.75f, CasinoZ - 1.5f), new Color(1f, 0.42f, 0.25f), 2f, 3.8f);
+            foreach (var px in new[] { -5.3f, 5.3f }) PointLight(lights, "NightGlow", new Vector3(px, 3.2f, -2.5f), new Color(0.45f, 0.65f, 0.8f), 0.9f, 4.5f);
+            ShopShipPiece(lights, "beacon", new Vector3(2.6f, StoreHeight, -7.3f), 0f);
+            PointLight(lights, "DockAlarm", new Vector3(2.6f, 3.45f, -7.2f), new Color(1f, 0.16f, 0.08f), 1.6f, 3.6f);
+            PointLight(lights, "DockLight", new Vector3(0f, 3.3f, -7f), new Color(0.86f, 0.95f, 1f), 1.8f, 5f);
+            PointLight(lights, "BenchLamp", new Vector3(5.0f, 1.9f, 1.5f), new Color(1f, 0.82f, 0.56f), 1.9f, 3.2f);
+            PointLight(lights, "BoothLamp", new Vector3(-4.75f, 2.2f, 7f), new Color(1f, 0.7f, 0.42f), 1f, 3f);
             PointLight(lights, "DepartGlow", new Vector3(4.6f, 2.2f, -6.5f), new Color(1f, 0.8f, 0.35f), 0.7f, 3f);
+            // what clears the dark for the players' eyes, as the houses' own lamps do
+            lights.GetComponentInParent<ShopArea>().Lamps = lights.GetComponentsInChildren<Light>()
+                .Where(l => l.transform.parent.name == "Fluorescent" || l.name is "LampPool" or "CasinoFill" or "NeonGlow" or "SnowGlow" or "BenchLamp" or "DockLight").Select(l => l.transform).ToArray();
             lamps.Flicker = flicker.ToArray();
             lamps.FlickerTubes = flickerTubes.ToArray();
         }
@@ -721,10 +919,11 @@ namespace CoOpHorror.Editor
             money.MoneyKey = "store.moneyScreen";
             // the gambling corner: an arch of chasing bulbs round the doorway
             ShopModel(signs, "ShopBulbFrame", new Vector3(0f, 0f, CasinoZ - 0.16f), 180f);
+            ShopModel(signs, "ShopBolt", new Vector3(0f, 3.32f, CasinoZ - 0.12f), 180f);     // a neon bolt over it: the only sign, and no words
             // posters: paper sheets with hand-written specials
-            Poster(signs, "store.poster1", new Vector3(-x + 0.015f, 2.2f, -0.6f), 90f, new Vector2(0.55f, 0.75f), new Color(0.95f, 0.85f, 0.35f), new Color(0.6f, 0.08f, 0.05f), 7f);
-            Poster(signs, "store.poster2", new Vector3(-3.9f, 1.95f, -z + 0.015f), 0f, new Vector2(0.6f, 0.3f), new Color(0.92f, 0.9f, 0.84f), new Color(0.75f, 0.06f, 0.05f), -4f);
-            Poster(signs, "store.poster3", new Vector3(x - 0.015f, 2.3f, 1.75f), -90f, new Vector2(0.6f, 0.6f), new Color(0.6f, 0.85f, 0.95f), new Color(0.05f, 0.15f, 0.4f), 3f);
+            Poster(signs, "store.poster1", new Vector3(2.12f, 1.8f, CasinoZ - 0.135f), 180f, new Vector2(0.5f, 0.68f), new Color(0.95f, 0.85f, 0.35f), new Color(0.6f, 0.08f, 0.05f), 7f);
+            Poster(signs, "store.poster2", new Vector3(-3.6f, 1.85f, -z + 0.015f), 0f, new Vector2(0.9f, 0.45f), new Color(0.92f, 0.9f, 0.84f), new Color(0.75f, 0.06f, 0.05f), -4f);
+            Poster(signs, "store.poster3", new Vector3(x - 0.015f, 2.28f, 1.5f), -90f, new Vector2(0.6f, 0.6f), new Color(0.6f, 0.85f, 0.95f), new Color(0.05f, 0.15f, 0.4f), 3f);
         }
 
         private static void Poster(Transform parent, string key, Vector3 pos, float yaw, Vector2 size, Color paper, Color ink, float tilt)
@@ -750,7 +949,7 @@ namespace CoOpHorror.Editor
             return board;
         }
 
-        // ---------------- wear: water stains, cracks, mould, litter ----------------
+        // ---------------- wear ----------------
 
         private static void BuildShopGrime(Transform grime)
         {
@@ -761,7 +960,7 @@ namespace CoOpHorror.Editor
                 if (material == null) { Debug.LogWarning("[ElecMole] missing decal " + mat); return; }
                 var go = new GameObject("Decal", typeof(MeshFilter), typeof(MeshRenderer));
                 go.transform.SetParent(grime, false);
-                go.transform.localPosition = p + n * 0.006f;
+                go.transform.localPosition = p + n * (n.y > 0.9f ? TileTop + 0.004f : 0.006f);
                 go.transform.localRotation = Quaternion.AngleAxis(spin, n) * Quaternion.LookRotation(-n, Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up);
                 go.transform.localScale = new Vector3(size, size, 1f);
                 go.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
@@ -772,8 +971,8 @@ namespace CoOpHorror.Editor
             }
             var w = Vector3.right; var e = Vector3.left; var s = Vector3.forward; var nn = Vector3.back;
             // water running down from the ceiling
-            D("leak_01_WallTop", new Vector3(-x + 0.03f, h - 0.75f, -6.3f), w, 1.5f, 0f);
-            D("leak_03_WallTop", new Vector3(x - 0.03f, h - 0.7f, 0.9f), e, 1.4f, 0f);
+            D("leak_01_WallTop", new Vector3(-x + 0.03f, h - 0.35f, -5.2f), w, 1.5f, 0f);
+            D("leak_03_WallTop", new Vector3(x - 0.03f, h - 0.3f, 0.1f), e, 1.4f, 0f);
             D("leak_05_WallTop", new Vector3(-4.6f, h - 0.7f, -z + 0.03f), s, 1.4f, 0f);
             D("leak_02_WallTop", new Vector3(4.2f, h - 0.8f, CasinoZ - 0.13f), nn, 1.6f, 0f);
             D("leak_04_WallTop", new Vector3(-x + 0.03f, h - 0.7f, 7.2f), w, 1.4f, 0f);
@@ -798,10 +997,8 @@ namespace CoOpHorror.Editor
             D("paper_02_FloorWork", new Vector3(3.3f, 0f, -4.9f), Vector3.up, 0.8f, 160f);
             D("paper_03_FloorWork", new Vector3(-0.8f, 0f, 4.4f), Vector3.up, 0.9f, 250f);
             D("paper_01_FloorWork", new Vector3(2.0f, 0f, 6.3f), Vector3.up, 0.8f, 95f);
-            // the ceiling: brown tide marks round the missing tile
-            D("stain_01_Ceiling", new Vector3(-1.4f, h - 0.001f, -0.8f), Vector3.down, 1.6f, 30f);
+            // the low ceiling: mould
             D("mould_03_Ceiling", new Vector3(3.6f, h - 0.001f, 5.8f), Vector3.down, 1.4f, 120f);
-            D("stain_02_Ceiling", new Vector3(3.4f, h - 0.001f, -4.0f), Vector3.down, 1.4f, 220f);
         }
 
         // ---------------- networked pieces (scene roots) ----------------
@@ -842,13 +1039,14 @@ namespace CoOpHorror.Editor
             var item = root.AddComponent<ShopShelfItem>();
             item.Good = good;
             item.Model = model;
-            // the LCD price tag in front of it: it moves along the counter with the good, and hides with it
+            // its little stand and the price in front of it: they move along the counter with the good, and hide with it
             var holder = Group(root.transform, "Tag", Vector3.zero, 0f);
             item.Tag = holder.gameObject;
-            ShopModel(holder, "ShopPriceTag", new Vector3(0f, 0f, 0.23f), 0f);
+            ShopModel(holder, "ShopPad", Vector3.zero, 0f);
+            ShopModel(holder, "ShopPriceTag", new Vector3(0f, -PadHeight, 0.23f), 0f);
             var tag = new GameObject("PriceTag");
             tag.transform.SetParent(holder, false);
-            tag.transform.localPosition = new Vector3(0f, 0.035f, 0.266f);
+            tag.transform.localPosition = new Vector3(0f, 0.036f - PadHeight, 0.2555f);
             var board = tag.AddComponent<ShopBoard>();
             board.PriceTag = true;
             board.TagGood = good;

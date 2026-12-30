@@ -45,9 +45,8 @@ namespace CoOpHorror.Editor
 
         // The attack goods are thin and full of gaps (the swatter's mesh, the guns' stands): a trigger round the model
         // catches the look so that they can be bought without threading a needle. Never solid.
-        private static void AddLookBox(GameObject item, ShopGood good)
+        private static void AddLookBox(GameObject item)
         {
-            if (!ShopShelfItem.IsAttack(good)) return;
             var box = item.GetComponent<ShopShelfItem>().Model.GetComponentInChildren<Renderer>().gameObject.AddComponent<BoxCollider>();
             box.isTrigger = true;
         }
@@ -84,10 +83,10 @@ namespace CoOpHorror.Editor
             foreach (ShopGood good in Enum.GetValues(typeof(ShopGood)))
             {
                 if (!ShopShelfItem.IsAttack(good)) continue;
-                var item = BuildShelfItem(good, new Vector3(0f, 0.92f, ItemCounterZ - 0.1f), 180f, good.ToString());
+                var item = BuildShelfItem(good, new Vector3(0f, CounterTop + PadHeight, ItemCounterZ), 180f, good.ToString());
                 foreach (var r in item.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
                 ElecMoleHitboxes.Fit(item, false);
-                AddLookBox(item, good);
+                AddLookBox(item);
             }
             SaveShopScene(scene);
             Debug.Log("[ElecMole] Attack items built");

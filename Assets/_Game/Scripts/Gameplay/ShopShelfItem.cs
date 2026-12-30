@@ -31,7 +31,7 @@ namespace CoOpHorror.Gameplay
     // the whole team's. The shelf spot restocks a few seconds later. Host validates and pays; everyone sees the
     // spot empty while it restocks.
     // There is one display counter: every visit (v0.26) the host draws MinOnShow-MaxOnShow of all the goods for it,
-    // spread evenly along it; the rest are hidden and cannot be bought until a later visit draws them.
+    // spread evenly round its crescent; the rest are hidden and cannot be bought until a later visit draws them.
     // Every visit too (v0.25): prices move a little (90-115 %), one good on show is on sale (30-50 % off), the
     // strongest consumables come in a stock of 1-2, and buying a stackable upgrade again costs a quarter more each
     // time.
@@ -45,7 +45,9 @@ namespace CoOpHorror.Gameplay
         public const int MaxTurbo = 4, MaxTorch = 3;
         public const int MinOnShow = 5, MaxOnShow = 8;
         public const int MaxAttacks = 2;         // attack items on the counter at once, at most
-        public const float ShowWidth = 3.04f;    // the counter's room for goods, shared out evenly
+        // The counter is a crescent open to the player (tools/blender/make_store.py, GOODS_R): the goods stand on a
+        // circle about a point this far in front of the middle one, at most WidestStep degrees apart.
+        public const float ShowRadius = 2.87f, ShowArc = 104f, WidestStep = 17f;
 
         private const float PopupSize = 0.35f;   // read from arm's length over the counter
 
@@ -63,7 +65,8 @@ namespace CoOpHorror.Gameplay
         // from the player's left. One value, so a peer never sees half a change.
         public readonly NetworkVariable<byte> Spot = new(0);
 
-        private Vector3 counterCentre;  // where the scene has it
+        private Vector3 counterCentre;  // where the scene has it, and the way it faces there
+        private Quaternion counterFacing;
         private byte placed;
 
         public bool OnShow => IsSpawned && Spot.Value != 0;
@@ -387,6 +390,7 @@ namespace CoOpHorror.Gameplay
         {
             base.Awake();
             counterCentre = transform.position;
+            counterFacing = transform.rotation;
             All.Add(this);
         }
 
@@ -536,10 +540,12 @@ namespace CoOpHorror.Gameplay
             if (Model != null && Model.activeSelf != InStock) Model.SetActive(InStock);
         }
 
-        // Every peer: the counter's length shared out evenly. (it faces the player, so its right is their left)
+        // Every peer: shared out evenly round the crescent, each good facing its middle.
         private void Place(int index, int count)
         {
-            transform.position = counterCentre + transform.right * (((count - 1) / 2f - index) * (ShowWidth / count));
+            var turn = Quaternion.AngleAxis((index - (count - 1) / 2f) * Mathf.Min(ShowArc / count, WidestStep), Vector3.up);
+            var reach = counterFacing * Vector3.forward * ShowRadius;
+            transform.SetPositionAndRotation(counterCentre + reach - turn * reach, turn * counterFacing);
         }
     }
 }

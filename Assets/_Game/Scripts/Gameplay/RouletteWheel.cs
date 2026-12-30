@@ -16,7 +16,7 @@ namespace CoOpHorror.Gameplay
     // picture and the payout always agree. The show (2026-12-22 우성: "퀄리티 높여봐"): the wheel slows down until a
     // pin leans on the pointer and is pushed back into its slice, that slice lights up, the bulbs run round with the
     // wheel, and a jackpot sets off a light show with a fanfare.
-    public sealed class RouletteWheel : Interactable
+    public sealed class RouletteWheel : Interactable, IShopPayout
     {
         public const int Slices = 24;
         public const float SliceAngle = 360f / Slices;
@@ -161,16 +161,19 @@ namespace CoOpHorror.Gameplay
 
         public static int Payout(int bet, int slice) => Bets[Mathf.Clamp(bet, 0, Bets.Length - 1)] * Multiplier[slice];
 
+        public void ServerSettle()
+        {
+            if (paidSpin == Spins.Value) return;
+            paidSpin = Spins.Value;
+            ShopFlow.ServerGiveMoney(Payout(Bet.Value, Result.Value));
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
             var age = Age;
             var slice = Result.Value;
-            if (IsServer && paidSpin != Spins.Value && age >= SpinSeconds)
-            {
-                paidSpin = Spins.Value;
-                ShopFlow.ServerGiveMoney(Payout(Bet.Value, slice));
-            }
+            if (IsServer && age >= SpinSeconds) ServerSettle();
             if (shownSpin != Spins.Value && age >= SpinSeconds)
             {
                 shownSpin = Spins.Value;
@@ -178,7 +181,7 @@ namespace CoOpHorror.Gameplay
             }
 
             var spinning = age >= 0f && age < SpinSeconds;
-            var angle = spinning || age < 100f ? AngleAt(StartAngle.Value, slice, age) : StartAngle.Value;
+            var angle = AngleAt(StartAngle.Value, slice, age);   // (it stays on the slice it stopped at, however long ago)
             if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, angle);
             // a tick of the pointer at every pin it passes
             var peg = Mathf.FloorToInt((angle + SliceAngle / 2f) / SliceAngle);

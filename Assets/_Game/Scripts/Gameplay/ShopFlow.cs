@@ -8,6 +8,12 @@ using UnityEngine;
 
 namespace CoOpHorror.Gameplay
 {
+    // A gambling machine that takes the stake at once and pays when its show is over.
+    public interface IShopPayout
+    {
+        void ServerSettle();   // host: pays what is still owed now; nothing when it is paid already
+    }
+
     // The shop between stages (2026-12-11 우성): a small store the ship docks at after an escape, with a gambling
     // corner inside (gacha machines, pachinko). It stands in the same scene, far from the stage map (ShopArea).
     // Host only: a few seconds after the escape every player (the dead and the left-behind brought back) is moved
@@ -57,6 +63,9 @@ namespace CoOpHorror.Gameplay
             var stage = StageDirector.Instance;
             if (stage == null || !stage.IsServer || stage.Phase.Value != StagePhase.Shop || departing) return;
             departing = true;
+            // a wheel still turning has already taken its stake: it pays before the money is counted
+            foreach (var machine in Object.FindObjectsByType<Interactable>(FindObjectsSortMode.None))
+                if (machine.IsSpawned && machine is IShopPayout owes) owes.ServerSettle();
             StageDirector.CarryMoney = stage.Money.Value;
             StageDirector.CarryShip = stage.Ship.Value;
             stage.ServerHandOver();
