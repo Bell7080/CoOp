@@ -247,7 +247,7 @@ namespace CoOpHorror.Gameplay
                 var way = at - from;
                 if (way.magnitude > FarAlarm) at = from + way.normalized * FarAlarm;
             }
-            ProtoAudio.PlayPitched(ProtoSound.Alarm, at, 1f, 1.15f);
+            ProtoAudio.PlayPitched(ProtoSound.ClockAlarm, at, 1f, 1f);
         }
 
         // Every peer, TV: its screen is the only light left.

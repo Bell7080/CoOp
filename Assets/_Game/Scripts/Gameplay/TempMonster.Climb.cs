@@ -1064,7 +1064,7 @@ namespace CoOpHorror.Gameplay
         private void PounceFxRpc()
         {
             silentUntil = Time.time + DropWindup + 0.6f;
-            ProtoAudio.PlayPitched(ProtoSound.StingerScrape, transform.position, 0.55f, 1.35f);
+            ProtoAudio.PlayPitched(ProtoSound.DoorCreak, transform.position, 0.5f, 1.25f);
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
@@ -1101,7 +1101,7 @@ namespace CoOpHorror.Gameplay
         private void LandFxRpc(bool missed)
         {
             ProtoAudio.Play(ProtoSound.Land, transform.position, missed ? 0.9f : 0.6f);
-            if (missed) ProtoAudio.PlayPitched(ProtoSound.Alarm, transform.position + Vector3.up * 0.5f, 0.25f, 1.6f); // a dazed ding
+            if (missed) ProtoAudio.Play(ProtoSound.SpiderDaze, transform.position + Vector3.up * 0.5f, 0.55f); // a dazed ding
         }
     }
 }

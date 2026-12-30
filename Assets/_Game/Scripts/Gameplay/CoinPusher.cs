@@ -115,7 +115,7 @@ namespace CoOpHorror.Gameplay
             {
                 startedPlay = Plays.Value;
                 rattled = 0;
-                ProtoAudio.PlayPitched(ProtoSound.Click, transform.TransformPoint(new Vector3(0.3f, 1.4f, 0.35f)), 0.4f, 1.8f);
+                ProtoAudio.PlayPitched(ProtoSound.CoinDrop, transform.TransformPoint(new Vector3(0.3f, 1.4f, 0.35f)), 0.5f, 1f);
             }
             if (shownPlay != Plays.Value && age >= PlaySeconds)
             {
@@ -147,7 +147,7 @@ namespace CoOpHorror.Gameplay
                     var tip = age < DropSeconds ? 1f - t * 0.4f : 0.6f * Mathf.Exp(-6f * landed);
                     DropCell.localPosition = new Vector3(dropHome.x, y, dropHome.z);
                     DropCell.localRotation = Quaternion.Euler(80f * tip * Mathf.Cos(age * 12f), age * 400f * tip, 0f);
-                    if (age >= DropSeconds && age - Time.deltaTime < DropSeconds) ProtoAudio.PlayPitched(ProtoSound.Click, DropCell.position, 0.3f, 2.1f);
+                    if (age >= DropSeconds && age - Time.deltaTime < DropSeconds) ProtoAudio.PlayPitched(ProtoSound.CoinDrop, DropCell.position, 0.4f, 0.85f);
                 }
             }
 
@@ -185,7 +185,7 @@ namespace CoOpHorror.Gameplay
                 if (t < FallSeconds + 0.3f && i < PerRow && i >= rattled)
                 {
                     rattled = i + 1;
-                    ProtoAudio.PlayPitched(ProtoSound.Click, cell.position, 0.25f, 1.5f + 0.1f * i);
+                    ProtoAudio.PlayPitched(ProtoSound.CoinDrop, cell.position, 0.4f, 0.95f);
                 }
                 // gone into the tray; the gap fills again once the play is over
                 var refill = Mathf.Clamp01((age - PlaySeconds) / RefillSeconds);
@@ -214,11 +214,15 @@ namespace CoOpHorror.Gameplay
             if (pay > 0)
             {
                 var big = cells >= Table[Table.Length - 1].cells;
-                ProtoAudio.PlayPitched(big ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.6f, big ? 1.2f : 1.6f);
+                if (!big) ProtoAudio.Play(ProtoSound.WinSmall, at, 0.6f);
                 ShopPopup.Show(at, GameText.Format(big ? "pusher.jackpot" : "pusher.win", pay, cells), big ? new Color(1f, 0.75f, 0.1f) : new Color(0.5f, 1f, 0.6f));
                 StartCoroutine(big ? CasinoShow.Fanfare(at) : CasinoShow.Coins(transform.TransformPoint(new Vector3(0f, 0.6f, 0.36f)), cells));
             }
-            else ShopPopup.Show(at, GameText.Get("pusher.none"), new Color(0.6f, 0.6f, 0.6f));
+            else
+            {
+                ProtoAudio.Play(ProtoSound.LoseBet, at, 0.45f);
+                ShopPopup.Show(at, GameText.Get("pusher.none"), new Color(0.6f, 0.6f, 0.6f));
+            }
         }
     }
 }

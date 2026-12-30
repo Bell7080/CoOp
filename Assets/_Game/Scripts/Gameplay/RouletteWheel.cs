@@ -188,7 +188,7 @@ namespace CoOpHorror.Gameplay
             if (peg != lastPeg && spinning)
             {
                 var speed = 1f - Mathf.Clamp01(age / SpinSeconds);
-                ProtoAudio.PlayPitched(ProtoSound.Click, Flap != null ? Flap.position : transform.position, 0.12f + 0.2f * speed, 1.4f + 0.4f * speed);
+                ProtoAudio.PlayPitched(ProtoSound.WheelTick, Flap != null ? Flap.position : transform.position, 0.3f + 0.2f * speed, 0.92f + 0.16f * speed);
             }
             lastPeg = peg;
             BendFlap(angle);
@@ -260,13 +260,13 @@ namespace CoOpHorror.Gameplay
             if (pay > 0)
             {
                 var jackpot = Multiplier[slice] >= 10;
-                ProtoAudio.PlayPitched(jackpot ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.7f, jackpot ? 1.2f : 1.5f);
                 if (jackpot) StartCoroutine(CasinoShow.Fanfare(at));
+                else ProtoAudio.Play(ProtoSound.WinSmall, at, 0.65f);
                 ShopPopup.Show(at, GameText.Format(jackpot ? "roulette.jackpot" : "roulette.win", pay, Multiplier[slice]), jackpot ? new Color(1f, 0.75f, 0.1f) : new Color(0.5f, 1f, 0.6f));
             }
             else
             {
-                ProtoAudio.PlayPitched(ProtoSound.Buzz, at, 0.4f, 0.9f);
+                ProtoAudio.Play(ProtoSound.LoseBet, at, 0.45f);
                 ShopPopup.Show(at, GameText.Get("gacha.nothing"), new Color(0.6f, 0.6f, 0.6f));
             }
         }

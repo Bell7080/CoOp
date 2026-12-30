@@ -358,10 +358,10 @@ namespace CoOpHorror.Player
         private void SwatFxRpc(Vector3 at, bool hit)
         {
             swungAt = Time.time;
-            ProtoAudio.PlayPitched(ProtoSound.Jump, PawPoint, 0.55f, 1.7f);
+            ProtoAudio.Play(ProtoSound.Swish, PawPoint, 0.55f);
             if (!hit) return;
             ProtoAudio.PlayPitched(ProtoSound.Zap, at, 0.9f, 1.35f);
-            ProtoAudio.PlayPitched(ProtoSound.Clunk, at, 0.6f, 1.5f);
+            ProtoAudio.PlayPitched(ProtoSound.Clunk, at, 0.6f, 1.15f);
             ElectricSpark.Burst(new Bounds(at, Vector3.one * 0.25f), 6);
         }
 
@@ -527,7 +527,7 @@ namespace CoOpHorror.Player
                 {
                     nextCrackle = Time.time + Random.Range(0.12f, 0.3f);
                     ElectricSpark.Burst(new Bounds(to, Vector3.one * 0.12f), 1);
-                    ProtoAudio.PlayPitched(ProtoSound.Charge, to, 0.22f, 1.25f);
+                    ProtoAudio.PlayPitched(ProtoSound.Spark, to, 0.2f, 1f);
                 }
             }
             else to = age < ShotOut ? Vector3.Lerp(from, shotTo, age / ShotOut) : Vector3.Lerp(shotTo, from, (age - ShotOut) / ShotBack);

@@ -177,7 +177,7 @@ namespace CoOpHorror.Gameplay
             {
                 startedShot = Shots.Value;
                 lastRowTick = -1;
-                ProtoAudio.PlayPitched(ProtoSound.Clunk, transform.TransformPoint(new Vector3(0.3f * Mirror, 0.72f, 0.35f)), 0.45f, 1.6f);
+                ProtoAudio.PlayPitched(ProtoSound.LeverPull, transform.TransformPoint(new Vector3(0.3f * Mirror, 0.72f, 0.35f)), 0.45f, 1.25f);
             }
             if (shownShot != Shots.Value && age >= FlightSeconds)
             {
@@ -194,7 +194,7 @@ namespace CoOpHorror.Gameplay
             // a tick on every pin
             var rowTick = age < LaunchSeconds ? -1 : Mathf.FloorToInt((age - LaunchSeconds) / RowSeconds + 0.5f);
             if (rowTick != lastRowTick && rowTick >= 1 && rowTick <= Rows && age < FlightSeconds)
-                ProtoAudio.PlayPitched(ProtoSound.Click, Ball.position, 0.18f, 1.6f + 0.05f * rowTick);
+                ProtoAudio.PlayPitched(ProtoSound.PinTick, Ball.position, 0.4f, 1f);
             lastRowTick = rowTick;
         }
 
@@ -231,11 +231,15 @@ namespace CoOpHorror.Gameplay
             var at = transform.TransformPoint(new Vector3(0f, 1.4f, 0.36f));
             if (pay > 0)
             {
-                ProtoAudio.PlayPitched(pay >= Payout[0] ? ProtoSound.TransmitterFull : ProtoSound.Charge, at, 0.6f, pay >= Payout[0] ? 1.3f : 1.5f);
+                if (pay < Payout[0]) ProtoAudio.Play(ProtoSound.WinSmall, at, 0.6f);
                 StartCoroutine(pay >= Payout[0] ? CasinoShow.Fanfare(at) : CasinoShow.Coins(at, pay * 2));
                 ShopPopup.Show(at, GameText.Format(pay >= Payout[0] ? "pachinko.jackpot" : "pachinko.win", pay), pay >= Payout[0] ? new Color(1f, 0.7f, 0.1f) : new Color(0.5f, 1f, 0.6f));
             }
-            else ShopPopup.Show(at, GameText.Get("gacha.nothing"), new Color(0.6f, 0.6f, 0.6f));
+            else
+            {
+                ProtoAudio.Play(ProtoSound.LoseBet, at, 0.4f);
+                ShopPopup.Show(at, GameText.Get("gacha.nothing"), new Color(0.6f, 0.6f, 0.6f));
+            }
         }
     }
 }

@@ -169,7 +169,7 @@ namespace CoOpHorror.Gameplay
                     if (Active && Time.time >= nextBit)
                     {
                         nextBit = Time.time + 0.16f;
-                        ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position, 0.22f, ToyTune[Mathf.FloorToInt(Time.time / 0.16f) % ToyTune.Length]);
+                        ProtoAudio.PlayPitched(ProtoSound.ToyBeep, transform.position, 0.25f, ToyTune[Mathf.FloorToInt(Time.time / 0.16f) % ToyTune.Length]);
                     }
                     break;
             }

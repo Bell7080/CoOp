@@ -561,8 +561,8 @@ namespace CoOpHorror.Player
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void DefibFxRpc(Vector3 at)
         {
-            ProtoAudio.PlayPitched(ProtoSound.Charge, at, 0.7f, 1.5f);
-            ProtoAudio.PlayPitched(ProtoSound.Bang, at, 0.5f, 1.4f);
+            ProtoAudio.Play(ProtoSound.BreakerThrow, at, 0.8f);
+            ProtoAudio.PlayPitched(ProtoSound.DoorThud, at, 0.7f, 0.8f);   // the body jumps
             var eye = interactor != null ? interactor.EyePosition + interactor.AimForward * 0.4f : transform.position;
             foreach (var side in new[] { -0.18f, 0.18f })
                 ShockArc.Play(eye + transform.right * side + Vector3.down * 0.25f, at + transform.right * side + Vector3.up * 0.2f, null, 0f);
@@ -576,24 +576,24 @@ namespace CoOpHorror.Player
         {
             var at = transform.position + Vector3.up * 1.1f;
             ProtoAudio.PlayPitched(ProtoSound.Clunk, at, 0.9f, 0.8f);
-            ProtoAudio.PlayPitched(ProtoSound.DoorLatch, at, 0.7f, 1.6f);
+            ProtoAudio.PlayPitched(ProtoSound.DoorLatch, at, 0.7f, 1.1f);
             if (IsOwner) ItemHud.Notice(GameText.Get("items.clampDone"), false);
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void BreakerFxRpc(int lamps)
         {
-            ProtoAudio.PlayPitched(ProtoSound.Click, transform.position + Vector3.up, 0.8f, 0.7f);
+            ProtoAudio.PlayPitched(ProtoSound.BreakerThrow, transform.position + Vector3.up, 0.6f, 1.1f);
             if (IsOwner) ItemHud.Notice(GameText.Format("items.breakerDone", lamps), lamps == 0);
         }
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
-        private void BeaconBeepRpc() => ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position + Vector3.up, 0.6f, 1.2f + 0.15f * (BeaconSeconds - BeaconLeft));
+        private void BeaconBeepRpc() => ProtoAudio.PlayPitched(ProtoSound.Beep, transform.position + Vector3.up, 0.6f, 1f + 0.05f * (BeaconSeconds - BeaconLeft));
 
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void TeleportFxRpc(Vector3 from, Vector3 to)
         {
-            ProtoAudio.PlayPitched(ProtoSound.Charge, from + Vector3.up, 0.8f, 0.7f);
+            ProtoAudio.PlayPitched(ProtoSound.BreakerThrow, from + Vector3.up, 0.8f, 0.85f);
             ProtoAudio.PlayPitched(ProtoSound.Zap, to + Vector3.up, 0.8f, 1.2f);
             ShockArc.Play(from, from + Vector3.up * 2.2f, null, 0f);
             ShockArc.Play(to + Vector3.up * 2.2f, to, null, 0f);

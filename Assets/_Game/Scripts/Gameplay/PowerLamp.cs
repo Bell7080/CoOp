@@ -55,7 +55,7 @@ namespace CoOpHorror.Gameplay
         }
 
         [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Everyone, InvokePermission = Unity.Netcode.RpcInvokePermission.Server)]
-        private void DarkFxRpc() => ProtoAudio.PlayPitched(ProtoSound.Clunk, BulbPosition, 0.5f, 0.7f);
+        private void DarkFxRpc() => ProtoAudio.PlayPitched(ProtoSound.BulbDie, BulbPosition, 0.6f, 1f);
 
         // brightness: falls faster than the power (a half-drained lamp is clearly dim), flickers when low
         public float Level

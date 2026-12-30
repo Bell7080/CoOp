@@ -352,7 +352,7 @@ namespace CoOpHorror.Player
             {
                 nextGulp = Time.time + (over ? 0.24f : 0.45f);
                 // light charging tick: a little higher while drinking in, a little lower while pumping out
-                ProtoAudio.PlayPitched(ProtoSound.Charge, tipPoint, IsOwner ? 0.16f : 0.1f, over ? 1.6f : flow == FlowIn ? 1.08f : 0.92f);
+                ProtoAudio.PlayPitched(ProtoSound.Charge, tipPoint, IsOwner ? 0.16f : 0.1f, over ? 1.25f : flow == FlowIn ? 1.06f : 0.94f);
                 if (over && Random.value < 0.45f) ProtoAudio.PlayPitched(ProtoSound.Spark, tipPoint, IsOwner ? 0.22f : 0.3f, Random.Range(1f, 1.3f));
             }
         }

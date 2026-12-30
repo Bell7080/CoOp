@@ -36,7 +36,6 @@ namespace CoOpHorror.Gameplay
         private float fullIntensity, nextNoise, nextKnock, restoreAt;
         private bool wasOn;
         private readonly List<(Collider mine, Collider theirs)> ignored = new();
-        private static AudioClip tape;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private double Now => NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
@@ -104,7 +103,7 @@ namespace CoOpHorror.Gameplay
             if (Kind == DecoyKind.Bulb) ShowBulb();
             else ShowCassette(on);
             if (wasOn && !on)
-                ProtoAudio.PlayPitched(Kind == DecoyKind.Bulb ? ProtoSound.Pop : ProtoSound.Click, transform.position, 0.7f, 0.8f);
+                ProtoAudio.PlayPitched(Kind == DecoyKind.Bulb ? ProtoSound.BulbDie : ProtoSound.Click, transform.position, 0.7f, 0.9f);
             wasOn = on;
         }
 
@@ -154,7 +153,7 @@ namespace CoOpHorror.Gameplay
             {
                 music = gameObject.AddComponent<AudioSource>();
                 music.playOnAwake = false;
-                music.clip = Tape();
+                music.clip = ProtoAudio.Clip(ProtoSound.DecoySong);
                 music.loop = true;
                 music.spatialBlend = 1f;
                 music.dopplerLevel = 0f;
@@ -178,39 +177,5 @@ namespace CoOpHorror.Gameplay
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void KnockRpc(float strength) =>
             ProtoAudio.PlayPitched(Kind == DecoyKind.Bulb ? ProtoSound.Click : ProtoSound.Clunk, transform.position, 0.25f + 0.45f * strength, 1.3f);
-
-        // An original eight-second tape loop, worked out once on first use: a cheap two-voice synth tune through a
-        // worn deck (wow, hiss, no top end).
-        private static AudioClip Tape()
-        {
-            if (tape != null) return tape;
-            const int rate = 22050;
-            const float beat = 0.25f;
-            int[] lead = { 76, 0, 79, 81, 0, 79, 76, 72, 74, 0, 76, 74, 72, 69, 0, 0, 72, 0, 74, 76, 0, 79, 76, 74, 71, 0, 74, 79, 78, 74, 71, 0 };
-            int[] bass = { 45, 45, 52, 45, 41, 41, 48, 41, 48, 48, 55, 48, 43, 43, 50, 43 };
-            static float Hz(int note) => 440f * Mathf.Pow(2f, (note - 69) / 12f);
-            var data = new float[Mathf.RoundToInt(rate * beat * lead.Length)];
-            var noise = new System.Random(7);
-            float leadPhase = 0f, bassPhase = 0f, low = 0f;
-            for (var i = 0; i < data.Length; i++)
-            {
-                var t = i / (float)rate;
-                var wow = 1f + 0.006f * Mathf.Sin(t * Mathf.PI * 2f * 0.75f) + 0.002f * Mathf.Sin(t * Mathf.PI * 2f * 6f);
-                var step = Mathf.Min(lead.Length - 1, (int)(t / beat));
-                var inStep = t - step * beat;
-                var bassStep = step / 2;
-                leadPhase += lead[step] > 0 ? Hz(lead[step]) * wow / rate : 0f;
-                bassPhase += Hz(bass[bassStep]) * wow / rate;
-                var l = lead[step] > 0 ? (leadPhase % 1f < 0.3f ? 1f : -0.45f) * Mathf.Exp(-inStep * 5f) : 0f;
-                var b = Mathf.Abs(bassPhase % 1f * 4f - 2f) - 1f;
-                var hat = step % 2 == 1 ? (float)(noise.NextDouble() - 0.5) * Mathf.Exp(-inStep * 45f) : 0f;
-                var raw = l * 0.34f + b * 0.36f + hat * 0.3f + (float)(noise.NextDouble() - 0.5) * 0.03f;
-                low += (raw - low) * 0.42f;
-                data[i] = Mathf.Clamp(low, -1f, 1f);
-            }
-            tape = AudioClip.Create("DecoyTape", data.Length, 1, rate, false);
-            tape.SetData(data, 0);
-            return tape;
-        }
     }
 }

@@ -328,7 +328,7 @@ namespace CoOpHorror.UI
                 stagePop = 1f;
                 stageTickHigh = !stageTickHigh;
                 var cam = Camera.main;
-                if (cam != null) ProtoAudio.PlayPitched(ProtoSound.Charge, cam.transform.position, 0.07f, stageTickHigh ? 1.35f : 1.2f);
+                if (cam != null) ProtoAudio.PlayPitched(ProtoSound.WheelTick, cam.transform.position, 0.06f, stageTickHigh ? 1.05f : 0.95f);
             }
             stageRolled = Mathf.Lerp(stageRolled, stageTicked, 1f - Mathf.Exp(-Time.deltaTime * 16f));
             if (Mathf.Abs(stageRolled - stageTicked) < 0.02f) stageRolled = stageTicked;
