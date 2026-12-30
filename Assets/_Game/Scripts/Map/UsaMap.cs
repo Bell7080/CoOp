@@ -18,8 +18,8 @@ namespace CoOpHorror.Map
             new()
             {
                 Key = "Garage", Area = MapArea.Workshop, Rect = R(15f, 24f, 4f, 13f), Height = 6.5f, Loot = 1, FloorLike = MapArea.Storage, WallLike = MapArea.Storage, Lamps = new[] { (17.6f, 6.4f, 1f), (21.4f, 9.4f, 1f) }, Cores = new[] { R(15f, 15.6f, 11f, 11.6f) },
-                A = new[] { "@us_pickup 20.7 6.8 0", "supply e 8.5", "us_toolwall e 5.2", "pg_tool_chest s 16.7", "tyre s 22" },
-                B = new[] { "@us_pickup 20.7 6.8 180", "supply e 8.5", "pg_tire_changer s 22.4", "us_toolwall e 6.6", "drum_red s 23.4" },
+                A = new[] { "@us_pickup 20.7 6.8 0", "us_toolwall e 5.2", "pg_tool_chest s 16.7", "tyre s 22" },
+                B = new[] { "@us_pickup 20.7 6.8 180", "pg_tire_changer s 22.4", "us_toolwall e 6.6", "drum_red s 23.4" },
             },
             new()
             {

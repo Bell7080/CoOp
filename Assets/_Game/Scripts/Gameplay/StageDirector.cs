@@ -9,7 +9,7 @@ namespace CoOpHorror.Gameplay
 
     // Ship upgrades from the shop (v0.25): the whole team's, kept from stage to stage. Bit flags: only append.
     [System.Flags]
-    public enum ShipUpgrade : byte { None = 0, Teleporter = 1, Horn = 2, FastDelivery = 4, Exchanger = 8 }
+    public enum ShipUpgrade : byte { None = 0, Teleporter = 1, Exchanger = 8 }
 
     // Host-owned stage flow: exploration (fill the transmitter; once it is full the launch button works and the
     // surplus can be exchanged for money) -> launch pressed: the transmitter fires, the facility blacks out and
@@ -47,7 +47,7 @@ namespace CoOpHorror.Gameplay
         // stage-to-stage flow yet: a new room starts at 1 and the dev tools can raise it for testing.
         public readonly NetworkVariable<int> Level = new(1);
         // The team's money: power pumped into the transmitter beyond its cap, and whatever is left in the tanks
-        // of the players aboard when the ship leaves, exchanged at WattsPerDollar. Spent at the supply terminal.
+        // of the players aboard when the ship leaves, exchanged at WattsPerDollar. Spent in the shop.
         public const int WattsPerDollar = 6;
         public readonly NetworkVariable<int> Money = new(0);
 
@@ -75,11 +75,10 @@ namespace CoOpHorror.Gameplay
 
         // Ship upgrades bought for the team, and their cooldowns.
         public const int ExchangerWattsPerDollar = 5;
-        public const float RescueCooldown = 45f, HornCooldown = 30f;
-        public const float HornRadius = 80f;    // as good as the whole map
+        public const float RescueCooldown = 45f;
+        public const float HornRadius = 80f;    // a noise as good as the whole map hears
         public readonly NetworkVariable<byte> Ship = new(0);
         public readonly NetworkVariable<double> RescueReadyAt = new(0d);
-        public readonly NetworkVariable<double> HornReadyAt = new(0d);
         public bool HasUpgrade(ShipUpgrade upgrade) => IsSpawned && (Ship.Value & (byte)upgrade) != 0;
         public static bool Has(ShipUpgrade upgrade) => Instance != null && Instance.HasUpgrade(upgrade);
         // Watts per dollar at the transmitter and at take-off (the efficient exchanger: 5 instead of 6).
@@ -89,28 +88,6 @@ namespace CoOpHorror.Gameplay
         public void ServerAddUpgrade(ShipUpgrade upgrade)
         {
             if (IsServer) Ship.Value |= (byte)upgrade;
-        }
-
-        // Host: the ship's horn (ship upgrade): every creature on the map hears it (the fan crawler comes), and
-        // everyone sees where it is.
-        public bool ServerHorn()
-        {
-            if (!IsServer || !HasUpgrade(ShipUpgrade.Horn) || NetTime < HornReadyAt.Value) return false;
-            HornReadyAt.Value = NetTime + HornCooldown;
-            var at = (ShipMin + ShipMax) * 0.5f;
-            Noise.Emit(at, HornRadius, NoiseKind.Radio);
-            HornFxRpc(at);
-            return true;
-        }
-
-        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
-        private void HornFxRpc(Vector3 at)
-        {
-            ProtoAudio.PlayPitched(ProtoSound.Alarm, at, 1f, 0.45f);
-            ProtoAudio.PlayPitched(ProtoSound.Rumble, at, 1f, 0.6f);
-            var me = Camera.main != null ? Camera.main.transform.position : at;
-            ProtoAudio.PlayPitched(ProtoSound.Alarm, me + (at - me).normalized * 6f, 0.35f, 0.45f); // heard far away too
-            CoOpHorror.UI.ItemHud.Notice(GameText.Get("ship.hornHeard"), false);
         }
 
         // ---------- left behind (D6) ----------
@@ -211,7 +188,6 @@ namespace CoOpHorror.Gameplay
             CarryShip = 0;
             ServerReadCarry();
             RescueReadyAt.Value = 0d;
-            HornReadyAt.Value = 0d;
             ShopAt.Value = 0d;
             DefeatAt.Value = 0d;
             RescueCount.Value = RescueUnpaid.Value = 0;

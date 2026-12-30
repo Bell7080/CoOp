@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace CoOpHorror.Map
 {
-    public enum SpawnKind : byte { Item, Lamp, Cctv, SwingDoor, Wardrobe, Supply, Creature, DisguisedCreature, Furniture, PowerGate, Breaker }
+    public enum SpawnKind : byte { Item, Lamp, Cctv, SwingDoor, Wardrobe, Creature, DisguisedCreature, Furniture, PowerGate, Breaker }
 
     // One networked thing the host spawns into the built map. Clients build the same list (it costs nothing) so
     // they can configure what arrives (lamp colours, CCTV rooms and names) by where it is.
@@ -55,7 +55,7 @@ namespace CoOpHorror.Map
     // Builds the geometry of a MapPlan on every peer (floors with their holes, walls and doorways, ceilings,
     // corridor mass, pit shafts, decks, ramps, bridges, railings), furnishes every room from its country recipe
     // and works out where every networked thing goes: appliances on the item spawn zones of the furniture (only
-    // things that belong to that room), lamps, CCTV, swing doors, wardrobes, the supply station and
+    // things that belong to that room), lamps, CCTV, swing doors, wardrobes and
     // the creatures. Same plan, same result everywhere: every random draw comes from the plan's seed.
     public static partial class MapBuilder
     {
@@ -356,7 +356,7 @@ namespace CoOpHorror.Map
                     if (piece != null) stands.Add(Footprint(piece.transform.position, piece.transform.rotation, piece.Footprint));
             foreach (var s in build.Spawns)
                 if (s.Position.y - plan.FloorAt(s.Position) < 1f && s.Kind is not (SpawnKind.Lamp or SpawnKind.Cctv or SpawnKind.Creature))
-                    stands.Add(Footprint(s.Position, s.Rotation, s.Kind is SpawnKind.Wardrobe or SpawnKind.Supply ? new Vector2(1.7f, 1.3f) : new Vector2(0.9f, 0.9f)));
+                    stands.Add(Footprint(s.Position, s.Rotation, s.Kind == SpawnKind.Wardrobe ? new Vector2(1.7f, 1.3f) : new Vector2(0.9f, 0.9f)));
             foreach (var hurt in plan.Breaks)
             {
                 if (hurt.Tile == WallTile.Cracked) continue;
@@ -1202,17 +1202,6 @@ namespace CoOpHorror.Map
         private static void Furnish(MapLibrary library, MapPlan plan, MapBuild build, Dictionary<int, List<FurniturePiece>> placed, List<Rect> tall)
         {
             var wardrobes = plan.Def.Wardrobes;
-            var supplyPlaced = false;
-            // the supply station: a room around the middle of the map (by doorways from the ship)
-            var maxDepth = 0;
-            foreach (var r in plan.Rooms) if (r.Depth != int.MaxValue) maxDepth = Mathf.Max(maxDepth, r.Depth);
-            var supplyOrder = new List<PlanRoom>(plan.Rooms);
-            supplyOrder.Sort((a, b) =>
-            {
-                var c = Mathf.Abs(a.Depth - maxDepth / 2).CompareTo(Mathf.Abs(b.Depth - maxDepth / 2));
-                return c != 0 ? c : a.Index.CompareTo(b.Index);
-            });
-
             // walk-in wardrobes (hiding places) go in right after a room's set piece, since nothing that big fits once the
             // accessories are in: bedrooms and living rooms all over the map first, then the rooms people leave a coat
             // in, then storerooms, so that hardly any map is without a place to hide
@@ -1243,7 +1232,7 @@ namespace CoOpHorror.Map
                 var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 21, plan.Level));
                 var surface = RoomSurface(plan, room);
                 surfaces[room.Index] = surface;
-                if (room.Layout != null) { Arrange(library, plan, build, room, surface, random, list, tall, ref wardrobes, ref supplyPlaced); continue; }
+                if (room.Layout != null) { Arrange(library, plan, build, room, surface, random, list, tall, ref wardrobes); continue; }
                 if (room.Corridor) continue;
                 var recipe = room.Recipe;
                 if (recipe == null) continue;
@@ -1392,26 +1381,15 @@ namespace CoOpHorror.Map
                     }
                 }
             }
-            // the supply station
-            foreach (var room in supplyOrder)
-            {
-                if (supplyPlaced || library.SupplyStationPrefab == null) break;
-                if (room.Corridor || room.IsSide || room.Powered || room.Structure != StructureKind.None) continue;
-                var random = new System.Random(MapGenerator.Hash(plan.Seed, room.Index, 23, 0));
-                if (!TryPlace(surfaces[room.Index], SupplyPiece, random, out var p, out var rot)) continue;
-                build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Supply, Prefab = library.SupplyStationPrefab, Position = p, Rotation = rot, Room = room.Index, Id = "supply" });
-                supplyPlaced = true;
-            }
             lastSurfaces = surfaces;
         }
 
         private static Dictionary<int, Surface> lastSurfaces;
 
-        private static FurniturePiece wardrobePiece, supplyPiece;
+        private static FurniturePiece wardrobePiece;
 
-        // Stand-ins with the wardrobe's / supply station's footprints (they are networked, so not furniture).
+        // A stand-in with the wardrobe's footprint (it is networked, so not furniture).
         private static FurniturePiece WardrobePiece => wardrobePiece != null ? wardrobePiece : wardrobePiece = Stand("Wardrobe", new Vector2(1.55f, 1.12f), 2.15f, 1.2f);
-        private static FurniturePiece SupplyPiece => supplyPiece != null ? supplyPiece : supplyPiece = Stand("Supply", new Vector2(1.3f, 0.8f), 1.9f, 1.5f);
 
         private static FurniturePiece Stand(string id, Vector2 footprint, float height, float clear)
         {
@@ -1542,7 +1520,7 @@ namespace CoOpHorror.Map
                     foreach (var piece in list)
                         if (piece != null) blockers.Add(Footprint(piece.transform.position, piece.transform.rotation, piece.Footprint));
                 foreach (var s in build.Spawns)
-                    if (s.Kind is SpawnKind.Supply or SpawnKind.Wardrobe)
+                    if (s.Kind == SpawnKind.Wardrobe)
                         blockers.Add(Footprint(s.Position, s.Rotation, new Vector2(1.6f, 1.4f)));
                 // chairs and legs reach past the footprints
                 for (var bi = 0; bi < blockers.Count; bi++)
@@ -1634,7 +1612,7 @@ namespace CoOpHorror.Map
                     blockers.Add(new Rect(f.xMin - 0.25f, f.yMin - 0.25f, f.width + 0.5f, f.height + 0.5f));
                 }
             foreach (var s in build.Spawns)
-                if (s.Kind is SpawnKind.Supply or SpawnKind.Wardrobe or SpawnKind.Cctv or SpawnKind.PowerGate)
+                if (s.Kind is SpawnKind.Wardrobe or SpawnKind.Cctv or SpawnKind.PowerGate)
                     blockers.Add(Footprint(s.Position + (s.Kind == SpawnKind.PowerGate ? s.Rotation * new Vector3(s.Side.x, 0f, s.Side.z) : Vector3.zero), s.Rotation, new Vector2(1.6f, 1.4f)));
             foreach (var room in plan.Rooms)
             {

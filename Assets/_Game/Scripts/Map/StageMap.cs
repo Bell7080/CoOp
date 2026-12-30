@@ -12,7 +12,7 @@ namespace CoOpHorror.Map
     // the difficulty follows the stage number (layout 1..5, required power without end). Those three values are replicated; every peer lays the
     // same map out (MapGenerator) and builds its walls, floors, holes, structures and furniture locally
     // (MapBuilder), then bakes the NavMesh over it and the crashed ship. Only the host spawns the networked
-    // things (appliances, lamps, CCTV, swing doors, wardrobes, the supply station, creatures).
+    // things (appliances, lamps, CCTV, swing doors, wardrobes, creatures).
     // The dev quick restart re-spawns this scene object, which draws a new map.
     public sealed partial class StageMap : NetworkBehaviour
     {

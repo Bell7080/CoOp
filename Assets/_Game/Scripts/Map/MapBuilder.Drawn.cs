@@ -292,10 +292,10 @@ namespace CoOpHorror.Map
         // The furniture of a drawn room, one line for each piece:
         //   "fridge n 9.6"               against the north (s, e, w) wall, its middle at 9.6 along it, facing the room
         //   "@sofa 17 22.8 0"            out in the room at (x, z), turned (degrees; 0 = its front to the north)
-        //   "wardrobe ..", "supply .."   the hiding place and the supply station
+        //   "wardrobe .."                the hiding place
         //   "spot ..", "spots .."        a place on the floor for a big (small) appliance
         // Places are on the drawing (DrawnMap). What stands in one of the ways that a seed may open is left out.
-        private static void Arrange(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, Surface surface, System.Random random, List<FurniturePiece> list, List<Rect> tall, ref int wardrobes, ref bool supplyPlaced)
+        private static void Arrange(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, Surface surface, System.Random random, List<FurniturePiece> list, List<Rect> tall, ref int wardrobes)
         {
             const float gap = 0.03f;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -324,7 +324,6 @@ namespace CoOpHorror.Map
                 switch (id)
                 {
                     case "wardrobe": size = WardrobePiece.Footprint; break;
-                    case "supply": size = SupplyPiece.Footprint; break;
                     case "spot": size = FloorSpotSize; break;
                     case "spots": size = SmallSpotSize; break;
                     default:
@@ -372,11 +371,6 @@ namespace CoOpHorror.Map
                         build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Wardrobe, Prefab = library.WardrobePrefab, Position = at, Rotation = turn, Room = room.Index, Id = "wardrobe" });
                         tall.Add(foot);
                         wardrobes--;
-                        break;
-                    case "supply":
-                        if (library.SupplyStationPrefab == null) break;
-                        build.Spawns.Add(new NetSpawn { Kind = SpawnKind.Supply, Prefab = library.SupplyStationPrefab, Position = at, Rotation = turn, Room = room.Index, Id = "supply" });
-                        supplyPlaced = true;
                         break;
                     case "spot":
                     case "spots":

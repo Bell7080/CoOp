@@ -24,8 +24,8 @@ namespace CoOpHorror.Map
             new()
             {
                 Key = "Pit", Area = MapArea.Hall, Rect = R(18f, 24f, 7f, 17f), Floor = Down, Height = 8.3f, Loot = 1, FloorLike = MapArea.Shop, Tint = Lantern, Lamps = new[] { (20.6f, 14.6f, 1f), (22.4f, 10.8f, 0.7f) },
-                A = new[] { "supply e 12", "@cn_seats 21 10.1 180", "@cn_seats 21 12 180", "@cn_seats 21 13.9 180", "cn_censer n 19.4", "cn_lantern n 22.5" },
-                B = new[] { "supply e 10.33", "@cn_seats 21 11.05 180", "@cn_seats 21 12.95 180", "cn_lotus w 12.6", "cn_drum n 22.7", "cn_lantern e 13.67" },
+                A = new[] { "@cn_seats 21 10.1 180", "@cn_seats 21 12 180", "@cn_seats 21 13.9 180", "cn_censer n 19.4", "cn_lantern n 22.5" },
+                B = new[] { "@cn_seats 21 11.05 180", "@cn_seats 21 12.95 180", "cn_lotus w 12.6", "cn_drum n 22.7", "cn_lantern e 13.67" },
             },
             new()
             {
@@ -762,7 +762,7 @@ namespace CoOpHorror.Map
                     new()
                     {
                         Key = "Press", Area = MapArea.Workshop, Rect = R(15.5f, 25f, -13f, -4f), Height = 3.8f, Loot = 4, Tint = Jade, Lamps = new[] { (18.2f, -7f, 1f), (22.4f, -10.4f, 0.5f) }, Cores = new[] { R(20f, 20.5f, -8.8f, -8.3f) },
-                        A = new[] { "supply s 21.6", "@cn_press 18.2 -9.4 90", "@cn_press 22.4 -7.4 0", "cn_paper e -11.6", "cn_typecase s 17.5", "cn_typecase s 19.2", "spots n 23.8" },
+                        A = new[] { "@cn_press 18.2 -9.4 90", "@cn_press 22.4 -7.4 0", "cn_paper e -11.6", "cn_typecase s 17.5", "cn_typecase s 19.2", "spots n 23.8" },
                         B = new[] { "@cn_press 21.8 -9.8 0", "@cn_press 18.4 -7.8 0", "cn_paper s 20", "cn_typecase e -11.4", "cn_typecase s 22.6", "work_table s 17.4", "spots n 18.1" },
                     },
                     new()
@@ -857,7 +857,7 @@ namespace CoOpHorror.Map
                     new()
                     {
                         Key = "Press", Area = MapArea.Workshop, Rect = R(6.5f, 16f, -9f, -0.5f), Height = 3.8f, Loot = 4, Tint = Jade, Lamps = new[] { (13.2f, -3.4f, 1f), (9f, -6.4f, 0.5f) }, Cores = new[] { R(11f, 11.5f, -5f, -4.5f) },
-                        A = new[] { "supply s 13.4", "@cn_press 13.4 -5.2 90", "@cn_press 9.2 -3.4 0", "cn_paper s 11.4", "cn_typecase n 12", "cn_typecase n 10.4", "spots n 7.4" },
+                        A = new[] { "@cn_press 13.4 -5.2 90", "@cn_press 9.2 -3.4 0", "cn_paper s 11.4", "cn_typecase n 12", "cn_typecase n 10.4", "spots n 7.4" },
                         B = new[] { "@cn_press 9.4 -5.6 0", "@cn_press 13.2 -4 0", "cn_paper n 11", "cn_typecase w -7.6", "cn_typecase n 9", "work_table s 12.4", "spots s 14.3" },
                     },
                     new()

@@ -885,7 +885,7 @@ namespace CoOpHorror.Editor
         // already; the door's button colliders are referenced by PoweredDoor)
         public static readonly string[] ShipRoots =
         {
-            "Proto_Map/Room_Ship", "Proto_LaunchButton", "Proto_ShipMic", "Proto_Transmitter", "Proto_SupplyTerminal",
+            "Proto_Map/Room_Ship", "Proto_LaunchButton", "Proto_ShipMic", "Proto_Transmitter",
             "Proto_CctvPanel",
         };
 

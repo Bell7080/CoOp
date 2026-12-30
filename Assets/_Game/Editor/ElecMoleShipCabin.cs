@@ -212,11 +212,6 @@ namespace CoOpHorror.Editor
             if (launch.Lamp != null) launch.Lamp.enabled = false; // inside the mushroom
             EditorUtility.SetDirty(launch);
 
-            // the supply terminal: its glass, touch surface and picture stay
-            var kiosk = Object.FindFirstObjectByType<SupplyTerminal>().transform;
-            Strip(kiosk, "Pedestal", "Head", "Bezel", "Stripe");
-            KitPiece(kiosk, "kiosk", Vector3.zero, 0f);
-
             // the energy tank: core, lamps, socket glow and counter stay
             var tank = Object.FindFirstObjectByType<Transmitter>().transform;
             Strip(tank, "Cabinet", "Casing");

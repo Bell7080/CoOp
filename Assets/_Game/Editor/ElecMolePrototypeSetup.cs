@@ -293,7 +293,6 @@ namespace CoOpHorror.Editor
         {
             var door = BuildPoweredDoor("ShipDoor", Ship.Door, 0f);
             BuildLaunchButton(Ship.Launch, 135f);
-            BuildSupplyKiosk(SupplyKioskPosition, SupplyKioskYaw); // the station itself stands out in the map
             BuildCctvPanel(Ship.Panel, 0f);
             BuildShipMic(Ship.Panel + new Vector3(-0.35f, 0.86f, 0.32f)); // on the desk top, front right of the monitor
             BuildTransmitter(Ship.Transmitter, Ship.TransmitterYaw);
@@ -301,7 +300,7 @@ namespace CoOpHorror.Editor
             var shipRoom = GameObject.Find("Room_Ship");
             if (shipRoom != null) SkinShip(shipRoom.transform, GameObject.Find(Prefix + "Map")?.transform);
 
-            // appliances, CCTV cameras, lamps, creatures, swing doors, wardrobes, and the supply station
+            // appliances, CCTV cameras, lamps, creatures, swing doors and wardrobes
             // are spawned by the stage map (ElecMoleMapKit makes their prefabs)
 
             var spawn = new GameObject(Prefix + "SpawnArea");
@@ -701,15 +700,13 @@ namespace CoOpHorror.Editor
             display.FaceSize = new Vector2(faceW, faceH);
         }
 
-        // Rebuilds the energy tank (and moves the supply terminal off the rear wall) in the open prototype scene.
+        // Rebuilds the energy tank in the open prototype scene.
         public static void RefreshShipEnergyTank()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
             var old = Object.FindFirstObjectByType<Transmitter>();
             if (old != null) Object.DestroyImmediate(old.gameObject);
             BuildTransmitter(Ship.Transmitter, Ship.TransmitterYaw);
-            var kiosk = Object.FindFirstObjectByType<SupplyTerminal>();
-            if (kiosk != null) kiosk.transform.SetPositionAndRotation(SupplyKioskPosition, Quaternion.Euler(0f, SupplyKioskYaw, 0f));
             var room = GameObject.Find("Room_Ship");
             if (room != null)
             {

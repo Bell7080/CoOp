@@ -16,7 +16,7 @@ namespace CoOpHorror.Editor
     // is no longer baked into the scene. This file makes
     //  - the ship's own cell (floor, hull, the wall with the door) - the only fixed part of the map;
     //  - network prefabs of every appliance, the ceiling lamp, the CCTV camera, both swing doors, the walk-in
-    //    wardrobe, the supply station and the creatures (and their batteries), from the same builder
+    //    wardrobe and the creatures (and their batteries), from the same builder
     //    functions the fixed map used;
     //  - furniture prefabs from CC0 models (Kenney, Quaternius, Poly Haven) with mesh colliders and their item
     //    spawn zones found by casting rays through the model: every shelf, counter top and cupboard is its own
@@ -78,7 +78,6 @@ namespace CoOpHorror.Editor
             library.SwingDoorSingle = NetPrefab(prefabs, "SwingDoorSingle", () => { BuildSwingDoor(1, new SwingDef(Vector3.zero, false, false)); return Find("SwingDoor_01"); });
             // (SwingDoor.IsWardrobe goes by the name: the prefab's instances are "Wardrobe_Net(Clone)")
             library.WardrobePrefab = NetPrefab(prefabs, "Wardrobe_Net", () => { BuildWardrobe(0, Vector3.zero, 0f); return Find("Wardrobe_00"); });
-            library.SupplyStationPrefab = NetPrefab(prefabs, "SupplyStation", () => BuildSupplyStation(Vector3.zero, 0f).gameObject);
             library.Items = BuildItems(prefabs);
             library.Creatures = BuildCreatureKit(prefabs, library);
 

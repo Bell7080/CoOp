@@ -17,7 +17,7 @@ namespace CoOpHorror.Gameplay
         // v0.25 monster counters (consumables; the transformer is permanent)
         Mat, Emp, Clamp, DoorLock, Breaker, PortableBattery, Transformer, FakeAppliance, Beacon,
         // v0.25 ship upgrades (the whole team's)
-        ShipTeleporter, ShipHorn, ShipDelivery, ShipExchanger,
+        ShipTeleporter, ShipHorn, ShipDelivery, ShipExchanger,   // (horn and delivery: not sold any more, see Retired)
         // v0.30 attack items (consumables; the high-voltage nose and the lightning receiver are permanent)
         Swatter, OverloadGrenade, HighVoltageNose, WaterGun, Harpoon, TeslaCoil, LightningReceiver, Mine, Nozzle,
     }
@@ -106,8 +106,6 @@ namespace CoOpHorror.Gameplay
             ShopGood.FakeAppliance => 10,
             ShopGood.Beacon => 80,
             ShopGood.ShipTeleporter => 300,
-            ShopGood.ShipHorn => 150,
-            ShopGood.ShipDelivery => 150,
             ShopGood.ShipExchanger => 400,
             ShopGood.Swatter => 40,
             ShopGood.OverloadGrenade => 40,
@@ -124,13 +122,13 @@ namespace CoOpHorror.Gameplay
         private static readonly int[] TorchPrices = { 25, 60, 120 };
 
         public static bool IsShip(ShopGood good) => good is >= ShopGood.ShipTeleporter and <= ShopGood.ShipExchanger;
+        // Worked through the ship's supply terminal, which went with the supply station (v0.32). Their numbers stay taken.
+        public static bool Retired(ShopGood good) => good is ShopGood.ShipHorn or ShopGood.ShipDelivery;
         public static bool IsAttack(ShopGood good) => good >= ShopGood.Swatter;
 
         public static ShipUpgrade Upgrade(ShopGood good) => good switch
         {
             ShopGood.ShipTeleporter => ShipUpgrade.Teleporter,
-            ShopGood.ShipHorn => ShipUpgrade.Horn,
-            ShopGood.ShipDelivery => ShipUpgrade.FastDelivery,
             ShopGood.ShipExchanger => ShipUpgrade.Exchanger,
             _ => ShipUpgrade.None,
         };
@@ -226,8 +224,6 @@ namespace CoOpHorror.Gameplay
             ShopGood.FakeAppliance => "store.fakeKettle",
             ShopGood.Beacon => "store.beacon",
             ShopGood.ShipTeleporter => "store.shipTeleporter",
-            ShopGood.ShipHorn => "store.shipHorn",
-            ShopGood.ShipDelivery => "store.shipDelivery",
             ShopGood.Swatter => "store.swatter",
             ShopGood.OverloadGrenade => "store.overload",
             ShopGood.HighVoltageNose => "store.highVoltage",
@@ -298,8 +294,6 @@ namespace CoOpHorror.Gameplay
                 case ShopGood.FakeAppliance: return GameText.Format("store.fakeKettleEffect", Gadget.KettleWatts, Gadget.KettleDamage);
                 case ShopGood.Beacon: return GameText.Format("store.beaconEffect", Mathf.RoundToInt(PlayerItems.BeaconSeconds));
                 case ShopGood.ShipTeleporter: return GameText.Get("store.shipTeleporterEffect");
-                case ShopGood.ShipHorn: return GameText.Get("store.shipHornEffect");
-                case ShopGood.ShipDelivery: return GameText.Format("store.shipDeliveryEffect", Mathf.RoundToInt(SupplyStation.IncomingSeconds), Mathf.RoundToInt(SupplyStation.FastIncomingSeconds));
                 case ShopGood.Swatter: return GameText.Format("store.swatterEffect", Mathf.RoundToInt(PlayerItems.SwatWatts), PlayerItems.SwatUses);
                 case ShopGood.OverloadGrenade: return GameText.Format("store.overloadEffect", Mathf.RoundToInt(Gadget.OverloadRadius), Mathf.RoundToInt(Gadget.OverloadWatts), Mathf.RoundToInt(Gadget.OverloadNear), Gadget.OverloadHurt);
                 case ShopGood.HighVoltageNose: return GameText.Format("store.highVoltageEffect", Mathf.RoundToInt(PlayerItems.HighVoltageWatts), Mathf.RoundToInt(PlayerItems.HighVoltageCost));

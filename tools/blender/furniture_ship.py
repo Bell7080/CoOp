@@ -186,7 +186,7 @@ def ship_launch(m):                                                   # the stan
     return [("Cap", c)]
 
 
-def ship_kiosk(m):                                                    # the supply terminal: screen 0.66 x 0.50 at z 1.42, y -0.066
+def ship_kiosk(m):                                                    # (not built since v0.32) the supply terminal: screen 0.66 x 0.50 at z 1.42, y -0.066
     m.box(-.38, .38, -.18, .22, 0, .10, DRK, .015); m.box(-.35, .35, -.15, .21, .10, 1.06, MUS, .025, 2); m.box(-.27, .27, -.172, -.145, .22, .60, DRK, .012); m.box(-.24, .24, -.160, -.13, .25, .57, (.03, .03, .035)); m.box(-.24, .24, -.185, -.165, .50, .57, STL, .006)
     hazard(m, -.35, .35, .11, .18, -.152, 7); m.box(-.22, .10, -.168, -.148, .72, .92, CRM, .010); [m.front(-.16 + k * .055, .86 - j * .05, .038, .034, -.168, DRK if (k, j) != (3, 2) else RD, .006) for k in range(4) for j in range(3)]; m.box(.16, .28, -.172, -.148, .76, .92, STEEL, .008); m.front(.22, .85, .07, .010, -.172, BK); m.lathe([(.016, 0), (.016, -.012)], (.80, .58, .12), 12, (.22, -.17, .79), "y")
     for a in ((-.41, -.335, 1.08, 1.76), (.335, .41, 1.08, 1.76), (-.335, .335, 1.08, 1.165), (-.335, .335, 1.675, 1.76)): m.box(a[0], a[1], -.115, .10, a[2], a[3], CRM, .018, 2)
@@ -268,4 +268,4 @@ def ship_beacon(m):                                                   # the alar
 
 
 SHIP = [ship_bay_pad, ship_bay_port, ship_bay_pipe, ship_bay_plain, ship_end_pad, ship_end_plain, ship_side, ship_rib, ship_rib_top, ship_post, ship_beam, ship_ceiling, ship_deck, ship_doorframe, ship_door, ship_doorbutton,
-        ship_desk, ship_screens, ship_launch, ship_kiosk, ship_mic, ship_tank, ship_seat, ship_locker, ship_crate, ship_lamp, ship_beacon]
+        ship_desk, ship_screens, ship_launch, ship_mic, ship_tank, ship_seat, ship_locker, ship_crate, ship_lamp, ship_beacon]

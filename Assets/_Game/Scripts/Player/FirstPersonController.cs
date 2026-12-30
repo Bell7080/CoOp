@@ -71,17 +71,6 @@ namespace CoOpHorror.Player
         // Permanent max-stamina upgrades from the shop, in points (host-written, kept across stages). The owner
         // folds it into MaxStamina each frame (and gets the new points straight away).
         public readonly NetworkVariable<float> StaminaBonus = new(0f);
-        public bool Boosted => Time.time < boostUntil;   // adrenaline: running costs no stamina
-        private float boostUntil;
-
-        // Server -> owner: an adrenaline shot from the supply station.
-        [Rpc(SendTo.Owner)]
-        public void BoostRpc(float seconds)
-        {
-            boostUntil = Time.time + seconds;
-            Stamina = MaxStamina;
-            Exhausted = false;
-        }
         public bool Exhausted { get; private set; }
 
         // Server -> owner: something heavy clings to you (the clock spider): slower, no running, until released.
@@ -470,7 +459,7 @@ namespace CoOpHorror.Player
             if (Panting.Value != panting) Panting.Value = panting;
             if (running)
             {
-                if (!Boosted) Stamina = Mathf.Max(0f, Stamina - StaminaDrain * dt);
+                Stamina = Mathf.Max(0f, Stamina - StaminaDrain * dt);
                 staminaRestAt = Time.time + StaminaRegenDelay;
                 if (Stamina <= 0f) Exhausted = true;
             }
