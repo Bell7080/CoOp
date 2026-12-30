@@ -26,7 +26,7 @@ namespace CoOpHorror.Gameplay
         // spare power, which is always 40 % of the map (StageCurve). A team that brings home some 30 % of it pays and
         // keeps a little, one that only fills the transmitter owes, and one debt can be paid off next time with some
         // 60 %. Past the table both follow the 15 % curve.
-        private static readonly int[] Bills = { 50, 55, 65, 75, 90, 100, 110, 130, 150 };
+        private static readonly int[] Bills = { 50, 65, 75, 90, 105, 115, 130, 145, 165 };
         public const float BillGrowth = 1.15f;          // every stage past the table, to the nearest BillStep
         public const int BillStep = 5;
         public const int UnpaidShelf = 3;               // goods on the counter for a team in debt

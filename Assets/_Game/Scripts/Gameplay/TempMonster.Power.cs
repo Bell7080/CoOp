@@ -19,7 +19,7 @@ namespace CoOpHorror.Gameplay
         public const float TankShare = 0.1f;      // share of the drained power that reaches the drinker's tank
         public const float TransformerShare = 0.25f; // ... with the transformer adapter (shop)
         public const float BatteryShare = 0.2f;   // share of its power the dead creature leaves in its battery
-        public const int DisguiseWatts = 170;     // what the disguised fan claims to hold
+        public const int DisguiseWatts = 100;     // what the disguised fan claims to hold
 
         // The hidden battery this creature drops when it dies (built with it).
         public CreatureBattery Battery;

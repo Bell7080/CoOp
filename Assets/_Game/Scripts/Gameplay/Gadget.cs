@@ -25,7 +25,7 @@ namespace CoOpHorror.Gameplay
         public const float MatStun = 4f, MatWatts = 200f, MatReach = 0.45f;
         public const float EmpFuse = 1.3f, EmpRadius = 6f, EmpStun = 3f, EmpDarkSeconds = 20f;
         public const float BatteryWatts = 200f;
-        public const int KettleWatts = 100, KettleDamage = 5;
+        public const int KettleWatts = 190, KettleDamage = 5;
         public const float LifeSeconds = 600f;   // a forgotten gadget clears itself after ten minutes
 
         public static readonly List<Gadget> All = new();

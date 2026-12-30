@@ -805,7 +805,7 @@ namespace CoOpHorror.Editor
                 collider.center = new Vector3(0f, 0.52f, 0f);
                 collider.size = new Vector3(0.5f, 1.04f, 0.4f);
             }
-            FinishAppliance(root, "appliance.fan", CoOpHorror.Map.AppliancePower.WattsOf(new Vector3(0.4f, 0.5f, 0.3f), 50));
+            FinishAppliance(root, "appliance.fan", CoOpHorror.Map.AppliancePower.WattsOf(CoOpHorror.Map.AppliancePower.LitresOf(new Vector3(0.413f, 0.639f, 0.301f), 0.4f), 50));
             root.transform.localScale = Vector3.one * scale;
         }
 

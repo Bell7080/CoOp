@@ -1895,7 +1895,7 @@ namespace CoOpHorror.Map
 
         // ---------------- behind the power gates ----------------
 
-        public const int VaultWatts = CoOpHorror.Gameplay.TempMonster.BigWatts;   // at least one appliance this big behind every gate
+        public const int VaultWatts = 150;   // at least one appliance that holds this much behind every gate (a heater fits a cramped room)
         public const double VaultCreature = 0.3;       // ...and this often something that only looks like one
         private static readonly Dictionary<int, List<ItemSpawnZone>> vaultSpots = new();
 
@@ -1959,7 +1959,7 @@ namespace CoOpHorror.Map
                 for (var i = 0; i < library.Items.Length; i++)
                 {
                     var item = library.Items[i];
-                    if (item?.Prefab != null && item.Watts >= VaultWatts && item.In(plan.Country) && item.UsesZone(ZoneKind.Floor)) big.Add(i);
+                    if (item?.Prefab != null && item.Watts >= CoOpHorror.Gameplay.TempMonster.BigWatts && item.In(plan.Country) && item.UsesZone(ZoneKind.Floor)) big.Add(i);
                 }
                 MapGenerator.Shuffle(big, random);
                 var hidden = false;
@@ -1980,7 +1980,7 @@ namespace CoOpHorror.Map
 
         // ---------------- water on the floor ----------------
 
-        private const int NearShipWatts = 180;
+        private const int NearShipWatts = 200;
         public const float PuddleRadius = 0.85f;
         private const int PuddlesLeast = 3;
         private static readonly (MapArea area, double chance)[] Wet =

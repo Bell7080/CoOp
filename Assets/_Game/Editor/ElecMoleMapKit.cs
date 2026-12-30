@@ -192,8 +192,9 @@ namespace CoOpHorror.Editor
         // the rooms it belongs in; the same prefab may have several rows with other rooms / countries / weights).
         // Footprint and height are the real thing's size before ApplianceScale and ItemGrow; the row scales them
         // like the prefab, so the zone-fit check uses the size the player sees. How many come up per room is the
-        // room recipes' ItemsMin / ItemsMax (BuildThemes) and MapBuilder.Items. App takes the real thing's power draw
-        // and works out what it holds from that and its size (AppliancePower); a row's Watts are its prefab's.
+        // room recipes' ItemsMin / ItemsMax (BuildThemes) and MapBuilder.Items. App takes the real thing's power draw,
+        // the model's measured size in the game and how much of that box it fills, and works out what it holds from
+        // them (AppliancePower); a row's Watts are its prefab's.
         private static ItemEntry[] BuildItems(NetworkPrefabsList prefabs)
         {
             var dark = Mat("ApplianceDark", new Color(0.12f, 0.12f, 0.13f));
@@ -201,19 +202,19 @@ namespace CoOpHorror.Editor
             var wood = Mat("ApplianceWood", new Color(0.42f, 0.27f, 0.15f));
             var metal = Mat("ApplianceMetal", new Color(0.6f, 0.62f, 0.66f));
             var red = Mat("ApplianceRed", new Color(0.55f, 0.12f, 0.1f));
-            GameObject App(string id, string name, string key, int draw, Material body, Vector3 bc, Vector3 bs) =>
+            GameObject App(string id, string name, string key, int draw, Vector3 seen, float solid, Material body, Vector3 bc, Vector3 bs) =>
                 NetPrefab(prefabs, "Appliance_" + name, () =>
                 {
-                    var go = BuildAppliance(name, key, AppliancePower.WattsOf(bs, draw), Vector3.zero, 0f, body, bc, bs).gameObject;
+                    var go = BuildAppliance(name, key, AppliancePower.WattsOf(AppliancePower.LitresOf(seen, solid), draw), Vector3.zero, 0f, body, bc, bs).gameObject;
                     go.transform.localScale *= Grow(id);
                     return go;
                 });
-            var tv = App("tv", "TV", "appliance.tv", 120, dark, new Vector3(0f, 0.3f, 0f), new Vector3(0.75f, 0.55f, 0.45f));
-            var microwave = App("microwave", "Microwave", "appliance.microwave", 1000, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.55f, 0.34f, 0.4f));
-            var radio = App("radio", "Radio", "appliance.radio", 30, wood, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.15f));
-            var toaster = App("toaster", "Toaster", "appliance.toaster", 800, metal, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.22f, 0.18f));
-            var kettle = App("kettle", "Kettle", "appliance.kettle", 1500, red, new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.28f, 0.22f));
-            var rice = App("ricecooker", "RiceCooker", "appliance.ricecooker", 650, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.38f, 0.34f, 0.38f));
+            var tv = App("tv", "TV", "appliance.tv", 120, new Vector3(0.925f, 0.825f, 0.446f), 1f, dark, new Vector3(0f, 0.3f, 0f), new Vector3(0.75f, 0.55f, 0.45f));
+            var microwave = App("microwave", "Microwave", "appliance.microwave", 1000, new Vector3(0.825f, 0.496f, 0.48f), 1f, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.55f, 0.34f, 0.4f));
+            var radio = App("radio", "Radio", "appliance.radio", 30, new Vector3(0.773f, 0.546f, 0.299f), 1f, wood, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.15f));
+            var toaster = App("toaster", "Toaster", "appliance.toaster", 800, new Vector3(0.765f, 0.431f, 0.397f), 0.9f, metal, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.22f, 0.18f));
+            var kettle = App("kettle", "Kettle", "appliance.kettle", 1500, new Vector3(0.528f, 0.527f, 0.412f), 0.7f, red, new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.28f, 0.22f));
+            var rice = App("ricecooker", "RiceCooker", "appliance.ricecooker", 650, new Vector3(0.507f, 0.452f, 0.627f), 0.8f, light, new Vector3(0f, 0.17f, 0f), new Vector3(0.38f, 0.34f, 0.38f));
             var fan = NetPrefab(prefabs, "Appliance_Fan", () => { BuildFan(Vector3.zero, 0f, DeskFanScale); return Find("Appliance_Fan"); });
             ItemEntry Item(string id, GameObject prefab, MapArea areas, Vector2 footprint, float height, float weight, int countries = All, params ZoneKind[] zones)
             {
@@ -303,13 +304,13 @@ namespace CoOpHorror.Editor
             // 1: small, flat, bright, one TV walker
             new LevelDef { Columns = 6, Rows = 4, ExtraLoops = 2, CorridorShare = 0.2f, BigRooms = 2, PitRooms = 0, CorridorGaps = 0, Structures = 0, Creatures = 1, DisguisedCreatures = 0, Cameras = 6, LampsPerCell = 1.6f, DoorChance = 0.3f, Wardrobes = 2, RequiredShare = 0.6f, MinRequired = 1500 },
             // 2: holes in the floor of a couple of rooms
-            new LevelDef { Columns = 7, Rows = 4, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 2, PitRooms = 2, CorridorGaps = 0, Structures = 0, Creatures = 2, DisguisedCreatures = 0, Cameras = 7, LampsPerCell = 1.4f, DoorChance = 0.35f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 1800 },
+            new LevelDef { Columns = 7, Rows = 4, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 2, PitRooms = 2, CorridorGaps = 0, Structures = 0, Creatures = 2, DisguisedCreatures = 0, Cameras = 7, LampsPerCell = 1.4f, DoorChance = 0.35f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2100 },
             // 3: the first tall hall (decks, stairs), a fan waiting on a desk, broken corridors
-            new LevelDef { Columns = 8, Rows = 5, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 3, CorridorGaps = 1, Structures = 1, Creatures = 2, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.2f, DoorChance = 0.4f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2100 },
+            new LevelDef { Columns = 8, Rows = 5, ExtraLoops = 3, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 3, CorridorGaps = 1, Structures = 1, Creatures = 2, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.2f, DoorChance = 0.4f, Wardrobes = 3, RequiredShare = 0.6f, MinRequired = 2700 },
             // 4: a pit hall with bridges and an island, more holes, three walkers
-            new LevelDef { Columns = 8, Rows = 6, ExtraLoops = 4, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 4, CorridorGaps = 2, Structures = 2, Creatures = 3, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.05f, DoorChance = 0.45f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 2500 },
+            new LevelDef { Columns = 8, Rows = 6, ExtraLoops = 4, CorridorShare = 0.22f, BigRooms = 3, PitRooms = 4, CorridorGaps = 2, Structures = 2, Creatures = 3, DisguisedCreatures = 1, Cameras = 8, LampsPerCell = 1.05f, DoorChance = 0.45f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 3200 },
             // 5: big, dark, collapsing, crowded
-            new LevelDef { Columns = 10, Rows = 6, ExtraLoops = 5, CorridorShare = 0.2f, BigRooms = 4, PitRooms = 5, CorridorGaps = 3, Structures = 2, Creatures = 4, DisguisedCreatures = 2, Cameras = 8, LampsPerCell = 0.9f, DoorChance = 0.5f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 2900 },
+            new LevelDef { Columns = 10, Rows = 6, ExtraLoops = 5, CorridorShare = 0.2f, BigRooms = 4, PitRooms = 5, CorridorGaps = 3, Structures = 2, Creatures = 4, DisguisedCreatures = 2, Cameras = 8, LampsPerCell = 0.9f, DoorChance = 0.5f, Wardrobes = 4, RequiredShare = 0.6f, MinRequired = 3700 },
         };
 
         // ---------------- furniture ----------------
