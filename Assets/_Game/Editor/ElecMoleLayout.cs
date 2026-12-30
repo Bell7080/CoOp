@@ -58,7 +58,6 @@ namespace CoOpHorror.Editor
             foreach (var cam in Cameras) yield return cam.Position + Quaternion.Euler(0f, cam.Yaw, 0f) * Vector3.forward * 1.2f;
             foreach (var p in AppliancePositions) yield return p;
             foreach (var p in WardrobeFronts) yield return p;
-            yield return SupplyStationPosition + Quaternion.Euler(0f, SupplyStationYaw, 0f) * Vector3.forward * 1.3f;
             foreach (var p in CreatureStarts) yield return p;
         }
 

@@ -499,7 +499,7 @@ namespace CoOpHorror.Map
                     half = b.extents;
                     if (s.Kind == SpawnKind.Cctv) half.x = half.z = Mathf.Max(half.x, half.z);   // it turns
                     at = s.Position + s.Rotation * b.center;
-                    if (s.Kind is SpawnKind.Wardrobe or SpawnKind.Supply or SpawnKind.Breaker or SpawnKind.Furniture) front = 0.9f;
+                    if (s.Kind is SpawnKind.Wardrobe or SpawnKind.Breaker or SpawnKind.Furniture) front = 0.9f;
                 }
                 list.Add(new Block { At = at, Rotation = s.Rotation, Half = new Vector2(half.x + air, half.z + air), Low = at.y - half.y - air, High = at.y + half.y + air });
                 if (front <= 0f) continue;

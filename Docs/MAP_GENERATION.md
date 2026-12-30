@@ -1,7 +1,7 @@
 # Stage map generation
 
 Everything outside the crashed ship is generated per stage at runtime. The ship's own cell (floor, hull,
-the wall with the powered door at (-18, 0, -19), the CCTV panel, launch button, transmitter, supply kiosk)
+the wall with the powered door at (-18, 0, -19), the CCTV panel, launch button, transmitter)
 is the only fixed part of the scene.
 
 ## Flow (network)
@@ -15,7 +15,7 @@ is the only fixed part of the scene.
    on the ship map's `NavMeshSurface`. The voxels are `StageMap.BakeVoxel` (8.3 cm, half of Unity's default): with the
    default, narrow lanes between furniture were lost and some rooms could not be reached by creatures.
 3. Only the host spawns the networked things from `MapBuild.Spawns`: appliances, ceiling lamps, CCTV cameras,
-   swing doors, wardrobes, the supply station and the creatures (with their batteries).
+   swing doors, wardrobes and the creatures (with their batteries).
    Lamps and cameras carry `MapPlaced`, so each peer configures them (lamp colour, camera number, name, room
    bounds, default yaw) from its own plan.
 4. The transmitter requirement (`Required`) is worked back from the map: 60 % of the watts of every appliance on it
@@ -217,7 +217,7 @@ Before the NavMesh bake every peer runs `MapDecor.Dress`: wall pieces (pictures,
 small things along the walls, pipes and ducts under the 4 m ceilings, riser pipes, rugs, and decals (leaks,
 mould, footprints). None of it is a network object, and all of it except the decals is solid: each
 prefab carries its own render meshes as colliders. It has its own seeded random, so the layout and the items of a seed do
-not depend on it. Pieces stay off doorways, CCTV cameras, the supply station, wardrobes, holes, whatever furniture
+not depend on it. Pieces stay off doorways, CCTV cameras, wardrobes, holes, whatever furniture
 stands there and the places of the things the host spawns later (`Spawned`), with 0.9 m free in front of what opens.
 
 - Creatures walk around the dressing. Pieces taller than 6 cm on the floor, risers, and boxes that stick out of a wall by

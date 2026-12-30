@@ -5,7 +5,7 @@ namespace CoOpHorror.Map
 {
     // Everything the stage map generator builds from, made by the editor kit (CoOp/Setup/Build ElecMole map kit,
     // ElecMoleMapKit.cs): the four country themes, their furniture, the things that can be found on it, the
-    // creatures, the networked fixtures (lamps, CCTV, doors, wardrobes, supply station) and the difficulty table.
+    // creatures, the networked fixtures (lamps, CCTV, doors, wardrobes) and the difficulty table.
     // Asset: Assets/_Game/Map/MapLibrary.asset. Read-only at runtime.
     [CreateAssetMenu(menuName = "CoOp/Map Library", fileName = "MapLibrary")]
     public sealed class MapLibrary : ScriptableObject
@@ -27,7 +27,6 @@ namespace CoOpHorror.Map
         public GameObject SwingDoorDouble;
         public GameObject SwingDoorSingle;
         public GameObject WardrobePrefab;
-        public GameObject SupplyStationPrefab;
         public GameObject BatteryPrefab;
         public GameObject PuddlePrefab;       // power spilled on the floor (PowerPuddle)
         public GameObject PowerGatePrefab, BreakerPrefab;   // v0.27 (PowerGate, BreakerPanel)

@@ -24,8 +24,8 @@ namespace CoOpHorror.Map
             new()
             {
                 Key = "Hall", Area = MapArea.Hall, Rect = R(15f, 23f, 9.5f, 18f), Height = 6.5f, Loot = 1, Tint = Amber, Lamps = new[] { (17.8f, 15f, 1f), (21.9f, 12.4f, 1f) }, Cores = new[] { R(19.3f, 20.7f, 12.5f, 13.9f) },
-                A = new[] { "@vending 20 12.1 180", "@payphone_stand 20 14.2 0", "supply e 16.6", "street_bench e 11.7", "bench n 20.4", "plant_big s 22.1" },
-                B = new[] { "@vending 20 12.1 180", "@cash_machine 20 14.21 0", "supply e 16.6", "pg_leather_bench e 11.2", "pg_sideboard n 20.4", "spots s 21.4", "coat_stand s 22.4" },
+                A = new[] { "@vending 20 12.1 180", "@payphone_stand 20 14.2 0", "street_bench e 11.7", "bench n 20.4", "plant_big s 22.1" },
+                B = new[] { "@vending 20 12.1 180", "@cash_machine 20 14.21 0", "pg_leather_bench e 11.2", "pg_sideboard n 20.4", "spots s 21.4", "coat_stand s 22.4" },
             },
             new()
             {

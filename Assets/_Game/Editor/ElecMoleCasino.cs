@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 namespace CoOpHorror.Editor
 {
     // The v0.25 shop (2026-12-21 plan): the three new gambling machines (the spinning wheel on the west wall, a row
-    // of 777 slots on the east wall, the battery-cell pusher by the door), the thrown/laid gadgets' prefabs, the teammate tank tap on the player and the consumables' models on the supply station's tray.
+    // of 777 slots on the east wall, the battery-cell pusher by the door), the thrown/laid gadgets' prefabs and the teammate tank tap on the player.
     // Models: tools/blender/make_casino.py. BuildShop calls BuildShopV25, so a full shop rebuild has all of it;
     // CoOp/Setup/Build ElecMole shop v0.25 rebuilds only this on the built scene.
     // HIGHEST RULE (AGENTS.md): every visible piece gets its own mesh as its collider (ElecMoleHitboxes.Fit).
@@ -43,8 +43,6 @@ namespace CoOpHorror.Editor
             ShopGood.FakeAppliance => "ItemFakeKettle",
             ShopGood.Beacon => "ItemBeacon",
             ShopGood.ShipTeleporter => "ItemShipTeleporter",
-            ShopGood.ShipHorn => "ItemShipHorn",
-            ShopGood.ShipDelivery => "ItemShipDelivery",
             ShopGood.ShipExchanger => "ItemShipExchanger",
             ShopGood.Swatter => "ItemSwatter",
             ShopGood.OverloadGrenade => "ItemOverload",
@@ -68,7 +66,6 @@ namespace CoOpHorror.Editor
             var scene = EditorSceneManager.GetActiveScene();
             if (scene.path != ScenePath) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             BuildShopV25();
-            RefreshSupplyItemModels();
             SaveShopScene(scene);
             Debug.Log("[ElecMole] Shop v0.25 built");
         }
@@ -422,7 +419,7 @@ namespace CoOpHorror.Editor
             return root;
         }
 
-        // ---------------- gadgets, the tank tap, the supply tray ----------------
+        // ---------------- gadgets, the tank tap ----------------
 
         private static readonly (GadgetKind Kind, string Model, string Path)[] Gadgets =
         {
@@ -488,53 +485,6 @@ namespace CoOpHorror.Editor
                 return PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally { Object.DestroyImmediate(root); }
-        }
-
-        // The consumables the ship's terminal sells, lying on the supply station's tray (index = SupplyItem).
-        private static GameObject[] SupplyItemModels(Transform tray)
-        {
-            var models = new GameObject[(int)SupplyItem.Horn + 1];
-            foreach (SupplyItem item in Enum.GetValues(typeof(SupplyItem)))
-            {
-                var name = item switch
-                {
-                    SupplyItem.DecoyBulb => "ItemBulb",
-                    SupplyItem.DecoyCassette => "ItemCassette",
-                    SupplyItem.Emp => "ItemEmp",
-                    SupplyItem.Mat => "ItemMat",
-                    SupplyItem.Breaker => "ItemBreaker",
-                    SupplyItem.Clamp => "ItemClamp",
-                    SupplyItem.DoorLock => "ItemDoorLock",
-                    SupplyItem.PortableBattery => "ItemPortableBattery",
-                    _ => null,
-                };
-                if (name == null) continue;
-                var go = ShopModel(tray, name, new Vector3(0f, 0.02f, 0.05f), 0f);
-                go.name = "Supply" + item;
-                // like the medkit: a picture on the tray inside the hatch, taken with E on the station
-                foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.gameObject.isStatic = false;
-                go.SetActive(false);
-                models[(int)item] = go;
-            }
-            return models;
-        }
-
-        // The map kit's supply station prefab (the ship's drop point): the tray's models made again.
-        private static void RefreshSupplyItemModels()
-        {
-            var path = $"{KitNetDir}/SupplyStation.prefab";
-            var root = PrefabUtility.LoadPrefabContents(path);
-            try
-            {
-                var station = root.GetComponentInChildren<SupplyStation>(true);
-                if (station == null || station.Tray == null) { Debug.LogWarning("[ElecMole] no supply station in " + path); return; }
-                foreach (var child in station.Tray.Cast<Transform>().ToArray())
-                    if (child.name.StartsWith("Supply", StringComparison.Ordinal)) Object.DestroyImmediate(child.gameObject);
-                station.ItemModels = SupplyItemModels(station.Tray);
-                PrefabUtility.SaveAsPrefabAsset(root, path);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
     }
 }

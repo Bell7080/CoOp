@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace CoOpHorror.Localization
 {
-    // The v0.25 shop: character upgrades, monster counters, ship upgrades, the terminal's new tabs and the new
+    // The v0.25 shop: character upgrades, monster counters, ship upgrades and the new
     // gambling machines. Korean base, kept apart from the main table like the appliance roster; Get() looks here too.
     public static partial class GameText
     {
@@ -86,10 +86,6 @@ namespace CoOpHorror.Localization
             // ship upgrades
             ["store.shipTeleporter"] = "구조 텔레포터",
             ["store.shipTeleporterEffect"] = "우주선 업그레이드 · 우주선 CCTV로 보는 동료나 시체를 T 키로 끌어옴 (45초마다)",
-            ["store.shipHorn"] = "우주선 경적",
-            ["store.shipHornEffect"] = "우주선 업그레이드 · 터미널 '우주선' 탭에서 맵 전체에 경적 (동료 호출, 선풍기 괴물도 옴)",
-            ["store.shipDelivery"] = "빠른 배송",
-            ["store.shipDeliveryEffect"] = "우주선 업그레이드 · 지원 물품 도착 {0}초 → {1}초",
             ["store.shipExchanger"] = "고효율 환전기",
             ["store.shipExchangerEffect"] = "우주선 업그레이드 · 환전 {0}W당 $1 → {1}W당 $1",
             ["store.shipTag"] = "[우주선] {0}",
@@ -124,13 +120,6 @@ namespace CoOpHorror.Localization
             ["ship.rescueFar"] = "카메라에서 너무 멉니다",
             ["ship.rescueNone"] = "화면 가운데에 동료나 시체가 보일 때 T",
             ["ship.rescueKey"] = "T: 구조 텔레포트",
-            ["ship.hornHeard"] = "우주선 경적! 모두 우주선으로",
-            ["supply.horn"] = "경적 울리기",
-            ["supply.hornEffect"] = "맵 전체에 울립니다 (선풍기 괴물도 옵니다) · 30초마다",
-            ["supply.hornLocked"] = "상점에서 '우주선 경적'을 사야 쓸 수 있습니다",
-            ["shop.tabTools"] = "도구",
-            ["shop.tabDefense"] = "방어",
-            ["shop.tabShip"] = "우주선",
 
             // gacha prizes
             ["gacha.item"] = "{0} 당첨!",

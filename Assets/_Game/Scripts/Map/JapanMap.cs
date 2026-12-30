@@ -30,8 +30,8 @@ namespace CoOpHorror.Map
             new()
             {
                 Key = "Garden", Area = MapArea.Hall, Rect = R(17f, 25f, 6f, 14f), Floor = Down, Height = 8.3f, Loot = 1, FloorLike = MapArea.Storage, Tint = Moon, Lamps = new[] { (19.2f, 12.6f, 1f), (23.6f, 7.8f, 1f), (23.4f, 12.8f, 0.7f) },
-                A = new[] { "@jp_pine 20.9 10.9 0", "supply e 12.7", "pg_stone_lantern n 18.2", "jp_bamboo n 22.9", "@jp_tsukubai 24 7.2 270" },
-                B = new[] { "@jp_pine 20.7 10.7 90", "supply e 12.7", "jp_hokora n 18.4", "jp_bamboo n 22.9", "pg_stone_lantern e 7" },
+                A = new[] { "@jp_pine 20.9 10.9 0", "pg_stone_lantern n 18.2", "jp_bamboo n 22.9", "@jp_tsukubai 24 7.2 270" },
+                B = new[] { "@jp_pine 20.7 10.7 90", "jp_hokora n 18.4", "jp_bamboo n 22.9", "pg_stone_lantern e 7" },
             },
             new()
             {
