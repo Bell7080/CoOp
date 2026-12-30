@@ -1833,7 +1833,8 @@ namespace CoOpHorror.Map
                     }
             }
             // (2026-12-30: the places that take something of TopUpLeast or more go first, so a map gets there with fewer,
-            // bigger finds; only what is still missing then comes in small ones)
+            // bigger finds; only what is still missing then comes in small ones. No more than TopUpMost of a kind, until
+            // the last passes when nothing else is left to put)
             for (var pass = 0; pass < TopUpBigPasses + 8 && build.TotalWatts < need; pass++)
             {
                 var small = pass >= TopUpBigPasses;
@@ -1843,7 +1844,7 @@ namespace CoOpHorror.Map
                     if (build.TotalWatts >= need) break;
                     if (room.Powered || cap[room.Index] == 0 || count[room.Index] >= cap[room.Index] + over) continue;
                     exceptions.TryGetValue(room.Index, out var except);
-                    if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except, false, small ? 0 : TopUpLeast)) count[room.Index]++;
+                    if (PutItem(library, plan, build, room, zone, top, perMap, null, true, except, false, small ? 0 : TopUpLeast, over < 5 ? TopUpMost : 99)) count[room.Index]++;
                 }
             }
             // Far into a run (stage 11 and later) the rooms are full before the map holds enough: whatever stands
@@ -1873,7 +1874,7 @@ namespace CoOpHorror.Map
             Overcharge(plan, build);
         }
 
-        private const int TopUpLeast = 150, TopUpBigPasses = 3;
+        private const int TopUpLeast = 150, TopUpBigPasses = 3, TopUpMost = 8;
 
         private static readonly string[] Loud = { "karaoke", "jukebox", "washer", "dryer" };
         private const int LoudLeast = 3;
@@ -2116,7 +2117,7 @@ namespace CoOpHorror.Map
         // The kettle stage: these turn up on every table, whatever the room.
         private static readonly string[] Kettles = { "kettle", "thermopot", "soymilkmaker" };
 
-        private static bool PutItem(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, ItemSpawnZone zone, System.Random random, Dictionary<string, int> perMap, string[] only = null, bool hungry = false, List<string> except = null, bool anywhere = false, int least = 0)
+        private static bool PutItem(MapLibrary library, MapPlan plan, MapBuild build, PlanRoom room, ItemSpawnZone zone, System.Random random, Dictionary<string, int> perMap, string[] only = null, bool hungry = false, List<string> except = null, bool anywhere = false, int least = 0, int most = 99)
         {
             var allowed = zone.AllowedIn(room.Area);
             var options = new List<ItemEntry>();
@@ -2130,6 +2131,7 @@ namespace CoOpHorror.Map
                 if (!boils && !anywhere && (item.Areas & allowed) == 0) continue;
                 if (!(item.UsesZone(zone.Kind) || (boils && zone.Kind is ZoneKind.Shelf or ZoneKind.Inside or ZoneKind.Top)) || !zone.Fits(item.Footprint, item.Height)) continue;
                 perMap.TryGetValue(item.Id, out var n);
+                if (!boils && only == null && n >= most) continue;
                 if (!boils && n >= item.MaxPerMap && (only == null || only.Length > 1)) continue;   // (the one a job asks for: as many as it asks)
                 options.Add(item);
                 // the same thing over and over gets rarer; a top-up (hungry) goes for the ones that hold a lot, so a poor
